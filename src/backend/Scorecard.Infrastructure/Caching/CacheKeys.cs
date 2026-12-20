@@ -15,7 +15,11 @@ public static class CacheKeys
 
     public static string Session(Guid sessionId) => $"auth:session:{sessionId:N}";
 
+    /// <summary>Real failures since the last success: the lock is decided from these.</summary>
     public static string Failures(string normalizedEmail) => $"auth:fail:{Hash(normalizedEmail)}";
+
+    /// <summary>Attempts counted before their password is checked (pending and failed): the budget.</summary>
+    public static string Attempts(string normalizedEmail) => $"auth:attempt:{Hash(normalizedEmail)}";
 
     public static string Lock(string normalizedEmail) => $"auth:lock:{Hash(normalizedEmail)}";
 

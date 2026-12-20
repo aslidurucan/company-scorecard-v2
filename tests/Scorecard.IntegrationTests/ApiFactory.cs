@@ -158,9 +158,16 @@ public sealed class CountingPasswordVerifier(IPasswordVerifier inner) : IPasswor
 
     public int Calls => Volatile.Read(ref calls);
 
+    /// <summary>
+    /// A test's hold on verifications (review round 2): runs before each one with the password, so a test decides
+    /// which attempts are still being checked and when they finish. Tests set it and clear it in finally.
+    /// </summary>
+    public Action<string>? BeforeVerify { get; set; }
+
     public bool Verify(User? user, string password)
     {
         Interlocked.Increment(ref calls);
+        BeforeVerify?.Invoke(password);
         return inner.Verify(user, password);
     }
 }

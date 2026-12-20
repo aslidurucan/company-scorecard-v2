@@ -58,6 +58,23 @@ public class LoginHandlerTests
         fixture.Events.Staged.ShouldHaveSingleItem().Detail.ShouldBe("locked");
     }
 
+    /// <summary>Review round 2, I-1: past the budget answers as a lock does, recorded as over-budget.</summary>
+    [Fact]
+    public async Task OverBudget_AnswersLockedWithoutVerifying_RecordedAsOverBudget()
+    {
+        var fixture = new Fixture();
+        fixture.Throttle.Locked = true;
+        fixture.Throttle.Refusal = ReservationStatus.OverBudget;
+
+        var result = await fixture.LoginAsync(fixture.User.Email, Password);
+
+        result.Status.ShouldBe(LoginStatus.Locked);
+        fixture.Passwords.Calls.ShouldBe(0);
+        var recorded = fixture.Events.Staged.ShouldHaveSingleItem();
+        recorded.Type.ShouldBe(SecurityEventType.LoginFailed);
+        recorded.Detail.ShouldBe("over-budget");
+    }
+
     [Fact]
     public async Task LockingFailure_AnswersLocked_AndRecordsFailureAndLock()
     {
@@ -137,9 +154,11 @@ public class LoginHandlerTests
 
         public List<string> FailedAttempts { get; } = [];
 
-        /// <summary>Locked stands for "locked or past the limit": the real throttle answers null for both.</summary>
-        public Task<string?> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken) =>
-            Task.FromResult(Locked ? null : "attempt-1");
+        /// <summary>Locked: the reservation is refused, as <see cref="Refusal"/> (a lock or past the budget).</summary>
+        public ReservationStatus Refusal { get; set; } = ReservationStatus.Locked;
+
+        public Task<AttemptReservation> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken) =>
+            Task.FromResult(Locked ? new AttemptReservation(Refusal) : new AttemptReservation(ReservationStatus.Reserved, "attempt-1"));
 
         public Task<bool> RegisterFailureAsync(string normalizedEmail, string attemptId, DateTimeOffset now, CancellationToken cancellationToken)
         {

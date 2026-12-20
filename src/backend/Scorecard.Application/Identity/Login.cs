@@ -60,12 +60,16 @@ public sealed class LoginHandler(
         var email = Email.Normalize(command.Email);
         var user = await users.FindByEmailAsync(email, cancellationToken);
 
-        var attemptId = await throttle.ReserveAttemptAsync(email, now, cancellationToken);
-        if (attemptId is null)
+        var reservation = await throttle.ReserveAttemptAsync(email, now, cancellationToken);
+        if (reservation.Status != ReservationStatus.Reserved)
         {
-            await RecordAsync([Failed(now, command.Ip, user, "locked")], cancellationToken);
+            // Over budget answers as a lock does (the user cannot tell); the record says which it was (review round 2, I-1).
+            var detail = reservation.Status == ReservationStatus.Locked ? "locked" : "over-budget";
+            await RecordAsync([Failed(now, command.Ip, user, detail)], cancellationToken);
             return new LoginResult(LoginStatus.Locked);
         }
+
+        var attemptId = reservation.AttemptId!;
 
         if (!passwords.Verify(user, command.Password ?? string.Empty))
         {

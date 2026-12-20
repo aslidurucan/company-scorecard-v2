@@ -1,4 +1,5 @@
 using System.Net;
+using Npgsql;
 using Shouldly;
 
 namespace Scorecard.IntegrationTests;
@@ -126,6 +127,109 @@ public class LockoutTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyn
         }
 
         clients.ForEach(client => client.Dispose());
+    }
+
+    /// <summary>
+    /// Review round 2, L-1: attempts still being checked are not failures. Four wrong passwords and the right one
+    /// at the same time lock nothing: the four fail while the right one is still checked, then it succeeds.
+    /// </summary>
+    [Fact]
+    public async Task ConcurrentFailuresWithACorrectAttempt_DoNotLock()
+    {
+        using var allInside = new CountdownEvent(5);
+        using var releaseCorrect = new ManualResetEventSlim();
+        factory.PasswordVerifier.BeforeVerify = password =>
+        {
+            allInside.Signal();
+            allInside.Wait(TimeSpan.FromSeconds(30)).ShouldBeTrue(); // every attempt reserved before any fails
+            if (password == ApiFactory.SeedPassword)
+            {
+                releaseCorrect.Wait(TimeSpan.FromSeconds(30)).ShouldBeTrue(); // the right one finishes last
+            }
+        };
+        try
+        {
+            using var client = factory.CreateApiClient("203.0.113.41");
+            var correct = client.LoginAsync("finans@kuzey.test", ApiFactory.SeedPassword);
+            var wrong = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => client.LoginAsync("finans@kuzey.test", "wrong-password-1234")));
+            releaseCorrect.Set();
+            using var signedIn = await correct;
+
+            wrong.ShouldAllBe(r => r.StatusCode == HttpStatusCode.Unauthorized); // 4 failures: no lock
+            signedIn.StatusCode.ShouldBe(HttpStatusCode.OK);
+            factory.PasswordVerifier.BeforeVerify = null;
+            using var again = await client.LoginAsync("finans@kuzey.test", ApiFactory.SeedPassword);
+            again.StatusCode.ShouldBe(HttpStatusCode.OK); // and none afterwards
+            (await CountEventsAsync("AccountLocked", "203.0.113.41")).ShouldBe(0);
+            foreach (var response in wrong)
+            {
+                response.Dispose();
+            }
+        }
+        finally
+        {
+            factory.PasswordVerifier.BeforeVerify = null;
+            releaseCorrect.Set();
+        }
+    }
+
+    /// <summary>
+    /// Review round 2, I-1: a 6th attempt while 5 are still being checked is refused unchecked. It answers as a lock
+    /// does (the same 429, the user cannot tell) but is recorded as over-budget, not as a lock.
+    /// </summary>
+    [Fact]
+    public async Task AttemptPastTheBudget_AnswersLocked_RecordedAsOverBudget()
+    {
+        using var allInside = new CountdownEvent(5);
+        using var release = new ManualResetEventSlim();
+        factory.PasswordVerifier.BeforeVerify = _ =>
+        {
+            allInside.Signal();
+            release.Wait(TimeSpan.FromSeconds(30)).ShouldBeTrue();
+        };
+        try
+        {
+            using var client = factory.CreateApiClient("203.0.113.42");
+            var five = Enumerable.Range(0, 5).Select(_ => client.LoginAsync("goruntuleyici@kuzey.test", "wrong-password-1234")).ToList();
+            allInside.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken).ShouldBeTrue();
+            var before = factory.PasswordVerifier.Calls;
+
+            using var sixth = await client.LoginAsync("goruntuleyici@kuzey.test", "wrong-password-1234");
+
+            factory.PasswordVerifier.Calls.ShouldBe(before); // refused unchecked
+            sixth.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+            (await sixth.ProblemAsync()).Type.ShouldBe("urn:scorecard:auth:locked");
+            (await CountEventsAsync("LoginFailed", "203.0.113.42", "over-budget")).ShouldBe(1);
+            (await CountEventsAsync("AccountLocked", "203.0.113.42")).ShouldBe(0); // no lock yet
+
+            release.Set();
+            var results = await Task.WhenAll(five);
+            results.Count(r => r.StatusCode == HttpStatusCode.Unauthorized).ShouldBe(4);
+            results.Count(r => r.StatusCode == HttpStatusCode.TooManyRequests).ShouldBe(1); // the 5th failure locks
+            (await CountEventsAsync("AccountLocked", "203.0.113.42")).ShouldBe(1);
+            foreach (var response in results)
+            {
+                response.Dispose();
+            }
+        }
+        finally
+        {
+            factory.PasswordVerifier.BeforeVerify = null;
+            release.Set();
+        }
+    }
+
+    private async Task<long> CountEventsAsync(string type, string ip, string? detail = null)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(factory.PostgresConnectionString);
+        await connection.OpenAsync(ct);
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM event_log WHERE type = @type AND ip = @ip AND (@detail::text IS NULL OR detail = @detail)", connection);
+        command.Parameters.AddWithValue("type", type);
+        command.Parameters.AddWithValue("ip", ip);
+        command.Parameters.AddWithValue("detail", (object?)detail ?? DBNull.Value);
+        return (long)(await command.ExecuteScalarAsync(ct))!;
     }
 
     private static async Task FailAsync(HttpClient client, string email, int times)

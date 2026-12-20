@@ -24,16 +24,25 @@ public interface IPasswordVerifier
 public sealed record IpAttempt(bool Limited, bool FirstInWindow);
 
 /// <summary>Brute-force state (spec 0002, Req 3 and 4); decisions follow <see cref="LoginThrottlePolicy"/>.</summary>
+public enum ReservationStatus
+{
+    Reserved,
+    Locked,
+    OverBudget,
+}
+
+public sealed record AttemptReservation(ReservationStatus Status, string? AttemptId = null);
+
 public interface ILoginThrottle
 {
     Task<IpAttempt> RegisterIpAttemptAsync(string ip, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
     /// Counts the attempt for the e-mail before its password is checked, atomically with the lock check
-    /// (review round 1, M-1). Null when the e-mail is locked or the attempt is past the limit; otherwise the
-    /// attempt's id, for <see cref="RegisterFailureAsync"/>.
+    /// (review round 1, M-1): Locked, OverBudget (refused unchecked, no lock) or Reserved with the attempt's id
+    /// for <see cref="RegisterFailureAsync"/>.
     /// </summary>
-    Task<string?> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<AttemptReservation> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>The reserved attempt failed; true when this failure locked the e-mail.</summary>
     Task<bool> RegisterFailureAsync(string normalizedEmail, string attemptId, DateTimeOffset now, CancellationToken cancellationToken);

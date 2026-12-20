@@ -28,11 +28,11 @@ public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrott
         return new IpAttempt(Limited: true, FirstInWindow: first);
     }
 
-    public async Task<string?> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<AttemptReservation> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken)
     {
         // One MULTI: the lock is read and the attempt counted together, before any password is checked.
         var attemptId = Guid.NewGuid().ToString("N");
-        var attemptsKey = CacheKeys.Failures(normalizedEmail);
+        var attemptsKey = CacheKeys.Attempts(normalizedEmail);
         var transaction = redis.GetDatabase().CreateTransaction();
         var lockValue = transaction.StringGetAsync(CacheKeys.Lock(normalizedEmail));
         var read = AddAndRead(transaction, attemptsKey, attemptId, now, policy.FailureWindow);
@@ -42,23 +42,23 @@ public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrott
         if (policy.IsLocked(until, now))
         {
             await redis.GetDatabase().SortedSetRemoveAsync(attemptsKey, attemptId);
-            return null;
+            return new AttemptReservation(ReservationStatus.Locked);
         }
 
         if (policy.IsOverBudget(Times(await read), now))
         {
             // Refused unchecked; it is not a failure of its own, so it leaves the count as it was.
             await redis.GetDatabase().SortedSetRemoveAsync(attemptsKey, attemptId);
-            return null;
+            return new AttemptReservation(ReservationStatus.OverBudget);
         }
 
-        return attemptId;
+        return new AttemptReservation(ReservationStatus.Reserved, attemptId);
     }
 
     public async Task<bool> RegisterFailureAsync(string normalizedEmail, string attemptId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        // The reserved attempt is already in the set; adding it again (same member) also restores it if a
-        // concurrent success reset the set meanwhile.
+        // Only real failures decide the lock: attempts still being checked are in the budget set, not here
+        // (review round 2, L-1). The attempt's id as member keeps a retried registration idempotent.
         var failuresKey = CacheKeys.Failures(normalizedEmail);
         var failures = await AddAndReadAsync(failuresKey, attemptId, now, policy.FailureWindow);
         if (!policy.ShouldLock(failures, now))
@@ -69,12 +69,12 @@ public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrott
         var database = redis.GetDatabase();
         await database.StringSetAsync(
             CacheKeys.Lock(normalizedEmail), Micros(policy.LockedUntil(now)), policy.LockDuration + CleanupSlack);
-        await database.KeyDeleteAsync(failuresKey);
+        await database.KeyDeleteAsync([failuresKey, (RedisKey)CacheKeys.Attempts(normalizedEmail)]);
         return true;
     }
 
     public Task ResetAsync(string normalizedEmail, CancellationToken cancellationToken) =>
-        redis.GetDatabase().KeyDeleteAsync(CacheKeys.Failures(normalizedEmail));
+        redis.GetDatabase().KeyDeleteAsync([(RedisKey)CacheKeys.Failures(normalizedEmail), (RedisKey)CacheKeys.Attempts(normalizedEmail)]);
 
     private async Task<IReadOnlyList<DateTimeOffset>> AddAndReadAsync(string key, string member, DateTimeOffset now, TimeSpan window)
     {
