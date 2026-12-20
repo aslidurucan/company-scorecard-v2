@@ -14,3 +14,12 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: <the reviewer's action> — Deferred by: <name, or auto>, <YYYY-MM-DD>, <why>
   A decision deferred at bootstrap (its REPORT) uses Source: bootstrap <YYYY-MM-DD>.
 -->
+
+- **B-1** — Fiyatlama modeli: kurum başına sabit mi, kullanıcı başına mı? (brief §12) — Source: bootstrap 2026-12-20 — Severity: Info
+  — Recommendation: kurum başına sabit, düşük giriş fiyatlı bir paket (segment Excel'den geliyor; kullanıcı başı fiyat ekip içi paylaşımı caydırır); satış kararı — Deferred by: bootstrap röportajı, 2026-12-20, iş kararı, ilk özelliği engellemiyor
+- **B-2** — Public onayın hukuki değeri: e-imza değil, sipariş teyidi olarak sözleşme şartlarına bağlanmalı (brief §12) — Source: bootstrap 2026-12-20 — Severity: Medium
+  — Recommendation: public onay spec'inden önce hukuk görüşü alınsın; onay ekranına sipariş teyidi metni ve şartlara bağlantı eklensin — Deferred by: bootstrap röportajı, 2026-12-20, hukuk + satış kararı
+- **B-3** — Rate limit eşikleri ve public token ömrü (varsayılan 21 gün) pilotla kalibre edilecek (brief §12) — Source: bootstrap 2026-12-20 — Severity: Low
+  — Recommendation: konfigürasyonda başlangıç değerleri (public uç: IP başına 30 istek/dk, token başına 10 istek/dk; giriş: 5 hatalı denemede 15 dk kilit), pilot sonrası güncelle — Deferred by: bootstrap röportajı, 2026-12-20, veri gerektiriyor
+- **B-4** — KVKK: EventLog'daki IP adresi ve müşteri iletişim verisinin saklama süresi ve silme talebi akışı — Source: bootstrap 2026-12-20 — Severity: Medium
+  — Recommendation: IP için 12 ay saklama ve ardından anonimleştirme; pilot öncesi bir spec ile karara bağlansın — Deferred by: bootstrap (agent tespiti, insan kararı bekliyor), 2026-12-20, ilk özelliği engellemiyor

@@ -8,11 +8,45 @@
 - The whole suite runs inside `scripts/check` — one command, everywhere.
 
 ## Frameworks & layout
-<!-- Test framework(s), where tests live, naming pattern. -->
+> Bootstrap 2026-12-20'de dolduruldu. Testler Docker imajlarında koşar (`docs/conventions.md`).
+
+| Katman | Araç | Yer | Profil |
+|---|---|---|---|
+| Backend birim (domain kuralları, Application handler'ları) | xUnit v3 + Shouldly | `tests/Scorecard.UnitTests` | fast |
+| Mimari (yasak bağımlılıklar) | NetArchTest | `tests/Scorecard.ArchitectureTests` | fast |
+| Önyüz bileşen (ekran durumları) | Vitest + React Testing Library | `src/frontend/src/**/*.test.tsx` | fast |
+| Backend entegrasyon (API + gerçek PostgreSQL 18 ve Redis 8) | xUnit v3 + WebApplicationFactory + Testcontainers, `[Trait("Category","Integration")]` | `tests/Scorecard.IntegrationTests` | full |
+| Yük (ay sonu senaryosu, public uç 429) | k6 | `load/` | full |
+
+- **Profil bölme seçiciyle yapılır:** `dotnet test --filter "Category!=Integration"` (fast) ve
+  `--filter "Category=Integration"` (full). Proje listesi kullanılmaz (Two speeds rule 4).
+- **e2e (tarayıcı) testi v1'de yoktur.** Public onay akışı dahil tüm kriterler API (entegrasyon) ve
+  bileşen katmanında kanıtlanır.
+- **Determinizm:** backend'de `FakeTimeProvider`, sabit `CultureInfo("tr-TR")`, `TZ=Europe/Istanbul`,
+  sabit rastgele seed; dış servisler (e-posta, OIDC) stub'dır. Önyüzde `vi.useFakeTimers()` ile sabit saat,
+  sabit `Intl` locale (`tr-TR`) ve sabit saat dilimi; test build'inde CSS animasyon ve geçişleri kapalı,
+  `prefers-reduced-motion: reduce`.
+- **Veri:** her entegrasyon test koşusu Testcontainers ile taze bir PostgreSQL ve Redis konteyneri
+  alır ve koşu sonunda bırakır (Resource hygiene rule 5). k6 adımı uygulamayı ve veritabanını compose ile
+  aynı adımda kaldırır ve `down -v` ile indirir.
 
 ## What must be tested
-<!-- e.g. every business rule (BR-n), every boundary/forbidden dependency; the e2e journeys and
-     budget, if the project has e2e at all (Test layers). -->
+- Her iş kuralı (`docs/domain.md`, BR-n) en az bir birim testiyle eşleşir; testin adında ya da trait'inde
+  BR numarası geçer.
+- `docs/architecture.md` "Forbidden dependencies" maddelerinin her biri bir mimari testle eşleşir.
+- **Komşu kiracı izolasyon paketi** (full): her iç API ucu için, başka kiracının kaydının id'siyle yapılan
+  okuma ve yazma isteği 404 döner ve veri değişmez. Yeni bir uç bu pakete girmeden ship olmaz.
+- **RBAC matrisi** (`docs/security.md`) hücre hücre test edilir: her rol × kaynak × işlem için izin
+  verilen ve reddedilen durum.
+- Public bağlantı: süresi dolmuş token, başka teklifin token'ı, onaylanmış teklifin yeniden onayı, rate
+  limit aşımında 429.
+- Para hesapları: dağıtım toplamı = sözleşme tutarı, kısmi tahsilat bölünmesi, tahsilat tarihi ayına
+  gerçekleşme, çeyrek/yıl roll-up, mali yıl kayması; sınır değerleri (ay sonu, yıl dönümü, saat dilimi).
+- Önbellek: yazan her komuttan sonra ilgili karne sorgusu taze değer döner (geçersiz kılma testi).
+- Hassas alana dokunan her kriter, bir kez bilinçli kırılarak kırmızıya düşürülür (workflows/README.md, Modes).
+- k6: karne p95 < 800 ms (önbellekli) / < 2 sn (soğuk); public uçta limit aşımında 429. Eşikler k6
+  `thresholds` ile adımın çıkış kodunu belirler.
+- Sayısal kapsama eşiği yoktur.
 
 ## Test layers
 1. **The cheapest test that proves the criterion.** Unit first, then component or integration
