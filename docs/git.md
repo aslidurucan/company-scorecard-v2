@@ -3,7 +3,7 @@
 > Bootstrap 2026-12-20'de gözden geçirildi: ANEW varsayılanları olduğu gibi kabul edildi.
 > Varsayılan branch `main`. Kökteki commit (`chore: import ANEW v2.3.2 workspace`) bu kuralların tek
 > istisnasıdır: değiştirilmemiş şablonun ilk içe aktarımı.
-> Remote eklenene kadar spec ve ADR numaraları `./scripts/number <spec|adr> --offline` ile alınır.
+> Remote: `origin` (GitHub). Spec ve ADR numaraları `./scripts/number <spec|adr>` ile remote'ta rezerve edilir.
 
 ## Branching
 - `feature/<spec-no>-<short-name>` — **no branch without a spec.** Also for CHANGE-lane mini-specs.
