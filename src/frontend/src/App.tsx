@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { useAuth } from './auth/AuthProvider';
 import { LoginPage } from './auth/LoginPage';
 import { ScorecardPage } from './scorecard/ScorecardPage';
@@ -22,7 +22,8 @@ export function App() {
   const path = useSyncExternalStore(subscribeToHistory, currentPath);
   const target = status === 'signed-in' ? HOME_PATH : status === 'signed-out' ? LOGIN_PATH : null;
 
-  useEffect(() => {
+  // Layout effect: the URL changes in the same commit as the screen, never a frame later.
+  useLayoutEffect(() => {
     if (target && window.location.pathname !== target) {
       window.history.replaceState(null, '', target);
       window.dispatchEvent(new PopStateEvent('popstate'));
