@@ -1,0 +1,53 @@
+# Local stack (spec 0001, AC-1): docker compose up -d --wait  /  docker compose down -v
+# Development credentials only; real secrets never live in this file (docs/security.md).
+name: scorecard
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: src/frontend/Dockerfile
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: src/backend/Scorecard.Api/Dockerfile
+    environment:
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=scorecard;Username=scorecard;Password=scorecard-dev;Timeout=2"
+      ConnectionStrings__Redis: "redis:6379"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: scorecard
+      POSTGRES_USER: scorecard
+      POSTGRES_PASSWORD: scorecard-dev
+      TZ: Europe/Istanbul
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scorecard -d scorecard"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
