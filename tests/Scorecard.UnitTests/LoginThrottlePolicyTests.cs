@@ -44,6 +44,21 @@ public class LoginThrottlePolicyTests
         Policy.ShouldLock(Times(T0, T0, T0, T0, now), now).ShouldBeFalse();
     }
 
+    /// <summary>Review round 1, M-1: the 5th attempt is still checked, the 6th in flight is refused unchecked.</summary>
+    [Fact]
+    public void IsOverBudget_FifthAttempt_IsChecked_SixthIsNot()
+    {
+        var five = Enumerable.Range(0, 5).Select(i => T0.AddSeconds(i)).ToArray();
+        var six = Enumerable.Range(0, 6).Select(i => T0.AddSeconds(i)).ToArray();
+
+        Policy.IsOverBudget(five, T0.AddSeconds(5)).ShouldBeFalse();
+        Policy.IsOverBudget(six, T0.AddSeconds(5)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsOverBudget_AttemptsOutsideWindow_AreNotCounted() =>
+        Policy.IsOverBudget([.. Enumerable.Repeat(T0, 5), T0 + TimeSpan.FromMinutes(15)], T0 + TimeSpan.FromMinutes(15)).ShouldBeFalse();
+
     [Fact]
     public void LockedUntil_IsFifteenMinutesAfterTheLockingFailure() =>
         Policy.LockedUntil(T0).ShouldBe(T0 + TimeSpan.FromMinutes(15));

@@ -60,7 +60,8 @@ public sealed class LoginHandler(
         var email = Email.Normalize(command.Email);
         var user = await users.FindByEmailAsync(email, cancellationToken);
 
-        if (await throttle.IsLockedAsync(email, now, cancellationToken))
+        var attemptId = await throttle.ReserveAttemptAsync(email, now, cancellationToken);
+        if (attemptId is null)
         {
             await RecordAsync([Failed(now, command.Ip, user, "locked")], cancellationToken);
             return new LoginResult(LoginStatus.Locked);
@@ -68,7 +69,7 @@ public sealed class LoginHandler(
 
         if (!passwords.Verify(user, command.Password ?? string.Empty))
         {
-            var lockedNow = await throttle.RegisterFailureAsync(email, now, cancellationToken);
+            var lockedNow = await throttle.RegisterFailureAsync(email, attemptId, now, cancellationToken);
             var failed = Failed(now, command.Ip, user, "invalid-credentials");
             if (!lockedNow)
             {

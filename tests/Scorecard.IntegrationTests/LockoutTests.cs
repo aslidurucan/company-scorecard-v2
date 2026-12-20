@@ -95,6 +95,39 @@ public class LockoutTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyn
         outside.StatusCode.ShouldBe(HttpStatusCode.Unauthorized); // the 4 old ones fell out of the window
     }
 
+    /// <summary>
+    /// Review round 1, M-1: concurrent attempts from several IPs (each under its IP limit) must not verify more
+    /// than 5 passwords for one e-mail in the window — the attempt is counted before the password is checked.
+    /// </summary>
+    [Fact]
+    public async Task ConcurrentAttempts_VerifyAtMostFivePasswords()
+    {
+        var clients = new[] { "203.0.113.31", "203.0.113.32", "203.0.113.33" }.Select(ip => factory.CreateApiClient(ip)).ToList();
+        var before = factory.PasswordVerifier.Calls;
+
+        var responses = await Task.WhenAll(
+            clients.SelectMany(client => Enumerable.Range(0, 10).Select(_ => client.LoginAsync("sahip@kuzey.test", "wrong-password-1234"))));
+
+        (factory.PasswordVerifier.Calls - before).ShouldBeLessThanOrEqualTo(5);
+        responses.Count(r => r.StatusCode == HttpStatusCode.Unauthorized).ShouldBeLessThanOrEqualTo(4);
+        responses.Where(r => r.StatusCode != HttpStatusCode.Unauthorized)
+            .ShouldAllBe(r => r.StatusCode == HttpStatusCode.TooManyRequests);
+        foreach (var locked in responses.Where(r => r.StatusCode == HttpStatusCode.TooManyRequests))
+        {
+            (await locked.ProblemAsync()).Type.ShouldBe("urn:scorecard:auth:locked");
+        }
+
+        using var correct = await clients[0].LoginAsync("sahip@kuzey.test", ApiFactory.SeedPassword);
+        correct.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests); // the e-mail is locked afterwards
+
+        foreach (var response in responses)
+        {
+            response.Dispose();
+        }
+
+        clients.ForEach(client => client.Dispose());
+    }
+
     private static async Task FailAsync(HttpClient client, string email, int times)
     {
         for (var i = 0; i < times; i++)

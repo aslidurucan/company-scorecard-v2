@@ -67,6 +67,7 @@ public class LoginHandlerTests
         var result = await fixture.LoginAsync(fixture.User.Email, "wrong");
 
         result.Status.ShouldBe(LoginStatus.Locked);
+        fixture.Throttle.FailedAttempts.ShouldBe(["attempt-1"]); // the reserved attempt is the one that failed
         fixture.Events.Staged.Select(e => e.Type).ShouldBe([SecurityEventType.LoginFailed, SecurityEventType.AccountLocked]);
         fixture.Events.Staged.ShouldAllBe(e => e.UserId == fixture.User.Id && e.OrganizationId == fixture.User.OrganizationId);
     }
@@ -134,9 +135,17 @@ public class LoginHandlerTests
 
         public Task<IpAttempt> RegisterIpAttemptAsync(string ip, DateTimeOffset now, CancellationToken cancellationToken) => Task.FromResult(NextIp);
 
-        public Task<bool> IsLockedAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken) => Task.FromResult(Locked);
+        public List<string> FailedAttempts { get; } = [];
 
-        public Task<bool> RegisterFailureAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken) => Task.FromResult(LockOnFailure);
+        /// <summary>Locked stands for "locked or past the limit": the real throttle answers null for both.</summary>
+        public Task<string?> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken) =>
+            Task.FromResult(Locked ? null : "attempt-1");
+
+        public Task<bool> RegisterFailureAsync(string normalizedEmail, string attemptId, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            FailedAttempts.Add(attemptId);
+            return Task.FromResult(LockOnFailure);
+        }
 
         public Task ResetAsync(string normalizedEmail, CancellationToken cancellationToken)
         {

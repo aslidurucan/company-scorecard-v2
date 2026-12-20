@@ -28,10 +28,15 @@ public interface ILoginThrottle
 {
     Task<IpAttempt> RegisterIpAttemptAsync(string ip, DateTimeOffset now, CancellationToken cancellationToken);
 
-    Task<bool> IsLockedAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken);
+    /// <summary>
+    /// Counts the attempt for the e-mail before its password is checked, atomically with the lock check
+    /// (review round 1, M-1). Null when the e-mail is locked or the attempt is past the limit; otherwise the
+    /// attempt's id, for <see cref="RegisterFailureAsync"/>.
+    /// </summary>
+    Task<string?> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken);
 
-    /// <summary>Records a failure; true when this failure locked the e-mail.</summary>
-    Task<bool> RegisterFailureAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken);
+    /// <summary>The reserved attempt failed; true when this failure locked the e-mail.</summary>
+    Task<bool> RegisterFailureAsync(string normalizedEmail, string attemptId, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>A successful sign-in resets the failure count.</summary>
     Task ResetAsync(string normalizedEmail, CancellationToken cancellationToken);

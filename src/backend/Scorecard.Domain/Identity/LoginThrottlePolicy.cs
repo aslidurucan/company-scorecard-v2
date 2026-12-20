@@ -17,6 +17,14 @@ public sealed record LoginThrottlePolicy(int MaxFailures, TimeSpan FailureWindow
     public bool ShouldLock(IEnumerable<DateTimeOffset> failures, DateTimeOffset now) =>
         InWindow(failures, now, FailureWindow).Count >= MaxFailures;
 
+    /// <summary>
+    /// True when this attempt, counted before its password is checked, is past the limit: the attempts in the
+    /// window (failures and ones still being checked, this one included) exceed it. Such an attempt is refused
+    /// unchecked, so concurrent attempts never verify more than the limit (review round 1, M-1).
+    /// </summary>
+    public bool IsOverBudget(IEnumerable<DateTimeOffset> attempts, DateTimeOffset now) =>
+        InWindow(attempts, now, FailureWindow).Count > MaxFailures;
+
     public DateTimeOffset LockedUntil(DateTimeOffset lockingFailure) => lockingFailure + LockDuration;
 
     public bool IsLocked(DateTimeOffset? lockedUntil, DateTimeOffset now) => lockedUntil is { } until && now < until;

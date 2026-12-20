@@ -16,7 +16,7 @@ public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrott
 
     public async Task<IpAttempt> RegisterIpAttemptAsync(string ip, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var attempts = await AddAndReadAsync(CacheKeys.IpAttempts(ip), now, policy.IpWindow);
+        var attempts = await AddAndReadAsync(CacheKeys.IpAttempts(ip), Guid.NewGuid().ToString("N"), now, policy.IpWindow);
         if (!policy.IsIpLimited(attempts, now))
         {
             return new IpAttempt(Limited: false, FirstInWindow: false);
@@ -28,17 +28,39 @@ public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrott
         return new IpAttempt(Limited: true, FirstInWindow: first);
     }
 
-    public async Task<bool> IsLockedAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<string?> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var value = await redis.GetDatabase().StringGetAsync(CacheKeys.Lock(normalizedEmail));
-        DateTimeOffset? until = value.TryParse(out long micros) ? FromMicros(micros) : null;
-        return policy.IsLocked(until, now);
+        // One MULTI: the lock is read and the attempt counted together, before any password is checked.
+        var attemptId = Guid.NewGuid().ToString("N");
+        var attemptsKey = CacheKeys.Failures(normalizedEmail);
+        var transaction = redis.GetDatabase().CreateTransaction();
+        var lockValue = transaction.StringGetAsync(CacheKeys.Lock(normalizedEmail));
+        var read = AddAndRead(transaction, attemptsKey, attemptId, now, policy.FailureWindow);
+        await transaction.ExecuteAsync();
+
+        DateTimeOffset? until = (await lockValue).TryParse(out long micros) ? FromMicros(micros) : null;
+        if (policy.IsLocked(until, now))
+        {
+            await redis.GetDatabase().SortedSetRemoveAsync(attemptsKey, attemptId);
+            return null;
+        }
+
+        if (policy.IsOverBudget(Times(await read), now))
+        {
+            // Refused unchecked; it is not a failure of its own, so it leaves the count as it was.
+            await redis.GetDatabase().SortedSetRemoveAsync(attemptsKey, attemptId);
+            return null;
+        }
+
+        return attemptId;
     }
 
-    public async Task<bool> RegisterFailureAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<bool> RegisterFailureAsync(string normalizedEmail, string attemptId, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        // The reserved attempt is already in the set; adding it again (same member) also restores it if a
+        // concurrent success reset the set meanwhile.
         var failuresKey = CacheKeys.Failures(normalizedEmail);
-        var failures = await AddAndReadAsync(failuresKey, now, policy.FailureWindow);
+        var failures = await AddAndReadAsync(failuresKey, attemptId, now, policy.FailureWindow);
         if (!policy.ShouldLock(failures, now))
         {
             return false;
@@ -54,16 +76,26 @@ public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrott
     public Task ResetAsync(string normalizedEmail, CancellationToken cancellationToken) =>
         redis.GetDatabase().KeyDeleteAsync(CacheKeys.Failures(normalizedEmail));
 
-    private async Task<IReadOnlyList<DateTimeOffset>> AddAndReadAsync(string key, DateTimeOffset now, TimeSpan window)
+    private async Task<IReadOnlyList<DateTimeOffset>> AddAndReadAsync(string key, string member, DateTimeOffset now, TimeSpan window)
     {
         var transaction = redis.GetDatabase().CreateTransaction();
+        var read = AddAndRead(transaction, key, member, now, window);
+        await transaction.ExecuteAsync();
+        return Times(await read);
+    }
+
+    /// <summary>Queues on a transaction: drop entries older than the window, add this one, read the rest.</summary>
+    private static Task<SortedSetEntry[]> AddAndRead(ITransaction transaction, string key, string member, DateTimeOffset now, TimeSpan window)
+    {
         _ = transaction.SortedSetRemoveRangeByScoreAsync(key, double.NegativeInfinity, Micros(now - window));
-        _ = transaction.SortedSetAddAsync(key, Guid.NewGuid().ToString("N"), Micros(now));
+        _ = transaction.SortedSetAddAsync(key, member, Micros(now));
         var read = transaction.SortedSetRangeByScoreWithScoresAsync(key);
         _ = transaction.KeyExpireAsync(key, window + CleanupSlack);
-        await transaction.ExecuteAsync();
-        return (await read).Select(entry => FromMicros((long)entry.Score)).ToList();
+        return read;
     }
+
+    private static List<DateTimeOffset> Times(SortedSetEntry[] entries) =>
+        entries.Select(entry => FromMicros((long)entry.Score)).ToList();
 
     private static long Micros(DateTimeOffset time) => (time.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks) / 10;
 
