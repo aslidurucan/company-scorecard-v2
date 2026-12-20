@@ -1,0 +1,47 @@
+#!/bin/sh
+# scripts/dk — run a toolchain command in its Docker image (docs/conventions.md: the toolchain is
+# Docker images; the machine needs Docker only). Usage: scripts/dk <dotnet|dotnet-sock|node> <cmd...>
+#   dotnet       .NET 10 SDK, repo mounted at /src, working dir /src
+#   dotnet-sock  same, plus the Docker socket for Testcontainers (sibling containers)
+#   node         Node 24, working dir /src/src/frontend
+# Resource hygiene (docs/testing.md): every container is --rm --init, so the build server, MSBuild
+# nodes and test hosts die with it; nothing keeps running after the command returns.
+# Caches live in named volumes (scorecard-nuget, scorecard-npm, scorecard-node-modules): kept on
+# purpose between runs, they are caches, not test data.
+# Windows / Git Bash: MSYS path conversion would mangle the mount paths, so it is switched off and
+# the repo path is given in Windows form (pwd -W). On Linux/macOS the plain path is used.
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+[ $# -ge 2 ] || { echo "usage: scripts/dk <dotnet|dotnet-sock|node> <command...>" >&2; exit 2; }
+kind=$1; shift
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) export MSYS_NO_PATHCONV=1; HOSTROOT=$(cd "$ROOT" && pwd -W) ;;
+  *) HOSTROOT=$ROOT ;;
+esac
+SDK=mcr.microsoft.com/dotnet/sdk:10.0
+NODE=node:24
+# resource hygiene: no MSBuild server, no node reuse, no telemetry
+DOTNET_ENV="-e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 -e DOTNET_CLI_USE_MSBUILD_SERVER=0 -e MSBUILDDISABLENODEREUSE=1 -e DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 -e TZ=Europe/Istanbul"
+case "$kind" in
+  dotnet)
+    # shellcheck disable=SC2086
+    exec docker run --rm --init -v "$HOSTROOT:/src" -w /src -v scorecard-nuget:/root/.nuget/packages $DOTNET_ENV "$SDK" "$@" ;;
+  dotnet-sock)
+    # Testcontainers from inside a container: talk to the host daemon through its socket and reach
+    # the sibling containers' mapped ports through host.docker.internal.
+    # shellcheck disable=SC2086
+    exec docker run --rm --init -v "$HOSTROOT:/src" -w /src -v scorecard-nuget:/root/.nuget/packages $DOTNET_ENV \
+      -v /var/run/docker.sock:/var/run/docker.sock \
+      -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal \
+      -e TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
+      --add-host host.docker.internal:host-gateway \
+      "$SDK" "$@" ;;
+  node)
+    # node_modules in a named volume: Linux binaries never mix with a host install, and Windows
+    # bind-mount I/O stays out of the hot path.
+    exec docker run --rm --init -v "$HOSTROOT:/src" -w /src/src/frontend \
+      -v scorecard-node-modules:/src/src/frontend/node_modules -v scorecard-npm:/root/.npm \
+      -e TZ=Europe/Istanbul -e CI=1 -e npm_config_update_notifier=false -e npm_config_fund=false \
+      "$NODE" "$@" ;;
+  *) echo "scripts/dk: unknown image '$kind' (dotnet | dotnet-sock | node)" >&2; exit 2 ;;
+esac
