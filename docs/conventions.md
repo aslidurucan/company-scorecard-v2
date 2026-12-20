@@ -18,9 +18,9 @@
 Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnız Docker gerekir
 (`scripts/check.conf` `requires` satırları). Sürümler imaj etiketiyle sabitlenir.
 - .NET 10 SDK (LTS): `mcr.microsoft.com/dotnet/sdk:10.0`, C# 14, ASP.NET Core 10, EF Core 10 + Npgsql.
-- Node 24 LTS: `node:24`, npm; React 19, TypeScript 5 (strict), Vite.
+- Node 24 LTS: `node:24`, npm; React 19, TypeScript 6 (strict), Vite.
 - PostgreSQL 18 (`postgres:18`), Redis 8 (`redis:8`), k6 (`grafana/k6`).
-- Test: xUnit v3, Shouldly, NetArchTest, Testcontainers; Vitest, React Testing Library.
+- Test: xUnit v3 (`xunit.v3.mtp-off`, VSTest modu), Shouldly, ArchUnitNET, Testcontainers; Vitest, React Testing Library.
 - CQRS: `Mediator` (MIT, kaynak üreteci). MediatR ve FluentAssertions kullanılmaz (ticari lisans).
 - Patch sürümleri walking skeleton'da `global.json`, `Directory.Packages.props` (merkezî paket
   yönetimi) ve `package-lock.json` ile kilitlenir.
@@ -62,15 +62,14 @@ Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnı
   noktası ya da repository metodu yazılmaz.
 
 ## Known traps
-- Türkçe-I: tr-TR kültüründe `"i".ToUpper()` → `"İ"`. Tanımlayıcı, rol, e-posta, anahtar karşılaştırması `StringComparison.Ordinal`/`OrdinalIgnoreCase` ya da `ToUpperInvariant` ile yapılır — from bootstrap 2026-12-20
+- Spec ve plan alanı `Sensitive area:` İngilizce `none`/`n/a` almalı; Türkçe "yok" hassas okunur (fail closed) ve gate auto onayı reddeder — from spec 0001, 2026-12-20
 - `IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw` ve ham SQL tenant filtresini atlatır — yalnız Tenancy & Identity modülünde kullanılır — from bootstrap 2026-12-20
 - tenant_id öneki olmayan Redis anahtarı kiracılar arası sızıntıdır — anahtarlar yalnız merkezî `CacheKeys` üreticisinden gelir (`tenant:{id}:…`) — from bootstrap 2026-12-20
-- `DateTime.Now`/`UtcNow`/`DateTimeOffset.Now` testleri saate bağımlı kılar — saat yalnız `TimeProvider`'dan okunur — from bootstrap 2026-12-20
 
 ## Enforced by tooling
-Walking skeleton kurulurken etkinleşir; o zamana kadar plan:
+Spec 0001 (walking skeleton) ile etkin; `./scripts/check --fast` hepsini koşar:
 - C#: `<Nullable>enable</Nullable>`, `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, .NET analyzers.
-- BannedApiAnalyzers: `DateTime.Now/UtcNow`, `DateTimeOffset.Now/UtcNow`, kültüre duyarlı
-  `string.ToUpper()/ToLower()` yasak. Etkinleşince ilgili "Known traps" satırları buraya taşınır.
-- Mimari kurallar: NetArchTest (`docs/architecture.md`, Forbidden dependencies).
-- TypeScript `strict`, ESLint (`react/no-danger` hata), `tsc --noEmit`.
+- BannedApiAnalyzers (`BannedSymbols.txt`, derleme hatası): `DateTime.Now/UtcNow/Today`, `DateTimeOffset.Now/UtcNow`, kültüre duyarlı
+  parametresiz `string.ToUpper()/ToLower()` yasak. Saat yalnız `TimeProvider`dan okunur (testler saate bağımlı olmaz); Türkçe-I: tr-TR kültüründe `"i".ToUpper()` → `"İ"`, tanımlayıcı, rol, e-posta, anahtar karşılaştırması `StringComparison.Ordinal`/`OrdinalIgnoreCase` ya da `ToUpperInvariant` ile yapılır (Known traps 1 ve 4, spec 0001 ile buraya taşındı).
+- Mimari kurallar: ArchUnitNET (`docs/architecture.md`, Forbidden dependencies 1 ve 2; diğerleri ilgili modüllerle gelir).
+- TypeScript `strict`, ESLint (`@eslint-react/dom-no-dangerously-set-innerhtml` hata), `tsc --noEmit`.

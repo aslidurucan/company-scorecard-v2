@@ -13,7 +13,7 @@
 | Katman | Araç | Yer | Profil |
 |---|---|---|---|
 | Backend birim (domain kuralları, Application handler'ları) | xUnit v3 + Shouldly | `tests/Scorecard.UnitTests` | fast |
-| Mimari (yasak bağımlılıklar) | NetArchTest | `tests/Scorecard.ArchitectureTests` | fast |
+| Mimari (yasak bağımlılıklar) | ArchUnitNET | `tests/Scorecard.ArchitectureTests` | fast |
 | Önyüz bileşen (ekran durumları) | Vitest + React Testing Library | `src/frontend/src/**/*.test.tsx` | fast |
 | Backend entegrasyon (API + gerçek PostgreSQL 18 ve Redis 8) | xUnit v3 + WebApplicationFactory + Testcontainers, `[Trait("Category","Integration")]` | `tests/Scorecard.IntegrationTests` | full |
 | Yük (ay sonu senaryosu, public uç 429) | k6 | `load/` | full |

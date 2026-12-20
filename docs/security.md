@@ -16,7 +16,7 @@
 - **Excel içe aktarımı (hassas alan):** yalnız `.xlsx`; boyut ve satır sınırı vardır. Hücre içeriği
   doğrulanır. `=`, `+`, `-`, `@`, sekme veya satır başı ile başlayan hücreler formül olarak değil metin
   olarak alınır. Dışa yazılan her hücrede de aynı kaçış uygulanır. Hatalı satırlar raporlanır, sessizce atlanmaz.
-- Önyüz: React'in varsayılan kaçışı kullanılır; `dangerouslySetInnerHTML` yasaktır (ESLint `react/no-danger`).
+- Önyüz: React'in varsayılan kaçışı kullanılır; `dangerouslySetInnerHTML` yasaktır (ESLint `@eslint-react/dom-no-dangerously-set-innerhtml`, hata).
 - Güvenlik başlıkları zorunludur: CSP, HSTS, `X-Content-Type-Options: nosniff`,
   `frame-ancestors 'none'`, `Referrer-Policy`. Her yerde TLS kullanılır.
 - Hata yanıtları stack trace, SQL, iç tip adı ya da başka kiracıya dair bilgi içermez (`docs/conventions.md`).
@@ -29,7 +29,7 @@
   Erişim JWT'si 15 dakika geçerlidir. Yenileme token'ı her kullanımda döndürülür, httpOnly + Secure +
   SameSite çerezde tutulur, veritabanında özeti saklanır. Girişte IP ve hesap bazlı rate limit ile hesap
   kilidi vardır. SSO v2'dedir.
-- **Varsayılan ret:** her uç kimlik doğrulama ve yetki ister; açık uç yalnız giriş ve PublicQuote'tur.
+- **Varsayılan ret:** her uç kimlik doğrulama ve yetki ister; açık uç yalnız giriş ve PublicQuote'tur. Kalıcı istisna: `GET /health` (yalnız `Healthy`/`Unhealthy` döner, veri ve iç ayrıntı taşımaz; konteyner ve yük dengeleyici kontrolü için).
 - **Yetki, pipeline'da zorunludur:** her komut ve sorgu RBAC ve tenant bağlamı adımından geçer. Tenant
   bağlamı olmadan sorgu çalışmaz (EF global filtre). Başka kiracının kaydı **404** döner.
 - **RBAC matrisi (v1):**
