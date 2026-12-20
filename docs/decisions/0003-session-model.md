@@ -24,7 +24,11 @@ oturumu **anında** kapatması (AC-8) ve tazeleme kanıtının ikinci kullanım�
   bitiş kararı veritabanındaki zaman damgalarından verilir. Anahtar silinmişse tazeleme sırasında yalnız
   veritabanında aktif ve süresi dolmamış oturum için yeniden kurulur.
 - **Çıkış:** önce Redis'teki anahtar silinir; başarısızsa 503 ve hiçbir şey yazılmaz. Sonra veritabanı
-  iptali ve olay aynı işlemde; bu başarısızsa 503 ve çerez silinmez (istemci bunu çıkış saymaz).
+  iptali ve olay aynı işlemde; bu başarısızsa 503 ve çerez silinmez (istemci bunu çıkış saymaz). Commit'ten
+  sonra anahtar bir kez daha silinir.
+- **Sıra kuralı (iptal edilmiş oturum geri gelmez):** döndürme, oturum satırını `FOR UPDATE` ile tutarken ve
+  commit'ten *önce* anahtarı yeniden kurar; iptal (çıkış, tekrar kullanım) anahtarı commit'ten *sonra* siler.
+  İptal satırı beklediği için son sözü her zaman silme söyler.
 - **CSRF:** refresh ve logout `X-Requested-With: scorecard` başlığı ister; çerez `SameSite=Strict`.
 - **Sekmeler:** tazeleme sekmeler arasında Web Locks (`navigator.locks`) ile sıraya girer; yoksa sekme içi
   tek uçuş. Tazelemeyi bitiren sekme, yeni erişim anahtarını `BroadcastChannel('scorecard-auth')` ile aynı

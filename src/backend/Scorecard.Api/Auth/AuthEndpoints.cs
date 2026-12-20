@@ -28,6 +28,8 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/auth").AllowAnonymous();
         group.MapPost("/login", LoginAsync);
+        group.MapPost("/refresh", RefreshAsync);
+        group.MapPost("/logout", LogoutAsync);
         return app;
     }
 
@@ -61,17 +63,59 @@ public static class AuthEndpoints
         };
     }
 
+    private static async Task<IResult> RefreshAsync(HttpContext context, IMediator mediator, CancellationToken cancellationToken)
+    {
+        if (!HasCsrfHeader(context.Request))
+        {
+            return Unauthorized();
+        }
+
+        var result = await mediator.Send(new RefreshCommand(context.Request.Cookies[RefreshCookie], ClientIp(context)), cancellationToken);
+        if (result.Session is null)
+        {
+            DeleteRefreshCookie(context);
+            return Unauthorized();
+        }
+
+        return SignedIn(context, result.Session);
+    }
+
+    private static async Task<IResult> LogoutAsync(HttpContext context, IMediator mediator, CancellationToken cancellationToken)
+    {
+        if (!HasCsrfHeader(context.Request))
+        {
+            return Unauthorized();
+        }
+
+        // A failure (Redis or PostgreSQL down) throws before this line: 503, and the cookie stays (ADR-0003).
+        await mediator.Send(new LogoutCommand(context.Request.Cookies[RefreshCookie], ClientIp(context)), cancellationToken);
+        DeleteRefreshCookie(context);
+        return Results.NoContent();
+    }
+
+    private static bool HasCsrfHeader(HttpRequest request) =>
+        string.Equals(request.Headers[CsrfHeader], CsrfValue, StringComparison.Ordinal);
+
+    private static IResult Unauthorized() =>
+        Problem(StatusCodes.Status401Unauthorized, UnauthorizedType, "Oturum geçersiz ya da sona erdi.");
+
+    private static CookieOptions RefreshCookieOptions() => new()
+    {
+        HttpOnly = true,
+        Secure = true,
+        SameSite = SameSiteMode.Strict,
+        Path = "/",
+        IsEssential = true,
+    };
+
+    private static void DeleteRefreshCookie(HttpContext context) =>
+        context.Response.Cookies.Delete(RefreshCookie, RefreshCookieOptions());
+
     internal static IResult SignedIn(HttpContext context, SignedIn session)
     {
-        context.Response.Cookies.Append(RefreshCookie, session.RefreshToken, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
-            Path = "/",
-            Expires = session.RefreshExpiresAt,
-            IsEssential = true,
-        });
+        var options = RefreshCookieOptions();
+        options.Expires = session.RefreshExpiresAt;
+        context.Response.Cookies.Append(RefreshCookie, session.RefreshToken, options);
         return Results.Ok(new SignedInResponse(
             session.AccessToken.Value,
             session.AccessToken.ExpiresAt,
