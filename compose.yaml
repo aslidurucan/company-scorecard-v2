@@ -1,4 +1,5 @@
-# Local stack (spec 0001, AC-1): docker compose up -d --wait  /  docker compose down -v
+# Local stack: cp .env.example .env, fill it in; docker compose up -d --wait  /  docker compose down -v
+# Spec 0002: the API needs AUTH_SIGNING_KEY; SEED_PASSWORD loads the Development users (README).
 # Development credentials only; real secrets never live in this file (docs/security.md).
 name: scorecard
 
@@ -20,6 +21,12 @@ services:
     environment:
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=scorecard;Username=scorecard;Password=scorecard-dev;Timeout=2"
       ConnectionStrings__Redis: "redis:6379"
+      ASPNETCORE_ENVIRONMENT: Development
+      Database__MigrateOnStartup: "true"
+      Auth__SigningKey: ${AUTH_SIGNING_KEY:-}
+      Seed__Password: ${SEED_PASSWORD:-}
+      # Only nginx on this network may set X-Forwarded-For (plan 0002, M-5).
+      Network__TrustedProxyNetwork: ${NET_SUBNET:-10.213.0.0/24}
     depends_on:
       postgres:
         condition: service_healthy
@@ -48,6 +55,12 @@ services:
       interval: 3s
       timeout: 3s
       retries: 10
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${NET_SUBNET:-10.213.0.0/24}
 
 volumes:
   pgdata:
