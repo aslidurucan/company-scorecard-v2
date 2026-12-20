@@ -1,6 +1,6 @@
 # ADR 0003 — Oturum modeli: kısa ömürlü JWT, dönen tazeleme çerezi ve her istekte oturum kontrolü
 
-- Status: Proposed
+- Status: Accepted (aslidurucan, 2026-12-20)
 - Date: 2026-12-20
 
 ## Context

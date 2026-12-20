@@ -1,6 +1,6 @@
 # ADR 0002 — Npgsql ailesinin PostgreSQL License'ı kabul edilir
 
-- Status: Proposed
+- Status: Accepted (aslidurucan, 2026-12-20)
 - Date: 2026-12-20
 
 ## Context
