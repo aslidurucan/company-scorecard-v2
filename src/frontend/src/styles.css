@@ -37,6 +37,8 @@ h1, h2, p { margin: 0; }
 .content { padding: 28px 32px; display: flex; flex-direction: column; gap: 20px; max-width: 1280px; width: 100%; }
 .page-heading h1 { font-size: 22px; }
 .muted { font-size: 13px; color: var(--muted); margin-top: 4px; }
+/* Text on the page ground (#f1f5f9) needs the darker grey: --muted is 4.34:1 there, --muted-dark 6.92:1. */
+.page-heading .muted { color: var(--muted-dark); }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
