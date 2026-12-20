@@ -1,0 +1,37 @@
+// Every user-facing text in one place (docs/conventions.md, Language: UI is tr-TR).
+export const t = {
+  brand: { first: 'ŞİRKET', second: 'KARNESİ' },
+  nav: {
+    label: 'Ana menü',
+    scorecard: 'Karne',
+    comingSoon: 'Yakında',
+    soon: ['Teklif Hattı', 'İşler ve Gelir', 'Giderler', 'Hedefler', 'Ayarlar'],
+    openMenu: 'Menüyü aç',
+    closeMenu: 'Menüyü kapat',
+  },
+  footer: 'Şirket Karnesi v1.0',
+  scorecard: {
+    title: 'Karne',
+    titleWithPeriod: (period: string) => `Karne — ${period}`,
+    heading: 'Çeyreğin durumu',
+    vatNote: 'Tüm tutarlar KDV hariç',
+    loading: 'Karne yükleniyor…',
+    errorTitle: 'Karne yüklenemedi',
+    errorBody: 'Bağlantıda bir sorun oluştu. Verileriniz güvende; birazdan tekrar deneyin.',
+    retry: 'Tekrar dene',
+    empty: '—',
+    cards: [
+      { title: 'ÇEYREK HEDEFİ → GERÇEKLEŞEN', hint: 'Henüz hedef girilmedi', dark: true },
+      { title: 'AÇIK TEKLİF HATTI', hint: 'Henüz teklif yok', dark: false },
+      { title: 'BU AY GELİR − GİDER', hint: 'Henüz tahsilat veya gider yok', dark: false },
+      { title: 'GECİKEN TAHSİLAT', hint: 'Geciken tahsilat yok', dark: false },
+    ],
+    chartTitle: 'AYLIK HEDEF VS GERÇEKLEŞME — SON 6 AY',
+    chartEmptyTitle: 'Henüz gösterilecek veri yok',
+    chartEmptyBody: 'Hedefler girildikçe ve tahsilatlar işlendikçe 6 aylık grafik burada oluşur.',
+    overdueTitle: 'GECİKEN TAHSİLATLAR',
+    overdueEmpty: 'Geciken tahsilat yok.',
+    expensesTitle: (month: string) => `GİDER DAĞILIMI — ${month}`,
+    expensesEmpty: 'Bu ay henüz gider girilmedi.',
+  },
+} as const;
