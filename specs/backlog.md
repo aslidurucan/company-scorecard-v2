@@ -23,3 +23,5 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: konfigürasyonda başlangıç değerleri (public uç: IP başına 30 istek/dk, token başına 10 istek/dk; giriş: 5 hatalı denemede 15 dk kilit), pilot sonrası güncelle — Deferred by: bootstrap röportajı, 2026-12-20, veri gerektiriyor
 - **B-4** — KVKK: EventLog'daki IP adresi ve müşteri iletişim verisinin saklama süresi ve silme talebi akışı — Source: bootstrap 2026-12-20 — Severity: Medium
   — Recommendation: IP için 12 ay saklama ve ardından anonimleştirme; pilot öncesi bir spec ile karara bağlansın — Deferred by: bootstrap (agent tespiti, insan kararı bekliyor), 2026-12-20, ilk özelliği engellemiyor
+- **B-5** — `/api/scorecard` spec 0001'de kimliksiz açık; docs/security.md varsayılan ret kuralının geçici istisnası — Source: spec 0001, plan check round 2 (specs/plans/0001-plan.md, Risks) — Severity: Info
+  — Recommendation: spec 0002'nin bir kabul kriteri bu ucu kimlik zorunlu yapsın (başka kiracı/kimliksiz → 401/404) — Deferred by: auto, 2026-12-20, 0002 ANALYZE'ında kapanır
