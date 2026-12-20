@@ -106,7 +106,7 @@ export function ScorecardPage() {
           </button>
         </div>
       ) : (
-        <div aria-busy={state.kind === 'loading'}>
+        <div className="board" aria-busy={state.kind === 'loading'}>
           {state.kind === 'loading' && (
             <p role="status" className="visually-hidden">
               {t.scorecard.loading}

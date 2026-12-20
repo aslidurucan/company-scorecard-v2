@@ -42,6 +42,8 @@ h1, h2, p { margin: 0; }
 /* Text on the page ground (#f1f5f9) needs the darker grey: --muted is 4.34:1 there, --muted-dark 6.92:1. */
 .page-heading .muted { color: var(--muted-dark); }
 
+/* Cards and panels share one wrapper (aria-busy), so it carries the vertical rhythm itself. */
+.board { display: flex; flex-direction: column; gap: 16px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
 .card-dark { background: var(--navy); color: #fff; }
