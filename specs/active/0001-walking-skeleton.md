@@ -45,7 +45,7 @@ Karne. Bu dilimde giriş ve kiracı bağlamı (spec 0002'de), iş verisi ve ger�
   dokunma hedefleri en az 44 px.
 
 ## Constraints & out of scope
-- Sensitive area: yok. Bu dilim kiracı verisine, kimliğe, public bağlantıya, içe aktarıma ya da para
+- Sensitive area: none — Bu dilim kiracı verisine, kimliğe, public bağlantıya, içe aktarıma ya da para
   hesabına dokunmuyor. Karne yalnız "veri yok" bilgisini taşıyor, hesap yapmıyor.
 - Split: bootstrap sonrası clarify'da önerildi ve kabul edildi (2026-12-20). Bu spec 0001'dir; giriş,
   kiracı bağlamı, roller ve oturum spec 0002'dedir.
