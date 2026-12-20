@@ -191,3 +191,100 @@ public sealed class CapturedLogs : ILoggerProvider
             lines.Enqueue($"{logLevel} {category}: {formatter(state, exception)} {exception}");
     }
 }
+
+/// <summary>The auth API as a browser calls it; the test holds the refresh cookie itself.</summary>
+public static class AuthApi
+{
+    public const string RefreshCookie = "__Host-scorecard-refresh";
+
+    public sealed record Profile(string Name, string Role, string OrganizationName);
+
+    public sealed record SignedIn(string AccessToken, DateTimeOffset ExpiresAt, Profile Profile);
+
+    public sealed record Problem(string Type, string Title, int Status);
+
+    public static Task<HttpResponseMessage> LoginAsync(this HttpClient client, string? email, string? password, string? forwardedFor = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+        {
+            Content = System.Net.Http.Json.JsonContent.Create(new { email, password }),
+        };
+        if (forwardedFor is not null)
+        {
+            request.Headers.Add("X-Forwarded-For", forwardedFor);
+        }
+
+        return client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    public static Task<HttpResponseMessage> RefreshAsync(this HttpClient client, string? refreshToken, bool csrfHeader = true) =>
+        client.SendAsync(WithCookie(HttpMethod.Post, "/api/auth/refresh", refreshToken, csrfHeader), TestContext.Current.CancellationToken);
+
+    public static Task<HttpResponseMessage> LogoutAsync(this HttpClient client, string? refreshToken, bool csrfHeader = true) =>
+        client.SendAsync(WithCookie(HttpMethod.Post, "/api/auth/logout", refreshToken, csrfHeader), TestContext.Current.CancellationToken);
+
+    public static Task<HttpResponseMessage> GetScorecardAsync(this HttpClient client, string? accessToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/scorecard");
+        if (accessToken is not null)
+        {
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
+        return client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>The refresh cookie's Set-Cookie line, or null.</summary>
+    public static string? RefreshSetCookie(this HttpResponseMessage response) =>
+        response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? values.FirstOrDefault(value => value.StartsWith(RefreshCookie + "=", StringComparison.Ordinal))
+            : null;
+
+    /// <summary>The refresh token value from Set-Cookie, or null.</summary>
+    public static string? RefreshToken(this HttpResponseMessage response)
+    {
+        var line = response.RefreshSetCookie();
+        if (line is null)
+        {
+            return null;
+        }
+
+        var value = line[(RefreshCookie.Length + 1)..].Split(';')[0];
+        return value.Length == 0 ? null : value;
+    }
+
+    public static async Task<SignedIn> SignedInAsync(this HttpResponseMessage response) =>
+        (await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<SignedIn>(response.Content, TestContext.Current.CancellationToken))!;
+
+    public static async Task<Problem> ProblemAsync(this HttpResponseMessage response) =>
+        (await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<Problem>(response.Content, TestContext.Current.CancellationToken))!;
+
+    /// <summary>Signs in a seeded user; returns the access and refresh tokens.</summary>
+    public static async Task<(string AccessToken, string RefreshToken, SignedIn Body)> SignInAsync(this HttpClient client, string email)
+    {
+        using var response = await client.LoginAsync(email, ApiFactory.SeedPassword);
+        if (response.StatusCode != HttpStatusCode.OK)
+        {
+            throw new InvalidOperationException($"Sign-in of {email} failed: {(int)response.StatusCode}");
+        }
+
+        var body = await response.SignedInAsync();
+        return (body.AccessToken, response.RefreshToken()!, body);
+    }
+
+    private static HttpRequestMessage WithCookie(HttpMethod method, string path, string? refreshToken, bool csrfHeader)
+    {
+        var request = new HttpRequestMessage(method, path);
+        if (refreshToken is not null)
+        {
+            request.Headers.Add("Cookie", $"{RefreshCookie}={refreshToken}");
+        }
+
+        if (csrfHeader)
+        {
+            request.Headers.Add("X-Requested-With", "scorecard");
+        }
+
+        return request;
+    }
+}

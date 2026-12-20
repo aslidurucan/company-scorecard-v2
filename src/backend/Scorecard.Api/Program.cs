@@ -1,8 +1,10 @@
 using System.Globalization;
 using Mediator;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Scorecard.Api;
+using Scorecard.Api.Auth;
 using Scorecard.Application.Scorecard;
 using Scorecard.Infrastructure;
 
@@ -23,12 +25,27 @@ builder.Services.AddMediator(options =>
     options.Assemblies = [typeof(GetScorecardQuery)];
 });
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DependencyUnavailableHandler>();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    // Only nginx on the compose network is trusted (plan 0002, M-5); it appends the real client last.
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    options.ForwardLimit = 1;
+    options.KnownProxies.Clear();
+    options.KnownIPNetworks.Clear();
+    var trusted = builder.Configuration["Network:TrustedProxyNetwork"];
+    if (!string.IsNullOrWhiteSpace(trusted))
+    {
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(trusted));
+    }
+});
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
 await app.Services.InitializeDatabaseAsync(app.Configuration, app.Lifetime.ApplicationStopping);
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (context, next) =>
@@ -50,6 +67,8 @@ app.MapHealthChecks("/health", new HealthCheckOptions
         [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable,
     },
 });
+
+app.MapAuthEndpoints();
 
 // Spec 0001: open until spec 0002 adds sign-in (specs/backlog.md B-5).
 app.MapGet("/api/scorecard", async (IMediator mediator, CancellationToken cancellationToken) =>
