@@ -27,6 +27,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
+await app.Services.InitializeDatabaseAsync(app.Configuration, app.Lifetime.ApplicationStopping);
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (context, next) =>
