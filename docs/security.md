@@ -23,13 +23,26 @@
 - **Kişisel veri (KVKK):** kullanıcı ve müşteri iletişim bilgileri (ad, e-posta, telefon) kişisel veridir.
   Uygulama loglarına, izlere ve EventLog'a yazılmaz, yalnız id yazılır. Public uç kaydındaki IP adresi
   brief gereği EventLog'da tutulur. Saklama süresi açık bir karardır (`specs/backlog.md`).
+  Giriş olaylarında kullanıcı bilinmiyorsa alan boş kalır; e-posta ya da ondan türetilmiş bir değer (özet dahil)
+  yazılmaz. Kısa ömürlü Redis throttle anahtarlarındaki e-posta özeti log sayılmaz (spec 0002).
 
 ## AuthN / AuthZ
-- **Kimlik:** ASP.NET Core Identity ile e-posta + parola (güçlü hash); Google ve Microsoft OIDC.
-  Erişim JWT'si 15 dakika geçerlidir. Yenileme token'ı her kullanımda döndürülür, httpOnly + Secure +
-  SameSite çerezde tutulur, veritabanında özeti saklanır. Girişte IP ve hesap bazlı rate limit ile hesap
-  kilidi vardır. SSO v2'dedir.
-- **Varsayılan ret:** her uç kimlik doğrulama ve yetki ister; açık uç yalnız giriş ve PublicQuote'tur. Kalıcı istisna: `GET /health` (yalnız `Healthy`/`Unhealthy` döner, veri ve iç ayrıntı taşımaz; konteyner ve yük dengeleyici kontrolü için).
+- **Kimlik (spec 0002, ADR-0003):** e-posta + parola; parolalar ASP.NET Core `PasswordHasher` (PBKDF2) ile
+  saklanır. ASP.NET Core Identity'nin tamamı kullanılmaz. Google ve Microsoft OIDC (SSO) v2'dedir.
+  - Erişim JWT'si 15 dakika geçerlidir; HS256, `ClockSkew` sıfır, süre uygulamanın `TimeProvider`'ıyla doğrulanır.
+    İmzalama anahtarı ortamdan gelir (`Auth__SigningKey`, en az 32 bayt); yoksa API açılmaz.
+  - Yenileme token'ı her kullanımda döndürülür; ikinci kullanımı oturumu tamamen iptal eder.
+    `__Host-scorecard-refresh` çerezinde (HttpOnly, Secure, SameSite=Strict, Path=/) tutulur;
+    veritabanında yalnız SHA-256 özeti saklanır. Refresh ve logout `X-Requested-With: scorecard` başlığı ister.
+  - Her oturumlu istekte JWT'deki `sid` Redis'te aranır; çıkış ve iptal anında etkilidir.
+  - Girişte IP (dakikada 10 deneme) ve hesap bazlı (15 dakikada 5 hata → 15 dakika kilit) sınır vardır.
+    Kayıtlı olmayan e-posta aynı adımlardan geçer.
+  - Giriş ucunda boş ya da eksik alan 400 değil, hatalı parolayla aynı 401 yanıtını alır (kullanıcı varlığı sızmaz).
+  - **Fail closed:** Redis ya da PostgreSQL'e ulaşılamazsa giriş ve oturumlu istekler 503 alır; kontrolsüz
+    giriş ve oturum yoktur. Çıkış başarısızsa çerez silinmez.
+  - `X-Forwarded-For` yalnız `Network:TrustedProxyNetwork` ağından (compose ağı) kabul edilir.
+- **Varsayılan ret:** her uç kimlik doğrulama ve yetki ister (`FallbackPolicy`, spec 0002); açık uçlar yalnız
+  `POST /api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` (bu ikisi çerezle doğrulanır) ve PublicQuote'tur. Kalıcı istisna: `GET /health` (yalnız `Healthy`/`Unhealthy` döner, veri ve iç ayrıntı taşımaz; konteyner ve yük dengeleyici kontrolü için).
 - **Yetki, pipeline'da zorunludur:** her komut ve sorgu RBAC ve tenant bağlamı adımından geçer. Tenant
   bağlamı olmadan sorgu çalışmaz (EF global filtre). Başka kiracının kaydı **404** döner.
 - **RBAC matrisi (v1):**
@@ -54,7 +67,7 @@
 
 ## Dependencies
 - Yeni bir paket, planın dosya listesinde adı ve sürümüyle geçer; plan onayı paketin onayıdır.
-- Lisans MIT, Apache-2.0, BSD veya ISC olmalıdır. Ticari, GPL, AGPL ya da kaynağı belirsiz lisans bir ADR
+- Lisans MIT, Apache-2.0, BSD, ISC veya PostgreSQL License olmalıdır (PostgreSQL License: ADR-0002). Ticari, GPL, AGPL ya da kaynağı belirsiz lisans bir ADR
   gerektirir.
 - Paket son 12 ayda sürüm çıkarmış olmalıdır. Aynı işi gören bir paket zaten varsa ikincisi eklenmez.
 - Tam profilde `dotnet list package --vulnerable --include-transitive` ve `npm audit --audit-level=high`

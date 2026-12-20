@@ -29,6 +29,7 @@ Kodda İngilizce karşılık kullanılır (`docs/conventions.md` "Naming"); sohb
 | Term | Meaning | Notes / not to be confused with |
 |---|---|---|
 | Kurum (Organization) | Kiracı (tenant). Ürünü kullanan şirket; para birimi, mali yıl başlangıcı, saat dilimi, gider kategorileri onun ayarıdır. | "Müşteri" ile karıştırma: müşteri, kurumun teklif verdiği firmadır. |
+| Oturum (Session) | Bir tarayıcıdaki girişten çıkışa kadar süren kimlik: 15 dakikalık erişim anahtarı, her kullanımda dönen tazeleme kanıtı; 7 gün kullanılmazsa ya da açılışından 30 gün sonra biter (spec 0002, ADR-0003). | Aynı tarayıcının sekmeleri tek oturumdur; farklı tarayıcı ve cihazlar ayrı oturumdur. |
 | Kullanıcı (User) | Bir kuruma bağlı kişi; rolü: sahip, satış, finans, görüntüleyici. | Public bağlantıyı açan müşteri kullanıcı değildir. |
 | Müşteri (Customer) | Hafif kart: unvan, iletişim, etiketler. Teklif ve işlerin çapası. | CRM kaydı değildir; iletişim geçmişi tutulmaz. |
 | Teklif (Quote) | `TKF-YYYY-NNN` kimlikli, sürümlü satış teklifi. | Revizyon ayrı teklif değildir. |

@@ -30,6 +30,7 @@ anahtarlarını düşürür.
 | Module | Single responsibility | Owns |
 |---|---|---|
 | Tenancy & Identity | Kurum, kullanıcı, rol, giriş, tenant çözümleme (alt alan adı veya JWT claim'i) | Organization, User, kimlik bilgileri, yenileme token'ları |
+| | *Spec 0002 yerleşimi:* Domain `Identity/` (Email, Role, Session, LoginThrottlePolicy) · Application `Identity/` (Login, Refresh, Logout; portlar `Ports.cs`) · Infrastructure `Identity/` (parola, JWT, oturum deposu, Redis throttle, hazır veri) ve `Persistence/` · Api `Auth/` (uçlar, `sid` kontrolü). Kurumlar arası e-posta araması yalnız bu modüldedir. | Session, RefreshToken; Redis `auth:` anahtarları |
 | Customers | Hafif müşteri kartı | Customer |
 | Quotes | Teklif yaşam döngüsü ve revizyon zinciri; public bağlantı token'ı üretimi | Quote, QuoteRevision, PublicQuoteLink |
 | Jobs & Revenue | İş, dağıtım şablonu, gelir planı satırları, tahsilat | Job, RevenueLine |
