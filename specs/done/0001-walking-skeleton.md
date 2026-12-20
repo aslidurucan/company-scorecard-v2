@@ -1,6 +1,6 @@
 # Spec 0001 — Walking skeleton: araç zinciri ve boş Karne ekranı
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0001-plan.md`
 - Self-critique: done
@@ -60,23 +60,23 @@ Karne. Bu dilimde giriş ve kiracı bağlamı (spec 0002'de), iş verisi ve ger�
 - Mimari testler bu dilimde yalnız Forbidden dependencies 1–2'yi kapsar; 3–6, ilgili modülü getiren spec'te eklenir.
 
 ## Acceptance criteria
-- [ ] AC-1 — Tek komut uygulamayı (önyüz, API, PostgreSQL 18, Redis 8) ayağa kaldırır, tek komut indirir; Docker dışında yerel araç gerekmez.
-- [ ] AC-2 — Sağlık kontrolü, API, PostgreSQL ve Redis erişilebilirken "sağlıklı"; PostgreSQL ya da Redis erişilemezken "sağlıksız" bildirir.
-- [ ] AC-3 — Karne ekranı açılışta kenar menüyü (Karne seçili; Teklif Hattı, İşler ve Gelir, Giderler, Hedefler, Ayarlar "Yakında" ve bir yere götürmez), dönem başlığını (sunucu saatine göre Europe/Istanbul'da içinde bulunulan takvim çeyreği, ör. "Karne — 2026 Q4") ve "Tüm tutarlar KDV hariç" notunu gösterir.
-- [ ] AC-4 — Sunucu veri olmadığını bildirdiğinde ekran boş durumu gösterir: dört kart "—" ve User experience'taki açıklamalar, grafik alanı ve iki panel kendi boş mesajlarıyla.
-- [ ] AC-5 — Sunucu yanıtı beklenirken yükleniyor durumu (iskelet göstergeleri) görünür.
-- [ ] AC-6 — Sunucu 10 saniye içinde yanıt vermezse ya da hata dönerse "Karne yüklenemedi" ve "Tekrar dene" görünür; "Tekrar dene" başarılı yanıt alırsa boş durum görünür.
-- [ ] AC-7 — Telefon genişliğinde (≤ 480 px) menü üst çubuğa iner, kartlar ve paneller alt alta dizilir, yatay kaydırma olmaz.
-- [ ] AC-8 — Klavye yolu: Tab ile tüm etkileşimli öğelere ulaşılır, odak görünür; hata mesajı `role="alert"` ile duyurulur.
-- [ ] AC-9 — `./scripts/check --fast` ve `./scripts/check` bu makinede ve CI'da yeşildir; her profilde her test adımı sıfırdan fazla test koşturur; `Residue: clean (fast + full)`.
-- [ ] AC-10 — Mimari testler `docs/architecture.md` Forbidden dependencies 1 ve 2'yi doğrular; bilinçli bir ihlal (Domain'den EF Core referansı) check'i kırmızıya düşürür.
+- [x] AC-1 — Tek komut uygulamayı (önyüz, API, PostgreSQL 18, Redis 8) ayağa kaldırır, tek komut indirir; Docker dışında yerel araç gerekmez.
+- [x] AC-2 — Sağlık kontrolü, API, PostgreSQL ve Redis erişilebilirken "sağlıklı"; PostgreSQL ya da Redis erişilemezken "sağlıksız" bildirir.
+- [x] AC-3 — Karne ekranı açılışta kenar menüyü (Karne seçili; Teklif Hattı, İşler ve Gelir, Giderler, Hedefler, Ayarlar "Yakında" ve bir yere götürmez), dönem başlığını (sunucu saatine göre Europe/Istanbul'da içinde bulunulan takvim çeyreği, ör. "Karne — 2026 Q4") ve "Tüm tutarlar KDV hariç" notunu gösterir.
+- [x] AC-4 — Sunucu veri olmadığını bildirdiğinde ekran boş durumu gösterir: dört kart "—" ve User experience'taki açıklamalar, grafik alanı ve iki panel kendi boş mesajlarıyla.
+- [x] AC-5 — Sunucu yanıtı beklenirken yükleniyor durumu (iskelet göstergeleri) görünür.
+- [x] AC-6 — Sunucu 10 saniye içinde yanıt vermezse ya da hata dönerse "Karne yüklenemedi" ve "Tekrar dene" görünür; "Tekrar dene" başarılı yanıt alırsa boş durum görünür.
+- [x] AC-7 — Telefon genişliğinde (≤ 480 px) menü üst çubuğa iner, kartlar ve paneller alt alta dizilir, yatay kaydırma olmaz.
+- [x] AC-8 — Klavye yolu: Tab ile tüm etkileşimli öğelere ulaşılır, odak görünür; hata mesajı `role="alert"` ile duyurulur.
+- [x] AC-9 — `./scripts/check --fast` ve `./scripts/check` bu makinede ve CI'da yeşildir; her profilde her test adımı sıfırdan fazla test koşturur; `Residue: clean (fast + full)`.
+- [x] AC-10 — Mimari testler `docs/architecture.md` Forbidden dependencies 1 ve 2'yi doğrular; bilinçli bir ihlal (Domain'den EF Core referansı) check'i kırmızıya düşürür.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
