@@ -51,7 +51,7 @@ anahtarlarını düşürür.
   testlerde stub'lanır.
 
 ## Forbidden dependencies (make them testable)
-Mimari testleri (NetArchTest, `tests/Scorecard.ArchitectureTests`, fast profil) bunları doğrular:
+Mimari testleri (ArchUnitNET, `tests/Scorecard.ArchitectureTests`, fast profil) bunları doğrular:
 1. **Domain** hiçbir çerçeveye bağlanmaz: `Microsoft.EntityFrameworkCore*`, `Microsoft.AspNetCore*`,
    `StackExchange.Redis`, `Npgsql*`, `Mediator*` referansı yoktur.
 2. **Application**, Infrastructure, Api ve PublicQuote'a bağlanmaz.

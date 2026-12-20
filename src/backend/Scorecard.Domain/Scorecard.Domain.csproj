@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Domain depends on no framework (docs/architecture.md, Forbidden dependencies 1). -->
+</Project>

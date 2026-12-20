@@ -1,0 +1,16 @@
+# Smoke load test (spec 0001, AC-1), overlaid on compose.yaml by the `load` step of scripts/check.conf.
+# The k6 service sits in the "load" profile: `up` never starts it, only `run k6` does.
+services:
+  web:
+    ports: !reset []
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["load"]
+    command: ["run", "--quiet", "/load/smoke.js"]
+    environment:
+      BASE_URL: http://web
+    volumes:
+      - ./load:/load:ro
+    depends_on:
+      web:
+        condition: service_healthy
