@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '../auth/AuthProvider';
 import { AppShell } from '../shell/AppShell';
 import { t } from '../strings.tr';
 import { fetchScorecard, type ScorecardDto } from './scorecardApi';
@@ -68,19 +69,21 @@ function Panels({ loading }: { loading: boolean }) {
 }
 
 export function ScorecardPage() {
+  const { client } = useAuth();
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   // Fetches and stores the answer; state is set only in the promise callbacks (never synchronously in the effect).
   const fetchIntoState = useCallback(() => {
     let active = true;
-    fetchScorecard().then(
+    // A refused refresh (SessionEndedError) signs the client out: the app then shows the sign-in screen.
+    fetchScorecard(client).then(
       (data) => active && setState({ kind: 'ready', data }),
       () => active && setState({ kind: 'error' }),
     );
     return () => {
       active = false;
     };
-  }, []);
+  }, [client]);
 
   useEffect(() => fetchIntoState(), [fetchIntoState]);
 
@@ -96,6 +99,7 @@ export function ScorecardPage() {
       <div className="page-heading">
         <h1>{t.scorecard.heading}</h1>
         <p className="muted">{t.scorecard.vatNote}</p>
+        {state.kind === 'ready' && <p className="organization-name">{state.data.organizationName}</p>}
       </div>
       {state.kind === 'error' ? (
         <div role="alert" className="error-box">

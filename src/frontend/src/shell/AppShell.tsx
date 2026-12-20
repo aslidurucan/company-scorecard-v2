@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { useAuth } from '../auth/AuthProvider';
 import { t } from '../strings.tr';
 import { useIsPhone } from './useIsPhone';
 
@@ -30,6 +31,40 @@ function MenuItems() {
   );
 }
 
+/** "Ad Soyad · Rol · Kurum" and "Çıkış" (spec 0002, AC-8 and AC-10). A failed logout keeps the session. */
+function SessionBar() {
+  const { client, session } = useAuth();
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!session) return null;
+
+  const logout = async () => {
+    setPending(true);
+    setFailed(false);
+    try {
+      await client.logout(); // success: the provider returns the app to the sign-in screen
+    } catch {
+      setFailed(true);
+      setPending(false);
+    }
+  };
+
+  const { name, role, organizationName } = session.profile;
+  return (
+    <div className="session-bar">
+      <span className="session-user">{t.session.userLine(name, role, organizationName)}</span>
+      <button type="button" className="logout-button" disabled={pending} onClick={() => void logout()}>
+        {pending ? t.session.loggingOut : t.session.logout}
+      </button>
+      {failed && (
+        <p role="alert" className="session-alert">
+          {t.session.logoutFailed}
+        </p>
+      )}
+    </div>
+  );
+}
+
 interface AppShellProps {
   title: string;
   children: ReactNode;
@@ -56,6 +91,9 @@ export function AppShell({ title, children }: AppShellProps) {
             {menuOpen ? t.nav.closeMenu : t.nav.openMenu}
           </button>
         </header>
+        <div className="phone-session">
+          <SessionBar />
+        </div>
         {menuOpen && (
           <nav id={menuId} aria-label={t.nav.label} className="nav nav-phone">
             <MenuItems />
@@ -81,6 +119,7 @@ export function AppShell({ title, children }: AppShellProps) {
       <div className="main-column">
         <header className="top-bar">
           <p className="page-title">{title}</p>
+          <SessionBar />
         </header>
         <main className="content">{children}</main>
       </div>
