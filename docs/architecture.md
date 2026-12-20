@@ -1,25 +1,71 @@
 # Architecture
 
-> **Template — filled during bootstrap.** Describe the architecture you *decided on*, not an
-> aspiration. Agents read this file before planning; vague answers here become vague code.
+> Bootstrap 2026-12-20'de dolduruldu. Gerekçe: `docs/decisions/0001-modular-monolith-clean-architecture.md`.
 
 ## System overview
-<!-- 3–6 sentences: what the system is, its architectural style (monolith / modular monolith /
-services / etc.), and the one-line reason for that choice (link the ADR). -->
+Şirket Karnesi tek veritabanlı, satır bazlı izolasyonlu, çok kiracılı bir SaaS'tır. Backend tek
+dağıtılabilir birim olan bir **modüler monolittir** (.NET 10, ASP.NET Core). İçinde Clean Architecture
+katmanları (Domain → Application → Infrastructure → Api) ve Application katmanında CQRS bulunur.
+Önyüz ayrı bir React 19 + TypeScript SPA'dır ve yalnız Api'nin HTTP kontratını kullanır. Veri
+PostgreSQL 18'de, karne önbelleği Redis 8'de tutulur; izler ve metrikler OpenTelemetry ile Grafana'ya
+gider. Gerekçe: kurum başına en çok 10 kullanıcı ve yılda 2.000 teklif hedefi mikroservisi haklı
+çıkarmıyor; modül sınırları ise ileride ayırmayı mümkün kılıyor (ADR-0001).
+
+**Planlanan yerleşim** (walking skeleton oluşturur):
+```
+src/backend/  Scorecard.Domain · Scorecard.Application · Scorecard.Infrastructure ·
+              Scorecard.Api (iç API host'u) · Scorecard.PublicQuote (public yüzey modülü)
+src/frontend/ React SPA (Vite)
+tests/        Scorecard.UnitTests · Scorecard.ArchitectureTests · Scorecard.IntegrationTests
+load/         k6 senaryoları
+```
+Her katman projesinin içinde modüller klasör/namespace ile ayrılır: `Scorecard.<Layer>.<Module>`.
+
+**Pipeline:** her komut ve sorgu şu davranış zincirinden geçer: doğrulama → yetki (RBAC) → tenant
+bağlamı → telemetri → (yalnız sorgularda) önbellek. Yazan komutlar etkiledikleri dönemin önbellek
+anahtarlarını düşürür.
 
 ## Modules / components and ownership
-<!-- One row per module: single responsibility + the data it owns (conceptual, not table-level). -->
 
 | Module | Single responsibility | Owns |
 |---|---|---|
-| | | |
+| Tenancy & Identity | Kurum, kullanıcı, rol, giriş, tenant çözümleme (alt alan adı veya JWT claim'i) | Organization, User, kimlik bilgileri, yenileme token'ları |
+| Customers | Hafif müşteri kartı | Customer |
+| Quotes | Teklif yaşam döngüsü ve revizyon zinciri; public bağlantı token'ı üretimi | Quote, QuoteRevision, PublicQuoteLink |
+| Jobs & Revenue | İş, dağıtım şablonu, gelir planı satırları, tahsilat | Job, RevenueLine |
+| Expenses | Gider ve tekrar kuralları | Expense, gider kategorileri |
+| Targets | Ay hedefleri ve sürüm tarihçesi | Target, TargetHistory |
+| Scorecard | Karne sorguları ve projeksiyon (yalnız okur) | Hiçbir veri; önbellek girdileri |
+| Import | Excel'den müşteri, açık teklif ve gider aktarımı | İçe aktarım işleri ve sonuç raporları |
+| Audit | EventLog yazımı ve okunması | EventLog |
+| PublicQuote | Token'lı anonim teklif görüntüleme ve onay uçları | Hiçbir veri; Quotes'un public kontratını çağırır |
 
 ## Communication rules
-<!-- When is a direct call allowed, when an event/message, when is it forbidden? -->
+- Modüller arası çağrı yalnız hedef modülün Application katmanındaki **public kontratı** (komut, sorgu,
+  kontrat arayüzü) ile yapılır; süreç içi ve senkrondur.
+- Zincir geçişleri (teklif KAZANILDI → İş ve gelir satırları) süreç içi **domain event** ile ve **aynı
+  veritabanı işleminde** akar; ya hepsi yazılır ya hiçbiri. v1'de outbox, kuyruk ya da mesaj aracısı yoktur.
+- EventLog kaydı, durumu değiştiren işlemle aynı veritabanı işleminde yazılır.
+- Önyüz yalnız Api'yi çağırır. Public onay sayfası yalnız PublicQuote uçlarını çağırır.
+- Dış servisler (e-posta, OIDC sağlayıcıları) yalnız Infrastructure üzerinden ve arayüz arkasından çağrılır;
+  testlerde stub'lanır.
 
 ## Forbidden dependencies (make them testable)
-<!-- Concrete prohibitions an architecture test could assert, e.g.
-"Module A never accesses Module B's internal types or storage — only its public interface." -->
+Mimari testleri (NetArchTest, `tests/Scorecard.ArchitectureTests`, fast profil) bunları doğrular:
+1. **Domain** hiçbir çerçeveye bağlanmaz: `Microsoft.EntityFrameworkCore*`, `Microsoft.AspNetCore*`,
+   `StackExchange.Redis`, `Npgsql*`, `Mediator*` referansı yoktur.
+2. **Application**, Infrastructure, Api ve PublicQuote'a bağlanmaz.
+3. Bir modül başka modülün iç tiplerine (`*.Internal`, entity'ler, DbSet'ler, tablolar) erişmez; yalnız
+   public kontratını kullanır.
+4. **Scorecard** modülü hiçbir komut çağırmaz ve hiçbir veri yazmaz.
+5. **PublicQuote** yalnız Quotes'un iki public kontratını (teklifi görüntüleme, onaylama) kullanır; iç
+   API'nin JWT kimlik doğrulama şemasına ve Api projesine referans vermez.
+6. Tenant filtresini atlatan sorgular (`IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw`, ham SQL) yalnız
+   Tenancy & Identity modülünde bulunur. Her iş varlığı `tenant_id` taşır (bir test, `ITenantOwned`
+   olmayan iş varlığı bulunmadığını doğrular).
 
 ## Deliberately out of scope
-<!-- Conscious non-goals for the current version. -->
+v1'de yok: muhasebe entegrasyonu (Paraşüt/Logo, v2), çoklu para birimi (v3), teklif PDF üretimi (v2),
+aktivite/görev takibi, dış API (v2), SSO (v2), bildirimler (v2), tahakkuk esası (v3), projeksiyon/senaryo
+analizi (v3), sektör şablonları (v3), on-prem kurulum, mikroservis, mesaj kuyruğu, ay kilidi.
+Mobilde yalnız karne ekranı responsive'dir; veri giriş ekranları masaüstü içindir.

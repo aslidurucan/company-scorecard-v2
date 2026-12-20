@@ -1,17 +1,17 @@
 # AGENTS.md — Project Rules
 
-> **STATUS: NOT CONFIGURED.** This workspace has not been adapted to a project yet.
-> The only correct first action is the bootstrap workflow (`workflows/bootstrap.md`).
-> Until bootstrap completes and rewrites this file, do not write application code.
+**Şirket Karnesi (Company Scorecard):** KOBİ'ler için çok kiracılı SaaS yönetim karnesi — teklif → iş → gelir
+planı → tahsilat → hedef zinciri. .NET 10 modüler monolit (Clean Architecture + CQRS), React 19, PostgreSQL 18,
+Redis 8; araç zinciri Docker'da. Greenfield: ilk spec walking skeleton. Hassas alanlar: `docs/domain.md`.
 
 ## Operating mode
 
-**Mode: unset** — bootstrap sets `lite` or `strict` (`workflows/README.md`); every workflow honors its gates.
+**Mode: lite** — set at bootstrap (`workflows/README.md`); every workflow honors its gates.
 **Approvals: auto** — after the human approves the spec, plan approval and triage follow the independent reviewer's
 recommendation; ship, a Critical finding and a sensitive area stay human; `human` restores four human gates (ANEW-0013).
 **Start work** with `/new-feature` in lite (it chains the segments and asks at each human gate) or with
 `/analyze` in strict (one segment per role). Segment commands always stop (`workflows/segments.md`).
-**Language: unset** — bootstrap sets `chat=<xx> · docs=<xx>`; protocol fields stay English (`docs/conventions.md`).
+**Language: chat=tr · docs=tr** — set at bootstrap; protocol fields stay English (`docs/conventions.md`).
 
 ## Invariant rules (these survive bootstrap — never delete or weaken them)
 
@@ -28,14 +28,10 @@ recommendation; ship, a Critical finding and a sensitive area stay human; `human
 
 | What | Where |
 |---|---|
-| Architecture & boundaries | `docs/architecture.md` |
-| Domain language & business rules | `docs/domain.md` |
-| Coding conventions | `docs/conventions.md` |
-| Testing rules | `docs/testing.md` |
-| Security rules | `docs/security.md` |
-| Git & branching rules | `docs/git.md` |
-| Decisions (ADRs) · roles (who may do what) | `docs/decisions/` · `docs/roles/` |
-| Specs & plans | `specs/active/` · `specs/plans/` · shipped → `specs/done/` · deferred findings → `specs/backlog.md` |
-| Processes & gates · prompts & recovery ramps | `workflows/` · `prompts/` |
-| Every command: what it does, where it stops, lite vs strict | `docs/commands.md` |
-| The single verification command | `scripts/check` |
+| Architecture & boundaries · decisions (ADRs) | `docs/architecture.md` · `docs/decisions/` (ADR-0001) |
+| Domain language, business rules (BR-n), sensitive areas | `docs/domain.md` |
+| Conventions (money, time, naming, known traps) · testing | `docs/conventions.md` · `docs/testing.md` |
+| Security (RBAC matrix, public link) · git | `docs/security.md` · `docs/git.md` |
+| Specs & plans | `specs/active/` · `specs/plans/` · shipped → `specs/done/` · deferred → `specs/backlog.md` |
+| Processes & gates · prompts & recovery · roles · commands | `workflows/` · `prompts/` · `docs/roles/` · `docs/commands.md` |
+| The single verification command | `scripts/check` (steps in `scripts/check.conf`) |
