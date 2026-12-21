@@ -1,7 +1,9 @@
+using Scorecard.Domain.Common;
+
 namespace Scorecard.Domain.Identity;
 
 /// <summary>A person of exactly one organization with exactly one role (spec 0002, Req 1).</summary>
-public sealed class User
+public sealed class User : ITenantOwned
 {
     private User()
     {
