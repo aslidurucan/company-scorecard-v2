@@ -22,7 +22,11 @@ public class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncL
         var body = await response.SignedInAsync();
         body.AccessToken.ShouldNotBeNullOrWhiteSpace();
         body.ExpiresAt.ShouldBe(ApiFactory.Now.AddMinutes(15));
-        body.Profile.ShouldBe(new AuthApi.Profile("Selim Boreas", "Sahip", "Boreas Mühendislik"));
+        // Field by field: the profile now carries a list (plan 0003, L-1); the permissions are the role's (spec 0003).
+        body.Profile.Name.ShouldBe("Selim Boreas");
+        body.Profile.Role.ShouldBe("Sahip");
+        body.Profile.OrganizationName.ShouldBe("Boreas Mühendislik");
+        body.Profile.Permissions.ShouldBe(["expenses.read", "jobs.read", "quotes.read", "scorecard.read", "targets.write", "users.read"]);
 
         var cookie = response.RefreshSetCookie();
         cookie.ShouldNotBeNull();

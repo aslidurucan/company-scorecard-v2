@@ -68,6 +68,6 @@ public sealed class RefreshHandler(
             tokens.Issue(user.Id, user.OrganizationId, user.Role, session.Id, now),
             result.RefreshToken!,
             session.EndsAt(lifetime),
-            new SessionProfile(user.DisplayName, user.Role.DisplayName(), organizationName)));
+            new SessionProfile(user.DisplayName, user.Role.DisplayName(), organizationName, RolePermissions.Codes(user.Role))));
     }
 }

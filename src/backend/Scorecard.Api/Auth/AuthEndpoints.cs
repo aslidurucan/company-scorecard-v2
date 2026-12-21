@@ -119,7 +119,7 @@ public static class AuthEndpoints
         return Results.Ok(new SignedInResponse(
             session.AccessToken.Value,
             session.AccessToken.ExpiresAt,
-            new ProfileResponse(session.Profile.Name, session.Profile.Role, session.Profile.OrganizationName)));
+            new ProfileResponse(session.Profile.Name, session.Profile.Role, session.Profile.OrganizationName, session.Profile.Permissions)));
     }
 
     /// <summary>Malformed, missing or empty: all are empty credentials, answered like a wrong password (AC-2).</summary>
@@ -140,7 +140,8 @@ public static class AuthEndpoints
         public static CredentialsRequest Empty { get; } = new(null, null);
     }
 
-    public sealed record ProfileResponse(string Name, string Role, string OrganizationName);
+    /// <param name="Permissions">The role's permission codes (spec 0003): the client filters its menu; the server decides.</param>
+    public sealed record ProfileResponse(string Name, string Role, string OrganizationName, IReadOnlyList<string> Permissions);
 
     public sealed record SignedInResponse(string AccessToken, DateTimeOffset ExpiresAt, ProfileResponse Profile);
 

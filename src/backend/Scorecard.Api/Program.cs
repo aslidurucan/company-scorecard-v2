@@ -7,7 +7,9 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Scorecard.Api;
+using Scorecard.Api.Access;
 using Scorecard.Api.Auth;
+using Scorecard.Api.Users;
 using Scorecard.Application.Common;
 using Scorecard.Application.Scorecard;
 using Scorecard.Infrastructure;
@@ -32,6 +34,7 @@ builder.Services.AddMediator(options =>
 });
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DependencyUnavailableHandler>();
+builder.Services.AddExceptionHandler<AccessProblemHandler>(); // 403 / 404 and their access events (spec 0003)
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     // Only nginx on the compose network is trusted (plan 0002, M-5); it appends the real client last.
@@ -99,9 +102,15 @@ app.UseStatusCodePages();
 app.Use(async (context, next) =>
 {
     // API responses (docs/security.md, Input & output); the HTML document's headers come from nginx.
-    context.Response.Headers.XContentTypeOptions = "nosniff";
-    context.Response.Headers["Referrer-Policy"] = "no-referrer";
-    context.Response.Headers.CacheControl = "no-store";
+    // Written as the response starts, so the exception handler's Response.Clear() cannot drop them from
+    // 403 / 404 / 503 (plan 0003, L-5); registered first, this callback runs last and its no-store wins.
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
+        context.Response.Headers.CacheControl = "no-store";
+        return Task.CompletedTask;
+    });
     await next(context);
 });
 app.UseAuthentication();
@@ -123,6 +132,7 @@ app.MapAuthEndpoints();
 // Needs a session (fallback policy); the organization comes from it.
 app.MapGet("/api/scorecard", async (IMediator mediator, CancellationToken cancellationToken) =>
     Results.Ok(await mediator.Send(new GetScorecardQuery(), cancellationToken)));
+app.MapUserEndpoints();
 
 await app.RunAsync();
 return 0;

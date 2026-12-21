@@ -58,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<IOrganizationDirectory, OrganizationDirectory>();
         services.AddScoped<ISessionStore, SessionStore>();
         services.AddScoped<ISecurityEventLog, SecurityEventLog>();
+        services.AddSingleton<IAccessEventRecorder, AccessEventRecorder>();
         services.AddSingleton<IPasswordVerifier, PasswordVerifier>();
         services.AddSingleton<ILoginThrottle, RedisLoginThrottle>();
         services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();

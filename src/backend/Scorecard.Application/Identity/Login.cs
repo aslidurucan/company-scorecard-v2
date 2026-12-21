@@ -19,8 +19,8 @@ public enum LoginStatus
     RateLimited,
 }
 
-/// <summary>What the top bar shows: "Ad Soyad · Rol · Kurum".</summary>
-public sealed record SessionProfile(string Name, string Role, string OrganizationName);
+/// <summary>What the top bar shows: "Ad Soyad · Rol · Kurum"; and the role's permission codes for the menu (spec 0003).</summary>
+public sealed record SessionProfile(string Name, string Role, string OrganizationName, IReadOnlyList<string> Permissions);
 
 public sealed record SignedIn(AccessToken AccessToken, string RefreshToken, DateTimeOffset RefreshExpiresAt, SessionProfile Profile);
 
@@ -104,7 +104,7 @@ public sealed class LoginHandler(
             accessToken,
             opened.RefreshToken,
             opened.Session.EndsAt(lifetime),
-            new SessionProfile(signedInUser.DisplayName, signedInUser.Role.DisplayName(), organizationName)));
+            new SessionProfile(signedInUser.DisplayName, signedInUser.Role.DisplayName(), organizationName, RolePermissions.Codes(signedInUser.Role))));
     }
 
     private static SecurityEvent Failed(DateTimeOffset now, string ip, User? user, string detail) =>

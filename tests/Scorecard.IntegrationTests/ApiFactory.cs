@@ -85,6 +85,23 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string PostgresConnectionString => Postgres.GetConnectionString();
 
+    /// <summary>One value straight from the database, around the application (spec 0003 tests).</summary>
+    public async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new Npgsql.NpgsqlConnection(PostgresConnectionString);
+        await connection.OpenAsync(ct);
+        await using var command = new Npgsql.NpgsqlCommand(sql, connection);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        return (T)(await command.ExecuteScalarAsync(ct))!;
+    }
+
+    public Task<Guid> UserIdAsync(string email) => ScalarAsync<Guid>("SELECT id FROM users WHERE email = @e", ("e", email));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(EnvironmentName);
@@ -246,7 +263,7 @@ public static class AuthApi
 {
     public const string RefreshCookie = "__Host-scorecard-refresh";
 
-    public sealed record Profile(string Name, string Role, string OrganizationName);
+    public sealed record Profile(string Name, string Role, string OrganizationName, IReadOnlyList<string> Permissions);
 
     public sealed record SignedIn(string AccessToken, DateTimeOffset ExpiresAt, Profile Profile);
 
@@ -272,9 +289,20 @@ public static class AuthApi
     public static Task<HttpResponseMessage> LogoutAsync(this HttpClient client, string? refreshToken, bool csrfHeader = true) =>
         client.SendAsync(WithCookie(HttpMethod.Post, "/api/auth/logout", refreshToken, csrfHeader), TestContext.Current.CancellationToken);
 
-    public static Task<HttpResponseMessage> GetScorecardAsync(this HttpClient client, string? accessToken)
+    public static Task<HttpResponseMessage> GetScorecardAsync(this HttpClient client, string? accessToken) =>
+        client.GetAsync("/api/scorecard", accessToken);
+
+    /// <summary>Ayarlar → Kullanıcılar (spec 0003).</summary>
+    public static Task<HttpResponseMessage> GetUsersAsync(this HttpClient client, string? accessToken) =>
+        client.GetAsync("/api/users", accessToken);
+
+    public static Task<HttpResponseMessage> GetUserAsync(this HttpClient client, string? accessToken, string id) =>
+        client.GetAsync("/api/users/" + Uri.EscapeDataString(id), accessToken);
+
+    /// <summary>A GET with the access token, as the client sends it.</summary>
+    public static Task<HttpResponseMessage> GetAsync(this HttpClient client, string path, string? accessToken)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/api/scorecard");
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
         if (accessToken is not null)
         {
             request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
