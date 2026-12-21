@@ -1,8 +1,16 @@
+using System.Collections.Concurrent;
+using System.Net;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Scorecard.Application.Identity;
+using Scorecard.Domain.Identity;
+using StackExchange.Redis;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
 
@@ -11,26 +19,90 @@ namespace Scorecard.IntegrationTests;
 /// <summary>
 /// The API against real PostgreSQL 18 and Redis 8 containers, a fresh pair per factory (docs/testing.md,
 /// Resource hygiene 5). Containers are disposed explicitly; Ryuk is only the safety net.
+/// Spec 0002 (plan, Testler): one factory per test class; <see cref="ResetAsync"/> before each test empties
+/// Redis and puts the clock back to <see cref="Now"/>. event_log is never cleaned (it cannot be): tests filter
+/// by their own user or IP. The client IP is set per request with <see cref="TestClientIpHeader"/>.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     /// <summary>2026-12-20 12:00 Istanbul — a fixed clock (docs/testing.md, Determinism).</summary>
     public static readonly DateTimeOffset Now = new(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
 
+    /// <summary>Test-only values, not secrets: they exist only inside these throwaway containers.</summary>
+    public const string SeedPassword = "integration-seed-password";
+    public const string SigningKey = "integration-test-signing-key-0123456789abcdef";
+    public const string TrustedProxyNetwork = "10.213.0.0/24";
+
+    /// <summary>Sets the connection's remote address before any middleware runs (tests only).</summary>
+    public const string TestClientIpHeader = "X-Test-Remote-Ip";
+
+    public const string DefaultClientIp = "203.0.113.10";
+
     public PostgreSqlContainer Postgres { get; } = new PostgreSqlBuilder("postgres:18").Build();
 
     public RedisContainer Redis { get; } = new RedisBuilder("redis:8").Build();
+
+    public string EnvironmentName { get; init; } = "Development";
+
+    /// <summary>Seed:Password; null leaves it unset.</summary>
+    public string? SeedPasswordSetting { get; init; } = SeedPassword;
+
+    public TestClock Clock { get; } = new(Now);
+
+    public CapturedLogs Logs { get; } = new();
+
+    public CountingPasswordVerifier PasswordVerifier => Services.GetRequiredService<CountingPasswordVerifier>();
 
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(Postgres.StartAsync(), Redis.StartAsync());
     }
 
+    /// <summary>Before each test: empty Redis, clock back to <see cref="Now"/>.</summary>
+    public async Task ResetAsync()
+    {
+        _ = Server; // the API is up and seeded
+        await using var admin = await ConnectionMultiplexer.ConnectAsync(Redis.GetConnectionString() + ",allowAdmin=true");
+        await admin.GetServers()[0].FlushDatabaseAsync();
+        Clock.Reset(Now);
+    }
+
+    /// <summary>A client of one "browser": cookies are handled by the test, the remote IP is <paramref name="ip"/>.</summary>
+    public HttpClient CreateApiClient(string ip = DefaultClientIp)
+    {
+        var client = CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false,
+            AllowAutoRedirect = false,
+        });
+        client.DefaultRequestHeaders.Add(TestClientIpHeader, ip);
+        return client;
+    }
+
+    public string PostgresConnectionString => Postgres.GetConnectionString();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseEnvironment(EnvironmentName);
         builder.UseSetting("ConnectionStrings:Postgres", Postgres.GetConnectionString() + ";Timeout=2");
         builder.UseSetting("ConnectionStrings:Redis", Redis.GetConnectionString());
-        builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new FakeTimeProvider(Now))));
+        builder.UseSetting("Auth:SigningKey", SigningKey);
+        builder.UseSetting("Network:TrustedProxyNetwork", TrustedProxyNetwork);
+        builder.UseSetting("Database:MigrateOnStartup", "true");
+        if (SeedPasswordSetting is not null)
+        {
+            builder.UseSetting("Seed:Password", SeedPasswordSetting);
+        }
+
+        builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Debug).AddProvider(Logs));
+        builder.ConfigureServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
+            services.AddSingleton(provider => new CountingPasswordVerifier(new Scorecard.Infrastructure.Identity.PasswordVerifier()));
+            services.Replace(ServiceDescriptor.Singleton<IPasswordVerifier>(provider => provider.GetRequiredService<CountingPasswordVerifier>()));
+            services.AddSingleton<IStartupFilter, TestPipeline>();
+        });
     }
 
     public override async ValueTask DisposeAsync()
@@ -38,5 +110,188 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await base.DisposeAsync();
         await Postgres.DisposeAsync();
         await Redis.DisposeAsync();
+    }
+
+    /// <summary>Test-only pipeline pieces: the remote IP first; a throwing route last (DevelopmentErrorTests).</summary>
+    private sealed class TestPipeline : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, nextMiddleware) =>
+            {
+                if (context.Request.Headers.TryGetValue(TestClientIpHeader, out var ip) && IPAddress.TryParse(ip, out var address))
+                {
+                    context.Connection.RemoteIpAddress = address;
+                }
+
+                await nextMiddleware(context);
+            });
+            next(app);
+            app.Map("/__test/throw", branch => branch.Run(_ =>
+                throw new InvalidOperationException("internal-detail Npgsql.PostgresException at Scorecard.Secret.Type")));
+        };
+    }
+}
+
+/// <summary>One TimeProvider for the app's lifetime whose time each test resets and advances.</summary>
+public sealed class TestClock(DateTimeOffset start) : TimeProvider
+{
+    private FakeTimeProvider inner = new(start);
+
+    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+    public override long TimestampFrequency => inner.TimestampFrequency;
+
+    public void Reset(DateTimeOffset start) => inner = new FakeTimeProvider(start);
+
+    public void Advance(TimeSpan delta) => inner.Advance(delta);
+
+    public override DateTimeOffset GetUtcNow() => inner.GetUtcNow();
+
+    public override long GetTimestamp() => inner.GetTimestamp();
+}
+
+/// <summary>Counts verifications: proves an unknown e-mail still verifies a hash (AC-2).</summary>
+public sealed class CountingPasswordVerifier(IPasswordVerifier inner) : IPasswordVerifier
+{
+    private int calls;
+
+    public int Calls => Volatile.Read(ref calls);
+
+    /// <summary>
+    /// A test's hold on verifications (review round 2): runs before each one with the password, so a test decides
+    /// which attempts are still being checked and when they finish. Tests set it and clear it in finally.
+    /// </summary>
+    public Action<string>? BeforeVerify { get; set; }
+
+    public bool Verify(User? user, string password)
+    {
+        Interlocked.Increment(ref calls);
+        BeforeVerify?.Invoke(password);
+        return inner.Verify(user, password);
+    }
+}
+
+/// <summary>Every log line the app writes, with exceptions (AC-12 scans it).</summary>
+public sealed class CapturedLogs : ILoggerProvider
+{
+    private readonly ConcurrentQueue<string> lines = new();
+
+    public IReadOnlyCollection<string> Lines => lines;
+
+    public string All => string.Join('\n', lines);
+
+    public ILogger CreateLogger(string categoryName) => new Logger(categoryName, lines);
+
+    public void Dispose()
+    {
+    }
+
+    private sealed class Logger(string category, ConcurrentQueue<string> lines) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            lines.Enqueue($"{logLevel} {category}: {formatter(state, exception)} {exception}");
+    }
+}
+
+/// <summary>The auth API as a browser calls it; the test holds the refresh cookie itself.</summary>
+public static class AuthApi
+{
+    public const string RefreshCookie = "__Host-scorecard-refresh";
+
+    public sealed record Profile(string Name, string Role, string OrganizationName);
+
+    public sealed record SignedIn(string AccessToken, DateTimeOffset ExpiresAt, Profile Profile);
+
+    public sealed record Problem(string Type, string Title, int Status);
+
+    public static Task<HttpResponseMessage> LoginAsync(this HttpClient client, string? email, string? password, string? forwardedFor = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+        {
+            Content = System.Net.Http.Json.JsonContent.Create(new { email, password }),
+        };
+        if (forwardedFor is not null)
+        {
+            request.Headers.Add("X-Forwarded-For", forwardedFor);
+        }
+
+        return client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    public static Task<HttpResponseMessage> RefreshAsync(this HttpClient client, string? refreshToken, bool csrfHeader = true) =>
+        client.SendAsync(WithCookie(HttpMethod.Post, "/api/auth/refresh", refreshToken, csrfHeader), TestContext.Current.CancellationToken);
+
+    public static Task<HttpResponseMessage> LogoutAsync(this HttpClient client, string? refreshToken, bool csrfHeader = true) =>
+        client.SendAsync(WithCookie(HttpMethod.Post, "/api/auth/logout", refreshToken, csrfHeader), TestContext.Current.CancellationToken);
+
+    public static Task<HttpResponseMessage> GetScorecardAsync(this HttpClient client, string? accessToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/scorecard");
+        if (accessToken is not null)
+        {
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
+        return client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>The refresh cookie's Set-Cookie line, or null.</summary>
+    public static string? RefreshSetCookie(this HttpResponseMessage response) =>
+        response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? values.FirstOrDefault(value => value.StartsWith(RefreshCookie + "=", StringComparison.Ordinal))
+            : null;
+
+    /// <summary>The refresh token value from Set-Cookie, or null.</summary>
+    public static string? RefreshToken(this HttpResponseMessage response)
+    {
+        var line = response.RefreshSetCookie();
+        if (line is null)
+        {
+            return null;
+        }
+
+        var value = line[(RefreshCookie.Length + 1)..].Split(';')[0];
+        return value.Length == 0 ? null : value;
+    }
+
+    public static async Task<SignedIn> SignedInAsync(this HttpResponseMessage response) =>
+        (await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<SignedIn>(response.Content, TestContext.Current.CancellationToken))!;
+
+    public static async Task<Problem> ProblemAsync(this HttpResponseMessage response) =>
+        (await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<Problem>(response.Content, TestContext.Current.CancellationToken))!;
+
+    /// <summary>Signs in a seeded user; returns the access and refresh tokens.</summary>
+    public static async Task<(string AccessToken, string RefreshToken, SignedIn Body)> SignInAsync(this HttpClient client, string email)
+    {
+        using var response = await client.LoginAsync(email, ApiFactory.SeedPassword);
+        if (response.StatusCode != HttpStatusCode.OK)
+        {
+            throw new InvalidOperationException($"Sign-in of {email} failed: {(int)response.StatusCode}");
+        }
+
+        var body = await response.SignedInAsync();
+        return (body.AccessToken, response.RefreshToken()!, body);
+    }
+
+    private static HttpRequestMessage WithCookie(HttpMethod method, string path, string? refreshToken, bool csrfHeader)
+    {
+        var request = new HttpRequestMessage(method, path);
+        if (refreshToken is not null)
+        {
+            request.Headers.Add("Cookie", $"{RefreshCookie}={refreshToken}");
+        }
+
+        if (csrfHeader)
+        {
+            request.Headers.Add("X-Requested-With", "scorecard");
+        }
+
+        return request;
     }
 }

@@ -1,13 +1,19 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ScorecardPage } from './scorecard/ScorecardPage';
+import { App } from './App';
+import { AuthClient } from './auth/authClient';
+import { AuthProvider } from './auth/AuthProvider';
 import './styles.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root is missing from index.html');
 
+const client = new AuthClient();
+
 createRoot(root).render(
   <StrictMode>
-    <ScorecardPage />
+    <AuthProvider client={client}>
+      <App />
+    </AuthProvider>
   </StrictMode>,
 );

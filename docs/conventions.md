@@ -65,6 +65,9 @@ Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnı
 - Spec ve plan alanı `Sensitive area:` İngilizce `none`/`n/a` almalı; Türkçe "yok" hassas okunur (fail closed) ve gate auto onayı reddeder — from spec 0001, 2026-12-20
 - `IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw` ve ham SQL tenant filtresini atlatır — yalnız Tenancy & Identity modülünde kullanılır — from bootstrap 2026-12-20
 - tenant_id öneki olmayan Redis anahtarı kiracılar arası sızıntıdır — anahtarlar yalnız merkezî `CacheKeys` üreticisinden gelir (`tenant:{id}:…`) — from bootstrap 2026-12-20
+  - İstisna: giriş ve oturum anahtarları doğası gereği kiracısızdır ve yalnız `auth:` önekiyle (`auth:session:`, `auth:attempt:` (bütçe), `auth:fail:` (gerçek hatalar), `auth:lock:`, `auth:ip:`) `CacheKeys`'ten gelir; kiracı verisi taşımazlar — from spec 0002, 2026-12-20
+- ASP.NET Core 10'da `ForwardedHeadersOptions.KnownNetworks` obsolete'tir (TreatWarningsAsErrors derlemeyi kırar); `KnownIPNetworks` kullanılır — from spec 0002, 2026-12-20
+- JwtBearer `ClockSkew` varsayılanı 5 dakikadır: 15 dakikalık anahtar 20 dakika yaşar. `TimeSpan.Zero` verilir. IdentityModel 8.19.2'de `TokenValidationParameters.TimeProvider` public değildir; süre `LifetimeValidator` ile `TimeProvider`'dan doğrulanır (plan 0002, A-2) — from spec 0002, 2026-12-20
 
 ## Enforced by tooling
 Spec 0001 (walking skeleton) ile etkin; `./scripts/check --fast` hepsini koşar:

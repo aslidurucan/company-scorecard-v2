@@ -1,23 +1,28 @@
 using Mediator;
+using Scorecard.Application.Common;
+using Scorecard.Application.Identity.Contracts;
 using Scorecard.Domain.Common;
 
 namespace Scorecard.Application.Scorecard;
 
-/// <summary>The scorecard of the current period. Spec 0001: no data exists yet, so it reports none.</summary>
+/// <summary>The scorecard of the current period. No data exists yet, so it reports none.</summary>
 public sealed record GetScorecardQuery : IQuery<ScorecardDto>;
 
 /// <param name="Period">The current calendar quarter, e.g. "2026 Q4".</param>
 /// <param name="HasData">False while no targets, quotes, collections or expenses exist.</param>
-public sealed record ScorecardDto(string Period, bool HasData);
+/// <param name="OrganizationName">The session's organization (spec 0002, Req 9), never one the client names.</param>
+public sealed record ScorecardDto(string Period, bool HasData, string OrganizationName);
 
-public sealed class GetScorecardHandler(TimeProvider clock) : IQueryHandler<GetScorecardQuery, ScorecardDto>
+public sealed class GetScorecardHandler(TimeProvider clock, ICurrentPrincipal principal, IOrganizationDirectory organizations)
+    : IQueryHandler<GetScorecardQuery, ScorecardDto>
 {
     /// <summary>Organization time zone default (docs/conventions.md, Data rules).</summary>
     public static readonly TimeZoneInfo DefaultZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 
-    public ValueTask<ScorecardDto> Handle(GetScorecardQuery query, CancellationToken cancellationToken)
+    public async ValueTask<ScorecardDto> Handle(GetScorecardQuery query, CancellationToken cancellationToken)
     {
         var quarter = Quarter.From(clock.GetUtcNow(), DefaultZone);
-        return ValueTask.FromResult(new ScorecardDto(quarter.Label, HasData: false));
+        var organizationName = await organizations.GetNameAsync(principal.OrganizationId, cancellationToken) ?? string.Empty;
+        return new ScorecardDto(quarter.Label, HasData: false, organizationName);
     }
 }

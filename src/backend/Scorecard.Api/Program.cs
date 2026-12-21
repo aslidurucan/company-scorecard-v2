@@ -1,10 +1,17 @@
 using System.Globalization;
 using Mediator;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.IdentityModel.Tokens;
 using Scorecard.Api;
+using Scorecard.Api.Auth;
+using Scorecard.Application.Common;
 using Scorecard.Application.Scorecard;
 using Scorecard.Infrastructure;
+using Scorecard.Infrastructure.Identity;
 
 if (args.Contains("--healthcheck", StringComparer.Ordinal))
 {
@@ -23,10 +30,69 @@ builder.Services.AddMediator(options =>
     options.Assemblies = [typeof(GetScorecardQuery)];
 });
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DependencyUnavailableHandler>();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    // Only nginx on the compose network is trusted (plan 0002, M-5); it appends the real client last.
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    options.ForwardLimit = 1;
+    options.KnownProxies.Clear();
+    options.KnownIPNetworks.Clear();
+    var trusted = builder.Configuration["Network:TrustedProxyNetwork"];
+    if (!string.IsNullOrWhiteSpace(trusted))
+    {
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(trusted));
+    }
+});
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// Sign-in and session (spec 0002, ADR-0003).
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentPrincipal, HttpCurrentPrincipal>();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<AuthOptions>((options, auth) =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = AuthOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = AuthOptions.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = auth.CreateKey(),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            RequireSignedTokens = true,
+            RequireExpirationTime = true,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero, // the default 5 minutes would make 15 minutes 20 (Known traps)
+            NameClaimType = "sub",
+            RoleClaimType = "role",
+        };
+        options.Events = new JwtBearerEvents { OnTokenValidated = SessionValidation.OnTokenValidatedAsync };
+    })
+    // Lifetime is checked against the app's TimeProvider, not the machine clock (plan 0002, M-1; A-2:
+    // IdentityModel 8.19.2 has no public TokenValidationParameters.TimeProvider). No tolerance: nbf <= now <= exp.
+    .PostConfigure<TimeProvider>((options, clock) =>
+    {
+        options.TimeProvider = clock;
+        options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, _) =>
+        {
+            var now = clock.GetUtcNow().UtcDateTime;
+            return expires is { } end && now <= end && (notBefore is not { } start || start <= now);
+        };
+    });
+
+// Default deny (spec 0002, Req 8; closes B-5): every endpoint needs a session unless it says otherwise.
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 var app = builder.Build();
 
+await app.Services.InitializeDatabaseAsync(app.Configuration, app.Lifetime.ApplicationStopping);
+
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (context, next) =>
@@ -37,6 +103,8 @@ app.Use(async (context, next) =>
     context.Response.Headers.CacheControl = "no-store";
     await next(context);
 });
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Open endpoint by design: reports Healthy / Unhealthy only (docs/security.md, AuthN / AuthZ).
 app.MapHealthChecks("/health", new HealthCheckOptions
@@ -47,9 +115,11 @@ app.MapHealthChecks("/health", new HealthCheckOptions
         [HealthStatus.Degraded] = StatusCodes.Status503ServiceUnavailable,
         [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable,
     },
-});
+}).AllowAnonymous();
 
-// Spec 0001: open until spec 0002 adds sign-in (specs/backlog.md B-5).
+app.MapAuthEndpoints();
+
+// Needs a session (fallback policy); the organization comes from it.
 app.MapGet("/api/scorecard", async (IMediator mediator, CancellationToken cancellationToken) =>
     Results.Ok(await mediator.Send(new GetScorecardQuery(), cancellationToken)));
 

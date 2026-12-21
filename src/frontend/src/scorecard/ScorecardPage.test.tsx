@@ -1,12 +1,16 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ScorecardPage } from './ScorecardPage';
 import { SCORECARD_TIMEOUT_MS } from './scorecardApi';
+import { headerOf, renderWithAuth } from '../test/auth';
+
+/** Spec 0002: Karne needs a session; the test client signs in Selim Boreas (Boreas Mühendislik). */
+const render = (ui: Parameters<typeof renderWithAuth>[0]) => renderWithAuth(ui);
 
 const okResponse = (body: unknown) =>
   Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
-const emptyScorecard = { period: '2026 Q4', hasData: false };
+const emptyScorecard = { period: '2026 Q4', hasData: false, organizationName: 'Boreas Mühendislik' };
 
 /** A fetch that never answers on its own but honours the abort signal, like a hung server. */
 const hangingFetch = (_url: RequestInfo | URL, init?: RequestInit) =>
@@ -21,7 +25,10 @@ describe('ScorecardPage', () => {
 
     expect(await screen.findByText('Karne — 2026 Q4')).toBeInTheDocument();
     expect(screen.getByText('Tüm tutarlar KDV hariç')).toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledWith('/api/scorecard', expect.objectContaining({ headers: { Accept: 'application/json' } }));
+    const [url, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(url).toBe('/api/scorecard');
+    expect(headerOf(init, 'Accept')).toBe('application/json');
+    expect(headerOf(init, 'Authorization')).toBe('Bearer access-1'); // spec 0002: the session's token
   });
 
   it('boş durum: dört kart, grafik ve panel mesajları (AC-4)', async () => {
@@ -117,6 +124,16 @@ describe('ScorecardPage', () => {
     await user.tab();
     expect(screen.getByRole('link', { name: 'Karne' })).toHaveFocus();
     await user.tab();
+    expect(screen.getByRole('button', { name: 'Çıkış' })).toHaveFocus(); // spec 0002: the top bar
+    await user.tab();
     expect(screen.getByRole('button', { name: 'Tekrar dene' })).toHaveFocus();
+  });
+
+  it('kurum adı oturumun kurumundan (spec 0002, AC-10)', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => okResponse(emptyScorecard)));
+    render(<ScorecardPage />);
+
+    await screen.findByText('Karne — 2026 Q4');
+    expect(screen.getByRole('main')).toHaveTextContent('Boreas Mühendislik');
   });
 });

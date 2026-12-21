@@ -34,7 +34,7 @@ h1, h2, p { margin: 0; }
 .badge { font-size: 11px; font-weight: 600; color: #cbd5e1; background: var(--navy-2); border-radius: 999px; padding: 2px 8px; }
 .nav-footer { margin-top: auto; padding: 24px 24px 0; font-size: 12px; color: #94a3b8; }
 .main-column { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; }
-.top-bar { padding: 16px 32px; background: #fff; border-bottom: 1px solid var(--line); }
+.top-bar { padding: 12px 32px; background: #fff; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .page-title { font-size: 14px; font-weight: 600; }
 .content { padding: 28px 32px; display: flex; flex-direction: column; gap: 20px; max-width: 1280px; width: 100%; }
 .page-heading h1 { font-size: 22px; }
@@ -76,8 +76,36 @@ h1, h2, p { margin: 0; }
 
 /* Phone (≤ 480 px): the menu lives in the top bar; everything stacks (AC-7). */
 .shell-phone { display: block; }
-.phone-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; background: var(--navy); }
+.phone-bar { background: var(--navy); }
+.phone-bar-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; }
 .icon-button { min-height: 44px; padding: 0 12px; border: 1px solid #334155; border-radius: 8px; background: transparent; color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
 .nav-phone { background: var(--navy); padding-bottom: 8px; }
 .shell-phone .content { padding: 20px 16px; }
 .shell-phone .cards { grid-template-columns: 1fr; }
+
+/* Session bar (spec 0002): "Ad · Rol · Kurum" and "Çıkış"; on a phone it is the second row of the menu bar (inside the banner). */
+.session-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.session-user { font-size: 13px; color: var(--muted-dark); overflow-wrap: anywhere; }
+.logout-button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.session-alert { flex-basis: 100%; font-size: 13px; color: var(--error); }
+.phone-session { padding: 4px 16px 8px; background: var(--navy); }
+.phone-session .session-user { color: #cbd5e1; }
+.phone-session .logout-button { background: transparent; color: #fff; border-color: #334155; }
+.phone-session .session-alert { color: #fecaca; }
+.phone-session :focus-visible { outline-color: var(--focus-on-dark); }
+.organization-name { font-size: 14px; font-weight: 600; margin-top: 4px; }
+
+/* Sign-in screen (spec 0002; mockup artboard "Giriş"). */
+.login { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px 16px; background: var(--navy); }
+.login-card { width: 100%; max-width: 400px; background: #fff; border-radius: 12px; padding: 32px 28px; display: flex; flex-direction: column; gap: 8px; }
+.login-title { font-size: 22px; }
+.login-alert { margin-top: 8px; padding: 10px 12px; border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2; color: var(--error); font-size: 13px; }
+.login-form { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.field-label { font-size: 13px; font-weight: 600; margin-top: 8px; }
+.field { min-height: 44px; padding: 0 12px; border: 1px solid #94a3b8; border-radius: 8px; font: inherit; font-size: 15px; color: var(--text); width: 100%; }
+.field[aria-invalid='true'] { border-color: var(--error); border-width: 2px; }
+.login-submit { margin-top: 16px; width: 100%; }
+.primary-button:disabled { opacity: 0.7; cursor: default; }
+.login-note { margin-top: 16px; font-size: 13px; color: var(--muted); text-align: center; }
+.login :focus-visible { outline-color: var(--focus); }
+.login-brand :focus-visible { outline-color: var(--focus-on-dark); }
