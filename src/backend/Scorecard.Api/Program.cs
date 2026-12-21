@@ -28,6 +28,7 @@ builder.Services.AddMediator(options =>
 {
     options.ServiceLifetime = ServiceLifetime.Scoped;
     options.Assemblies = [typeof(GetScorecardQuery)];
+    options.PipelineBehaviors = [typeof(AuthorizationBehavior<,>)]; // every request: role check first (spec 0003, ADR-0004)
 });
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DependencyUnavailableHandler>();

@@ -1,5 +1,8 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Scorecard.Application.Common;
+using Scorecard.Domain.Common;
 using Scorecard.Domain.Identity;
 using Scorecard.Infrastructure.Audit;
 using Scorecard.Infrastructure.Identity;
@@ -10,8 +13,13 @@ namespace Scorecard.Infrastructure.Persistence;
 /// The single database (ADR-0001). Spec 0002 adds Tenancy &amp; Identity's tables and the append-only
 /// event_log (BR-21: a trigger rejects UPDATE, DELETE and TRUNCATE, see the InitialIdentity migration).
 /// Names are snake_case, given explicitly (no naming-convention package, plan 0002 I-1).
+/// Spec 0003 (ADR-0004): every <see cref="ITenantOwned"/> entity is filtered to the session's organization on
+/// every query, its OrganizationId is a concurrency token, and SaveChanges refuses a write outside it.
 /// </summary>
-public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> options) : DbContext(options), IUnitOfWork
+public sealed class ScorecardDbContext(
+    DbContextOptions<ScorecardDbContext> options,
+    ITenantContext tenant,
+    TenantSystemScope systemScope) : DbContext(options), IUnitOfWork
 {
     public DbSet<Organization> Organizations => Set<Organization>();
 
@@ -22,6 +30,21 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
     public DbSet<RefreshTokenRow> RefreshTokens => Set<RefreshTokenRow>();
 
     public DbSet<EventLogRow> EventLog => Set<EventLogRow>();
+
+    /// <summary>Read by the query filters on every query (a parameter, not a constant): no context → it throws.</summary>
+    internal Guid CurrentOrganizationId => tenant.OrganizationId;
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        GuardTenantWrites();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        GuardTenantWrites();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 
     public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken)
     {
@@ -96,8 +119,70 @@ public sealed class ScorecardDbContext(DbContextOptions<ScorecardDbContext> opti
             entity.Property(e => e.Detail).HasColumnName("detail");
             entity.HasIndex(e => e.OccurredAt).HasDatabaseName("ix_event_log_occurred_at");
         });
+
+        ApplyTenantBoundary(modelBuilder);
+    }
+
+    /// <summary>
+    /// Reads the context only when a business record is written (plan 0003, L-2): sign-in, refresh and logout
+    /// write sessions and events and need none. Moving a record to another organization is never allowed.
+    /// </summary>
+    private void GuardTenantWrites()
+    {
+        var writes = ChangeTracker.Entries()
+            .Where(entry => entry.Entity is ITenantOwned && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .ToList();
+        if (writes.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var entry in writes.Where(entry => entry.State == EntityState.Modified))
+        {
+            var organization = entry.Property(nameof(ITenantOwned.OrganizationId));
+            if (!Equals(organization.OriginalValue, organization.CurrentValue))
+            {
+                throw new TenantBoundaryException("A record cannot move to another organization.");
+            }
+        }
+
+        if (systemScope.IsActive)
+        {
+            return;
+        }
+
+        var current = tenant.OrganizationId; // no context → TenantContextMissingException
+        foreach (var entry in writes)
+        {
+            if (OrganizationOf(entry) != current)
+            {
+                throw new TenantBoundaryException("A record of another organization cannot be written.");
+            }
+        }
+    }
+
+    private static Guid OrganizationOf(EntityEntry entry) =>
+        entry.State == EntityState.Added
+            ? ((ITenantOwned)entry.Entity).OrganizationId
+            : (Guid)entry.Property(nameof(ITenantOwned.OrganizationId)).OriginalValue!;
+
+    /// <summary>Filter + concurrency token on every ITenantOwned entity (ADR-0004).</summary>
+    private void ApplyTenantBoundary(ModelBuilder modelBuilder)
+    {
+        var current = Expression.Property(Expression.Constant(this), nameof(CurrentOrganizationId));
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(type => typeof(ITenantOwned).IsAssignableFrom(type.ClrType)))
+        {
+            var entity = Expression.Parameter(entityType.ClrType, "entity");
+            var filter = Expression.Lambda(
+                Expression.Equal(Expression.Property(entity, nameof(ITenantOwned.OrganizationId)), current), entity);
+            modelBuilder.Entity(entityType.ClrType).HasQueryFilter(filter);
+            modelBuilder.Entity(entityType.ClrType).Property(nameof(ITenantOwned.OrganizationId)).IsConcurrencyToken();
+        }
     }
 
     private static Role ParseRole(string code) =>
         Roles.TryParse(code, out var role) ? role : throw new InvalidOperationException("Unknown role code in users.role.");
 }
+
+/// <summary>A write crossed the organization boundary (spec 0003, Req 1): a programming error, never data.</summary>
+public sealed class TenantBoundaryException(string message) : InvalidOperationException(message);

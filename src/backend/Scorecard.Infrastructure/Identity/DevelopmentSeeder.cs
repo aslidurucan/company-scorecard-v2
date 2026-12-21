@@ -13,9 +13,15 @@ public sealed record SeedUser(string Organization, string Email, string DisplayN
 /// Development data (spec 0002, Req 12): two organizations, one user of each role in each. One e-mail scheme,
 /// <c>&lt;role&gt;@boreas.test</c> / <c>&lt;role&gt;@kuzey.test</c> (.test is a reserved domain); load/smoke.js uses it too.
 /// The password comes from configuration (Seed:Password, at least 12 characters); there is no default.
-/// Only the Development environment seeds: Production never does.
+/// Only the Development environment seeds: Production never does. It runs at startup with no session, so it
+/// writes inside the system scope (spec 0003, ADR-0004).
 /// </summary>
-public sealed class DevelopmentSeeder(ScorecardDbContext db, IConfiguration configuration, IHostEnvironment environment, ILogger<DevelopmentSeeder> logger)
+public sealed class DevelopmentSeeder(
+    ScorecardDbContext db,
+    TenantSystemScope systemScope,
+    IConfiguration configuration,
+    IHostEnvironment environment,
+    ILogger<DevelopmentSeeder> logger)
 {
     public const int MinimumPasswordLength = 12;
     public const string Boreas = "Boreas Mühendislik";
@@ -59,7 +65,10 @@ public sealed class DevelopmentSeeder(ScorecardDbContext db, IConfiguration conf
         db.Organizations.AddRange(organizations.Values);
         db.Users.AddRange(Users.Select(user => User.Create(
             organizations[user.Organization].Id, user.Email, user.DisplayName, user.Role, PasswordVerifier.Hash(password))));
-        await db.SaveChangesAsync(cancellationToken);
+        using (systemScope.Begin())
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
 
         logger.LogInformation("Hazır veri yüklendi: {Organizations} kurum, {Users} kullanıcı.", organizations.Count, Users.Count);
     }

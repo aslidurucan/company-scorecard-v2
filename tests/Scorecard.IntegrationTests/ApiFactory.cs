@@ -8,9 +8,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Scorecard.Api.Auth;
+using Scorecard.Application.Common;
 using Scorecard.Application.Identity;
 using Scorecard.Domain.Identity;
 using StackExchange.Redis;
+using Role = Scorecard.Domain.Identity.Role;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
 
@@ -102,7 +105,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton(provider => new CountingPasswordVerifier(new Scorecard.Infrastructure.Identity.PasswordVerifier()));
             services.Replace(ServiceDescriptor.Singleton<IPasswordVerifier>(provider => provider.GetRequiredService<CountingPasswordVerifier>()));
             services.AddSingleton<IStartupFilter, TestPipeline>();
+
+            // Spec 0003 (plan, L-4): a test principal only in scopes the test opens; requests keep the JWT path.
+            services.AddScoped<TestPrincipalHolder>();
+            services.Replace(ServiceDescriptor.Scoped<ICurrentPrincipal>(provider => new ScopedTestPrincipal(
+                provider.GetRequiredService<TestPrincipalHolder>(),
+                new HttpCurrentPrincipal(provider.GetRequiredService<IHttpContextAccessor>()))));
         });
+    }
+
+    /// <summary>A DI scope of the API acting as <paramref name="principal"/>; null: a scope with no session at all.</summary>
+    public AsyncServiceScope CreateScopeAs(ICurrentPrincipal? principal)
+    {
+        var scope = Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TestPrincipalHolder>().Principal = principal;
+        return scope;
     }
 
     public override async ValueTask DisposeAsync()
@@ -131,6 +148,31 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 throw new InvalidOperationException("internal-detail Npgsql.PostgresException at Scorecard.Secret.Type")));
         };
     }
+}
+
+/// <summary>Set only by <see cref="ApiFactory.CreateScopeAs"/>; an HTTP request's scope never sets it.</summary>
+public sealed class TestPrincipalHolder
+{
+    public ICurrentPrincipal? Principal { get; set; }
+}
+
+/// <summary>The test's principal where one was set, otherwise the request's verified token.</summary>
+public sealed class ScopedTestPrincipal(TestPrincipalHolder holder, HttpCurrentPrincipal http) : ICurrentPrincipal
+{
+    private ICurrentPrincipal Current => holder.Principal ?? http;
+
+    public Guid UserId => Current.UserId;
+
+    public Guid OrganizationId => Current.OrganizationId;
+
+    public Role Role => Current.Role;
+
+    public Guid SessionId => Current.SessionId;
+}
+
+public sealed record TestPrincipal(Guid UserId, Guid OrganizationId, Role Role) : ICurrentPrincipal
+{
+    public Guid SessionId { get; } = Guid.NewGuid();
 }
 
 /// <summary>One TimeProvider for the app's lifetime whose time each test resets and advances.</summary>

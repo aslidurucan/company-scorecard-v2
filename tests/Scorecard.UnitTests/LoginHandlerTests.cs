@@ -138,6 +138,11 @@ public class LoginHandlerTests
 
         public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult(userId == user.Id ? user : null);
+
+        public Task<IReadOnlyList<User>> ListAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<User>>([user]);
+
+        public Task<User?> FindAsync(Guid userId, CancellationToken cancellationToken) => FindByIdAsync(userId, cancellationToken);
     }
 
     private sealed class FakeThrottle : ILoginThrottle

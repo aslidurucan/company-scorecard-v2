@@ -2,10 +2,12 @@ using Mediator;
 using Scorecard.Application.Common;
 using Scorecard.Application.Identity.Contracts;
 using Scorecard.Domain.Common;
+using Scorecard.Domain.Identity;
 
 namespace Scorecard.Application.Scorecard;
 
 /// <summary>The scorecard of the current period. No data exists yet, so it reports none.</summary>
+[RequiresPermission(Permission.ScorecardRead)]
 public sealed record GetScorecardQuery : IQuery<ScorecardDto>;
 
 /// <param name="Period">The current calendar quarter, e.g. "2026 Q4".</param>

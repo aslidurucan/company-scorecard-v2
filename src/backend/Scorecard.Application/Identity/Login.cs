@@ -8,6 +8,7 @@ using Scorecard.Domain.Identity;
 namespace Scorecard.Application.Identity;
 
 /// <summary>Sign-in with e-mail and password (spec 0002, Req 1–4). Empty fields are a failed sign-in, not a 400.</summary>
+[AnonymousRequest]
 public sealed record LoginCommand(string? Email, string? Password, string Ip) : ICommand<LoginResult>;
 
 public enum LoginStatus
