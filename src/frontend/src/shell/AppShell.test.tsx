@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from '../App';
@@ -93,8 +93,10 @@ describe('AppShell', () => {
     setPhone(true);
     await renderShell(<AppShell title="Karne">içerik</AppShell>);
 
-    expect(screen.getByText(userLine)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Çıkış' })).toBeVisible();
+    const banner = screen.getByRole('banner');
+    expect(within(banner).getByText(userLine)).toBeVisible();
+    expect(within(banner).getByRole('button', { name: 'Çıkış' })).toBeVisible();
+    expect(within(banner).getByRole('button', { name: 'Menüyü aç' })).toBeVisible();
   });
 
   it('Çıkış → giriş ekranı', async () => {

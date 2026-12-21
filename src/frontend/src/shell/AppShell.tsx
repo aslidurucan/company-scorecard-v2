@@ -80,20 +80,22 @@ export function AppShell({ title, children }: AppShellProps) {
     return (
       <div className="shell shell-phone">
         <header className="phone-bar">
-          <Brand />
-          <button
-            type="button"
-            className="icon-button"
-            aria-expanded={menuOpen}
-            aria-controls={menuId}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            {menuOpen ? t.nav.closeMenu : t.nav.openMenu}
-          </button>
+          <div className="phone-bar-row">
+            <Brand />
+            <button
+              type="button"
+              className="icon-button"
+              aria-expanded={menuOpen}
+              aria-controls={menuId}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              {menuOpen ? t.nav.closeMenu : t.nav.openMenu}
+            </button>
+          </div>
+          <div className="phone-session">
+            <SessionBar />
+          </div>
         </header>
-        <div className="phone-session">
-          <SessionBar />
-        </div>
         {menuOpen && (
           <nav id={menuId} aria-label={t.nav.label} className="nav nav-phone">
             <MenuItems />

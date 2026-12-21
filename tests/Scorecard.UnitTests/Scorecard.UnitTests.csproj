@@ -14,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\backend\Scorecard.Domain\Scorecard.Domain.csproj" />
     <ProjectReference Include="..\..\src\backend\Scorecard.Application\Scorecard.Application.csproj" />
+    <ProjectReference Include="..\..\src\backend\Scorecard.Infrastructure\Scorecard.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
