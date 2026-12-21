@@ -1,12 +1,25 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
-import { callsTo, headerOf, json, problem, renderWithAuth } from '../test/auth';
+import { callsTo, headerOf, json, problem, profileOf, renderWithAuth, signedIn, type RoleName } from '../test/auth';
 import { setPhone } from '../test/setup';
 import { AppShell } from './AppShell';
 
-const soon = ['Teklif Hattı', 'İşler ve Gelir', 'Giderler', 'Hedefler', 'Ayarlar'];
+const soon = ['Teklif Hattı', 'İşler ve Gelir', 'Giderler', 'Hedefler'];
+
+/** Spec 0003, Req 7: the menu each role sees, in order. */
+const MENUS: Record<RoleName, string[]> = {
+  Sahip: ['Karne', 'Teklif Hattı', 'İşler ve Gelir', 'Giderler', 'Hedefler', 'Ayarlar'],
+  Satış: ['Karne', 'Teklif Hattı', 'İşler ve Gelir'],
+  Finans: ['Karne', 'Teklif Hattı', 'İşler ve Gelir', 'Giderler'],
+  Görüntüleyici: ['Karne'],
+};
+
+const menuLabels = (nav: HTMLElement) =>
+  within(nav)
+    .getAllByRole('listitem')
+    .map((item) => (item.textContent ?? '').replace('Yakında', ''));
 const userLine = 'Selim Boreas · Sahip · Boreas Mühendislik';
 const scorecard = () => json(200, { period: '2026 Q4', hasData: false, organizationName: 'Boreas Mühendislik' });
 
@@ -18,13 +31,20 @@ async function renderShell(ui: Parameters<typeof renderWithAuth>[0]) {
 }
 
 describe('AppShell', () => {
-  it('menü: Karne seçili, beş öğe Yakında ve link değil (AC-3)', async () => {
+  beforeEach(() => window.history.replaceState(null, '', '/'));
+
+  // Spec 0001 AC-3 said "five items Yakında, none a link". Spec 0003 Req 7 makes Ayarlar a working link for
+  // Sahip, so for Sahip it is now four items Yakında plus the Ayarlar link — a changed behavior, not a weaker test.
+  it('menü: Karne seçili, dört öğe Yakında ve link değil, Ayarlar bağlantı (0001 AC-3, 0003 Req 7)', async () => {
     await renderShell(<AppShell title="Karne — 2026 Q4">içerik</AppShell>);
 
     const nav = screen.getByRole('navigation', { name: 'Ana menü' });
     const current = screen.getByRole('link', { name: 'Karne' });
     expect(nav).toContainElement(current);
     expect(current).toHaveAttribute('aria-current', 'page');
+    const settings = within(nav).getByRole('link', { name: 'Ayarlar' });
+    expect(settings).toHaveAttribute('href', '/ayarlar/kullanicilar');
+    expect(settings).not.toHaveAttribute('aria-current');
     for (const label of soon) {
       const item = screen.getByText(label);
       expect(item).toHaveAttribute('aria-disabled', 'true');
@@ -57,7 +77,8 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: 'Karne' })).toBeVisible();
   });
 
-  it('Tab sırası: Karne bağlantısı ilk odak, Yakında öğeleri odak almaz (AC-8)', async () => {
+  // Spec 0003 Req 7: Sahip's Ayarlar is a link, so it takes focus between Karne and Çıkış (changed behavior).
+  it('Tab sırası: Karne bağlantısı ilk odak, Yakında öğeleri odak almaz, sonra Ayarlar (AC-8)', async () => {
     const user = userEvent.setup();
     await renderShell(
       <AppShell title="Karne">
@@ -68,9 +89,51 @@ describe('AppShell', () => {
     await user.tab();
     expect(screen.getByRole('link', { name: 'Karne' })).toHaveFocus();
     await user.tab();
+    expect(screen.getByRole('link', { name: 'Ayarlar' })).toHaveFocus();
+    await user.tab();
     expect(screen.getByRole('button', { name: 'Çıkış' })).toHaveFocus(); // spec 0002: the top bar
     await user.tab();
     expect(screen.getByRole('button', { name: 'sonraki' })).toHaveFocus();
+  });
+
+  describe('menü: 4 rol (spec 0003, AC-8)', () => {
+    for (const role of Object.keys(MENUS) as RoleName[]) {
+      it(`${role}: masaüstü ve telefon aynı liste`, async () => {
+        const auth = { routes: { '/api/auth/refresh': () => signedIn('access-1', profileOf(role)) } };
+        const desktop = renderWithAuth(<AppShell title="Karne">içerik</AppShell>, auth);
+        await screen.findByText(`Selim Boreas · ${role} · Boreas Mühendislik`);
+        expect(menuLabels(screen.getByRole('navigation', { name: 'Ana menü' }))).toEqual(MENUS[role]);
+        expect(screen.queryByRole('link', { name: 'Ayarlar' }) !== null).toBe(role === 'Sahip');
+        desktop.unmount();
+
+        setPhone(true);
+        const user = userEvent.setup();
+        renderWithAuth(<AppShell title="Karne">içerik</AppShell>, auth);
+        await screen.findByText(`Selim Boreas · ${role} · Boreas Mühendislik`);
+        await user.click(screen.getByRole('button', { name: 'Menüyü aç' }));
+        expect(menuLabels(screen.getByRole('navigation', { name: 'Ana menü' }))).toEqual(MENUS[role]);
+      });
+    }
+  });
+
+  it('aria-current yola göre: Ayarlar altında Ayarlar seçili (plan L-3)', async () => {
+    window.history.replaceState(null, '', '/ayarlar/kullanicilar/123');
+    await renderShell(<AppShell title="Ayarlar — Kullanıcılar">içerik</AppShell>);
+
+    expect(screen.getByRole('link', { name: 'Ayarlar' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Karne' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('Ayarlar tıklanınca sayfa yenilenmeden yol değişir (plan L-3)', async () => {
+    const user = userEvent.setup();
+    const before = window.history.length;
+    await renderShell(<AppShell title="Karne">içerik</AppShell>);
+
+    await user.click(screen.getByRole('link', { name: 'Ayarlar' }));
+
+    expect(window.location.pathname).toBe('/ayarlar/kullanicilar');
+    expect(window.history.length).toBe(before + 1); // a history entry, not a reload
+    expect(screen.getByRole('link', { name: 'Ayarlar' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('Tab sırası telefonda: önce Menüyü aç düğmesi (AC-8)', async () => {

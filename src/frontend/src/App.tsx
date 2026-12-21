@@ -1,35 +1,56 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { useLayoutEffect } from 'react';
 import { useAuth } from './auth/AuthProvider';
 import { LoginPage } from './auth/LoginPage';
+import { can, PERMISSIONS } from './auth/permissions';
+import { HOME_PATH, LOGIN_PATH, redirect, USERS_PATH, usePath } from './navigation';
 import { ScorecardPage } from './scorecard/ScorecardPage';
+import { t } from './strings.tr';
+import { ForbiddenPage } from './shell/ForbiddenPage';
+import { UserDetailPage } from './users/UserDetailPage';
+import { UsersPage } from './users/UsersPage';
 
-export const LOGIN_PATH = '/giris';
-export const HOME_PATH = '/';
+type Route = { kind: 'scorecard' } | { kind: 'users' } | { kind: 'user'; id: string } | { kind: 'unknown' };
 
-function subscribeToHistory(onChange: () => void) {
-  window.addEventListener('popstate', onChange);
-  return () => window.removeEventListener('popstate', onChange);
+function match(path: string): Route {
+  if (path === HOME_PATH) return { kind: 'scorecard' };
+  if (path === USERS_PATH) return { kind: 'users' };
+  if (path.startsWith(USERS_PATH + '/')) {
+    const id = path.slice(USERS_PATH.length + 1);
+    if (id.length > 0 && !id.includes('/')) return { kind: 'user', id: decodeURIComponent(id) };
+  }
+  return { kind: 'unknown' };
 }
 
-const currentPath = () => window.location.pathname;
-
 /**
- * Routing (spec 0002, Req 8): no session → /giris; a session → Karne, also when /giris is opened; after sign-in
- * Karne always opens. The history API is enough for two screens.
+ * Routing. No session → /giris (spec 0002, Req 8). With a session: /giris and unknown paths → Karne, so
+ * after sign-in Karne always opens; a page the role cannot see → "yetki yok" (spec 0003, Req 7).
  */
 export function App() {
-  const { status } = useAuth();
-  const path = useSyncExternalStore(subscribeToHistory, currentPath);
-  const target = status === 'signed-in' ? HOME_PATH : status === 'signed-out' ? LOGIN_PATH : null;
+  const { status, session } = useAuth();
+  const path = usePath();
+  const route = match(path);
+  const target =
+    status === 'signed-out' ? LOGIN_PATH : status === 'signed-in' && route.kind === 'unknown' ? HOME_PATH : null;
 
   // Layout effect: the URL changes in the same commit as the screen, never a frame later.
   useLayoutEffect(() => {
-    if (target && window.location.pathname !== target) {
-      window.history.replaceState(null, '', target);
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    }
+    if (target) redirect(target);
   }, [target, path]);
 
   if (status === 'checking') return null;
-  return status === 'signed-in' ? <ScorecardPage /> : <LoginPage />;
+  if (status !== 'signed-in') return <LoginPage />;
+
+  const profile = session?.profile;
+  switch (route.kind) {
+    case 'users':
+      return can(profile, PERMISSIONS.usersRead) ? <UsersPage /> : <ForbiddenPage title={t.users.pageTitle} />;
+    case 'user':
+      return can(profile, PERMISSIONS.usersRead) ? (
+        <UserDetailPage id={route.id} />
+      ) : (
+        <ForbiddenPage title={t.users.pageTitle} />
+      );
+    default:
+      return can(profile, PERMISSIONS.scorecardRead) ? <ScorecardPage /> : <ForbiddenPage title={t.scorecard.title} />;
+  }
 }

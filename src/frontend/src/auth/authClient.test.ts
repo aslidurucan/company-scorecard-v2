@@ -108,6 +108,19 @@ describe('authClient', () => {
     expect(headerOf(init, 'X-Requested-With')).toBe('scorecard');
   });
 
+  it('profil izinleri taşır; izin listesi olmayan yanıt beklenmeyen biçimdir (spec 0003)', async () => {
+    const { client } = tab({ '/api/auth/refresh': () => signedIn('access-9') });
+    expect((await client.restore())?.profile.permissions).toContain('users.read');
+
+    const noPermissions = { name: 'Selim Boreas', role: 'Sahip', organizationName: 'Boreas Mühendislik' };
+    const broken = tab({ '/api/auth/refresh': () => json(200, { accessToken: 'a', expiresAt: 'x', profile: noPermissions }) });
+    await expect(broken.client.restore()).rejects.toBeInstanceOf(UnreachableError);
+    const notText = tab({
+      '/api/auth/refresh': () => json(200, { accessToken: 'a', expiresAt: 'x', profile: { ...noPermissions, permissions: [1] } }),
+    });
+    await expect(notText.client.restore()).rejects.toBeInstanceOf(UnreachableError);
+  });
+
   it('sessiz tazeleme: çerez yoksa oturum yok, 5xx ulaşılamıyor', async () => {
     expect(await tab({ '/api/auth/refresh': () => unauthorized() }).client.restore()).toBeNull();
     await expect(

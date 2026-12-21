@@ -1,5 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
+import { HOME_PATH, navigate, USERS_PATH, usePath } from '../navigation';
 import { useAuth } from '../auth/AuthProvider';
+import { can, PERMISSIONS, type PermissionCode } from '../auth/permissions';
 import { t } from '../strings.tr';
 import { useIsPhone } from './useIsPhone';
 
@@ -11,20 +13,55 @@ function Brand() {
   );
 }
 
-function MenuItems() {
+interface MenuItem {
+  label: string;
+  permission: PermissionCode;
+  /** Built screens are links; the rest show "Yakında". */
+  path?: string;
+  /** The item is current on this path and below it. */
+  section?: string;
+}
+
+/** Spec 0003, Req 7: the menu in matrix order, each item only for a role that may use it. */
+const MENU: MenuItem[] = [
+  { label: t.nav.scorecard, permission: PERMISSIONS.scorecardRead, path: HOME_PATH },
+  { label: t.nav.quotes, permission: PERMISSIONS.quotesRead },
+  { label: t.nav.jobs, permission: PERMISSIONS.jobsRead },
+  { label: t.nav.expenses, permission: PERMISSIONS.expensesRead },
+  { label: t.nav.targets, permission: PERMISSIONS.targetsWrite },
+  { label: t.nav.settings, permission: PERMISSIONS.usersRead, path: USERS_PATH, section: '/ayarlar' },
+];
+
+const isCurrent = (item: MenuItem, path: string) =>
+  item.section ? path === item.section || path.startsWith(item.section + '/') : path === item.path;
+
+function MenuItems({ onNavigate }: { onNavigate?: () => void }) {
+  const { session } = useAuth();
+  const path = usePath();
+  const items = MENU.filter((item) => can(session?.profile, item.permission));
   return (
     <ul className="nav-list">
-      <li>
-        <a className="nav-item nav-item-current" href="/" aria-current="page">
-          {t.nav.scorecard}
-        </a>
-      </li>
-      {t.nav.soon.map((label) => (
-        <li key={label}>
-          <span className="nav-item nav-item-soon" aria-disabled="true">
-            {label}
-            <span className="badge">{t.nav.comingSoon}</span>
-          </span>
+      {items.map((item) => (
+        <li key={item.label}>
+          {item.path ? (
+            <a
+              className={isCurrent(item, path) ? 'nav-item nav-item-current' : 'nav-item'}
+              href={item.path}
+              aria-current={isCurrent(item, path) ? 'page' : undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                navigate(item.path!);
+                onNavigate?.();
+              }}
+            >
+              {item.label}
+            </a>
+          ) : (
+            <span className="nav-item nav-item-soon" aria-disabled="true">
+              {item.label}
+              <span className="badge">{t.nav.comingSoon}</span>
+            </span>
+          )}
         </li>
       ))}
     </ul>
@@ -98,7 +135,7 @@ export function AppShell({ title, children }: AppShellProps) {
         </header>
         {menuOpen && (
           <nav id={menuId} aria-label={t.nav.label} className="nav nav-phone">
-            <MenuItems />
+            <MenuItems onNavigate={() => setMenuOpen(false)} />
           </nav>
         )}
         <main className="content">
