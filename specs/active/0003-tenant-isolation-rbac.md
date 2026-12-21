@@ -1,6 +1,6 @@
 # Spec 0003 — Kiracı izolasyonu ve rol yetkileri
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0003-plan.md`
 - Self-critique: done
