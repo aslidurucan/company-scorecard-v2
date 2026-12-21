@@ -1,6 +1,6 @@
 # Spec 0002 — Giriş ve oturum
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0002-plan.md`
 - Self-critique: done
@@ -130,77 +130,77 @@ Kullanıcılar bu dilimde yalnız geliştirme ortamındaki hazır veriden gelir.
   Duman senaryosu kimlik doğrulamalı Karne isteğine geçer. 429 davranışı entegrasyon testindedir.
 
 ## Acceptance criteria
-- [ ] AC-1 — Hazır bir kullanıcı doğru e-posta ve parolayla giriş yapar ve Karne'yi görür.
+- [x] AC-1 — Hazır bir kullanıcı doğru e-posta ve parolayla giriş yapar ve Karne'yi görür.
   - Üst çubukta "Ad Soyad · Rol · Kurum" ve "Çıkış" vardır.
   - E-posta büyük harfle ya da baştaki/sondaki boşlukla yazılsa da giriş olur.
   - "İ/ı" içeren bir e-posta tr-TR kültüründe doğru eşleşir.
-- [ ] AC-2 — Yanlış parola, kayıtlı olmayan e-posta ve boş alan aynı "E-posta veya parola hatalı." mesajını ve aynı yanıtı verir.
+- [x] AC-2 — Yanlış parola, kayıtlı olmayan e-posta ve boş alan aynı "E-posta veya parola hatalı." mesajını ve aynı yanıtı verir.
   - Oturum açılmaz.
   - E-posta korunur, parola temizlenir.
-- [ ] AC-3 — Hesap kilidi:
+- [x] AC-3 — Hesap kilidi:
   - Bir e-posta için 15 dakikalık pencerede 5. hatalı denemeden sonra 15 dakika boyunca o e-postayla giriş reddedilir ve kilit mesajı görünür.
   - Kilit süresince doğru parola da reddedilir; süre dolunca kabul edilir.
   - Pencerenin dışına düşen hatalı denemeler sayılmaz.
   - Başarılı bir giriş sayacı sıfırlar.
   - Kayıtlı olmayan bir e-posta da 5. denemeden sonra aynı kilit yanıtını alır.
   - Her sınır, sahte saatle sınırın bir an öncesi ve sonrası için doğrulanır.
-- [ ] AC-4 — IP sınırı:
+- [x] AC-4 — IP sınırı:
   - Aynı IP'den bir dakika içinde 11. giriş denemesi 429 ile reddedilir.
   - Ekranda "Çok fazla deneme. Lütfen bir dakika sonra tekrar deneyin." görünür.
   - Dakika dolunca deneme yeniden kabul edilir.
-- [ ] AC-5 — Gönderim ve sunucu hatası:
+- [x] AC-5 — Gönderim ve sunucu hatası:
   - Gönderim sürerken düğme "Giriş yapılıyor…" der ve devre dışıdır.
   - Çift tıklama tek deneme sayılır.
   - Sunucuya ulaşılamazsa "Giriş şu anda yapılamıyor…" görünür ve form tekrar gönderilebilir.
-- [ ] AC-6 — Varsayılan ret (B-5'i kapatır):
+- [x] AC-6 — Varsayılan ret (B-5'i kapatır):
   - Oturumu olmayan bir istek, Karne dahil hiçbir iç işlevden veri alamaz ve 401 alır.
   - Sağlık kontrolü açık kalır.
   - Oturumsuz açılan uygulama giriş ekranını gösterir.
   - Girişten sonra Karne açılır.
   - Oturum açıkken giriş ekranı açılırsa Karne'ye yönlenir.
-- [ ] AC-7 — Oturum süreleri:
+- [x] AC-7 — Oturum süreleri:
   - 15 dakikalık erişim süresi dolduğunda kullanıcı fark etmeden devam eder.
   - Süre dolduğu için reddedilen istek, tazelemeden sonra bir kez yeniden denenir ve başarılı olur.
   - Sayfa yenilense de oturum sürer.
   - 7 gün kullanılmayan oturum ve açılışından 30 gün geçen oturum sona erer; kullanıcı giriş ekranına döner.
   - Her sınır, sahte saatle sınırın bir an öncesi ve sonrası için doğrulanır.
-- [ ] AC-8 — "Çıkış":
+- [x] AC-8 — "Çıkış":
   - Sonrasında o oturumla hiçbir işlem yapılamaz ve kullanıcı giriş ekranındadır.
   - Aynı tarayıcının diğer sekmesi ilk isteğinde giriş ekranına döner.
   - Aynı kullanıcının başka bir tarayıcıdaki oturumu çalışmayı sürdürür.
-- [ ] AC-9 — Bir tazeleme kanıtı ikinci kez kullanıldığında o oturum tamamen iptal edilir.
+- [x] AC-9 — Bir tazeleme kanıtı ikinci kez kullanıldığında o oturum tamamen iptal edilir.
   - Hem eski hem yeni kanıt reddedilir.
   - Olay kaydedilir.
-- [ ] AC-10 — Kurum ve rol, sunucunun doğruladığı oturumdan gelir:
+- [x] AC-10 — Kurum ve rol, sunucunun doğruladığı oturumdan gelir:
   - Kurum ya da rol bilgisi değiştirilmiş veya imzası geçersiz bir oturum kanıtı 401 alır.
   - Karne yanıtı ve üst çubuk, oturumun kurumunu ve rolünü gösterir.
   - "Kuzey Enerji" kullanıcısı "Boreas Mühendislik" adını hiçbir yanıtta görmez.
-- [ ] AC-11 — Şu olayların her biri zaman, kurum (biliniyorsa), kullanıcı (biliniyorsa) ve IP ile kaydedilir:
+- [x] AC-11 — Şu olayların her biri zaman, kurum (biliniyorsa), kullanıcı (biliniyorsa) ve IP ile kaydedilir:
   - başarılı giriş, başarısız giriş, kilitlenme, IP sınırı aşımı;
   - çıkış, tazeleme kanıtının tekrar kullanılması.
 
   Bir kaydı güncelleme ya da silme girişimi başarısız olur.
-- [ ] AC-12 — Parola ve tazeleme kanıtı veritabanında ve uygulama loglarında düz metin olarak bulunmaz.
+- [x] AC-12 — Parola ve tazeleme kanıtı veritabanında ve uygulama loglarında düz metin olarak bulunmaz.
   Bir test, girişten sonra veritabanını ve log çıktısını tarayarak bunu doğrular.
-- [ ] AC-13 — Hazır veri:
+- [x] AC-13 — Hazır veri:
   - Development ortamında iki kurum ve 8 kullanıcı yüklenir.
   - Parola yapılandırılmamışsa ya da 12 karakterden kısaysa hazır veri yüklenmez ve açık bir mesaj yazılır.
   - Production ortamında hazır veri hiç yüklenmez.
-- [ ] AC-14 — Giriş ekranı erişilebilirliği:
+- [x] AC-14 — Giriş ekranı erişilebilirliği:
   - Etiketler görünürdür.
   - Hata, kilit ve sınır mesajları `role="alert"` ile duyurulur ve odak e-posta alanına döner.
   - Tab sırası: e-posta → parola → "Giriş yap". Enter formu gönderir.
   - 390 px genişlikte yatay kaydırma olmaz.
-- [ ] AC-15 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir.
+- [x] AC-15 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir.
   - Her test adımı sıfırdan fazla test koşturur.
   - `Residue: clean (fast + full)`.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
