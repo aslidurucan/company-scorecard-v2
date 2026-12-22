@@ -43,19 +43,32 @@
   - `X-Forwarded-For` yalnız `Network:TrustedProxyNetwork` ağından (compose ağı) kabul edilir.
 - **Varsayılan ret:** her uç kimlik doğrulama ve yetki ister (`FallbackPolicy`, spec 0002); açık uçlar yalnız
   `POST /api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` (bu ikisi çerezle doğrulanır) ve PublicQuote'tur. Kalıcı istisna: `GET /health` (yalnız `Healthy`/`Unhealthy` döner, veri ve iç ayrıntı taşımaz; konteyner ve yük dengeleyici kontrolü için).
-- **Yetki, pipeline'da zorunludur:** her komut ve sorgu RBAC ve tenant bağlamı adımından geçer. Tenant
-  bağlamı olmadan sorgu çalışmaz (EF global filtre). Başka kiracının kaydı **404** döner.
-- **RBAC matrisi (v1):**
+- **Yetki, pipeline'da zorunludur (spec 0003, ADR-0004):** her Mediator isteği tam olarak bir erişim
+  özniteliği taşır: `[RequiresPermission(<izin>)]` ya da `[AnonymousRequest]` (yalnız Login, Refresh,
+  Logout). `AuthorizationBehavior` özniteliksiz isteği reddeder (fail closed) ve izni olmayan rolü handler
+  çalışmadan durdurur. Sıra: oturum (401) → rol yetkisi (403) → kurum (404).
+- **Kurum sınırı:** her `ITenantOwned` varlıkta EF global filtresi; kurum bağlamı olmadan sorgu çalışmaz
+  (`TenantContextMissingException`, 500, iç ayrıntı yok). Yazmada `OrganizationId` concurrency token'dır ve
+  `SaveChanges` koruması başka kurumun kaydını yazmayı ve kurum taşımayı reddeder.
+- **403 / 404 kuralı:**
+  - İşlev düzeyinde ret → 403 `urn:scorecard:authz:forbidden` ("Yetki yok"). Yanıt geneldir; istenen kayıt
+    var olsa da olmasa da, başka kurumda olsa da aynıdır.
+  - Başka kurumun kaydı, var olmayan kayıt ve biçimi bozuk kimlik → aynı 404 `urn:scorecard:not-found`
+    ("Bulunamadı"); durum, gövde ve başlıklar bayt bayt eşittir (`traceId` yok).
+  - Rolün işleve yetkisi var ama kayda yoksa (ör. Satış'ın başkasının teklifi) yanıt yine 404'tür.
+- **RBAC matrisi (v1):** izinler koddaki tek bir matristen (`RolePermissions`) türer ve oturum profiliyle
+  istemciye gider; istemci yalnız menüyü süzer, karar sunucudadır.
 
-| Rol | Teklif | İş / Gelir | Gider | Hedef | Karne |
-|---|---|---|---|---|---|
-| Sahip | tümü | tümü | tümü | yaz | tümü |
-| Satış | kendi teklifleri (okuma + yazma) | okuma | — | — | okuma |
-| Finans | okuma | tahsilat işler | tümü | — | okuma |
-| Görüntüleyici | — | — | — | — | okuma |
+| Rol | Teklif | İş / Gelir | Gider | Hedef | Karne | Ayarlar / Kullanıcılar |
+|---|---|---|---|---|---|---|
+| Sahip | tümü | tümü | tümü | yaz | tümü | okuma |
+| Satış | kendi teklifleri (okuma + yazma) | okuma | — | — | okuma | — |
+| Finans | okuma | tahsilat işler | tümü | — | okuma | — |
+| Görüntüleyici | — | — | — | — | okuma | — |
 
   "—" erişim yok demektir. Matris bir izin listesidir: içine eklenen her hücre kendi mini-spec'ini
-  ister (`docs/testing.md`, Lists that grow).
+  ister (`docs/testing.md`, Lists that grow). "Ayarlar / Kullanıcılar" sütunu spec 0003 ile girdi.
+  Rol değişikliği oturumun bir sonraki tazelenmesinde, en geç 15 dakikada etkili olur (spec 0003, Req 8).
 - **Public teklif bağlantısı (hassas alan):** en az 128-bit kriptografik rastgele token; veritabanında
   yalnız SHA-256 özeti saklanır. Token tek teklife bağlıdır ve süreyle sınırlıdır (varsayılan 21 gün).
   Görüntüleme ve onay, IP ve zaman damgasıyla EventLog'a yazılır. Onay, tutar ve revizyon özetini
@@ -64,6 +77,12 @@
   iç API'de kullanıcı bazlı adil kullanım limiti. Eşik değerleri konfigürasyondadır; pilotla kalibre
   edilir (`specs/backlog.md`).
 - Güvenlik olayları (başarısız giriş, yetki ihlali denemesi, public uç anomalisi) EventLog'a yazılır.
+- **Ret ve "bulunamadı" kaydı (spec 0003):** her 403 `AccessDenied`, tek kayıt isteyip 404 alan her istek
+  `RecordNotFound` olarak yazılır: zaman, IP, kurum, kullanıcı (id), rol ve `Detail`
+  `function=<izin> role=<kod> record=<guid|invalid|->`. Biçimi bozuk kimlik metni yazılmaz (`invalid`);
+  ad, e-posta, serbest metin ve kaydın içeriği girmez. Kayıt ayrı bir iş biriminde (yeni DI kapsamı)
+  yazılır; başarısız isteğin bekleyen değişiklikleri yazılmaz. Kayıt yazılamazsa yanıt 503
+  `urn:scorecard:unavailable`'dır (fail closed).
 
 ## Dependencies
 - Yeni bir paket, planın dosya listesinde adı ve sürümüyle geçer; plan onayı paketin onayıdır.

@@ -35,5 +35,3 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: Linux dalında `--user "$(id -u):$(id -g)" -e HOME=/tmp/home` ve uygun önbellek yolları — Deferred by: auto, 2026-12-20, bugünkü makine Windows, CI runner geçici
 - **B-10** — event_log salt-ekleme kuralı trigger'larla korunuyor; uygulamanın DB rolü hâlâ tablo sahibi ve trigger'ı kaldırabilir — Source: spec 0002 plan check — Severity: Low
   — Recommendation: migration'ları ayrı bir sahip rolüyle koşup uygulama rolünden event_log üzerinde `UPDATE`/`DELETE`/`TRUNCATE` (ve trigger değiştirme) yetkisi alınsın; üretim dağıtımını getiren spec'te — Deferred by: plan 0002, 2026-12-20, tek rol geliştirme düzeni
-- **B-11** — `Ports.cs:26` özet satırı (`Brute-force state…`) `ILoginThrottle` yerine araya giren `ReservationStatus` enum'unu belgeliyor; arayüzün özeti yok — Source: spec 0002 review round 3 (I-1) — Severity: Info
-  — Recommendation: özet `ILoginThrottle`'ın üstüne taşınsın, `ReservationStatus` ve `AttemptReservation`'a birer satırlık özet yazılsın; Ports.cs'e bir sonraki dokunuşta (spec 0003) — Deferred by: aslidurucan, 2026-12-20, davranış etkisi yok

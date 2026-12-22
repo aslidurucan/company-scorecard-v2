@@ -64,6 +64,9 @@ Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnı
 ## Known traps
 - Spec ve plan alanı `Sensitive area:` İngilizce `none`/`n/a` almalı; Türkçe "yok" hassas okunur (fail closed) ve gate auto onayı reddeder — from spec 0001, 2026-12-20
 - `IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw` ve ham SQL tenant filtresini atlatır — yalnız Tenancy & Identity modülünde kullanılır — from bootstrap 2026-12-20
+- EF global filtresindeki kurum değeri sorgu anında `ITenantContext`'ten okunur, model kurulurken değil; bağlam yoksa sorgu `TenantContextMissingException` ile durur. Filtreyi bir alana kopyalamak ya da sabitlemek kurum sınırını kırar — from spec 0003, 2026-12-21
+- Kurumlar arası okuma yalnız `Scorecard.Infrastructure.Identity`'de `IgnoreQueryFilters()` ile yapılır; bağlamsız yazma yalnız oradaki `TenantSystemScope.Begin()` içinde. Sistem kapsamı filtreyi açmaz (mimari test) — from spec 0003, 2026-12-21
+- Yeni bir Mediator isteği tam olarak bir erişim özniteliği ister (`[RequiresPermission]` ya da `[AnonymousRequest]`); özniteliksiz istek derlenir ama ilk çağrıda reddedilir, `RequestPermissionRulesTests` ve `PermissionMatrixTests` kırmızıya düşer — from spec 0003, 2026-12-21
 - tenant_id öneki olmayan Redis anahtarı kiracılar arası sızıntıdır — anahtarlar yalnız merkezî `CacheKeys` üreticisinden gelir (`tenant:{id}:…`) — from bootstrap 2026-12-20
   - İstisna: giriş ve oturum anahtarları doğası gereği kiracısızdır ve yalnız `auth:` önekiyle (`auth:session:`, `auth:attempt:` (bütçe), `auth:fail:` (gerçek hatalar), `auth:lock:`, `auth:ip:`) `CacheKeys`'ten gelir; kiracı verisi taşımazlar — from spec 0002, 2026-12-20
 - ASP.NET Core 10'da `ForwardedHeadersOptions.KnownNetworks` obsolete'tir (TreatWarningsAsErrors derlemeyi kırar); `KnownIPNetworks` kullanılır — from spec 0002, 2026-12-20
