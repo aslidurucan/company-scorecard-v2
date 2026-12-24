@@ -41,6 +41,19 @@ public class RequestPermissionRulesTests
         missing.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// Review round 1, L-3: Mediator streams have their own pipeline (IStreamPipelineBehavior) and would pass by
+    /// AuthorizationBehavior. None may exist until that pipeline has the permission step too.
+    /// </summary>
+    [Fact]
+    public void NoStreamRequests_TheyWouldBypassAuthorization()
+    {
+        typeof(GetScorecardQuery).Assembly.GetTypes()
+            .Where(type => typeof(IStreamMessage).IsAssignableFrom(type))
+            .Select(type => type.Name)
+            .ShouldBeEmpty();
+    }
+
     [Fact]
     public void OnlySignInRefreshAndLogout_AreAnonymous()
     {
