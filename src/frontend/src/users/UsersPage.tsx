@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { navigate, USERS_PATH } from '../navigation';
+import { AppLink } from '../AppLink';
+import { USERS_PATH } from '../navigation';
 import { useAuth } from '../auth/AuthProvider';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
@@ -77,16 +78,9 @@ export function UsersPage() {
                 ? state.users.map((user) => (
                     <tr key={user.id}>
                       <td>
-                        <a
-                          className="row-link"
-                          href={`${USERS_PATH}/${encodeURIComponent(user.id)}`}
-                          onClick={(event) => {
-                            event.preventDefault();
-                            navigate(`${USERS_PATH}/${encodeURIComponent(user.id)}`);
-                          }}
-                        >
+                        <AppLink className="row-link" to={`${USERS_PATH}/${encodeURIComponent(user.id)}`}>
                           {user.name}
-                        </a>
+                        </AppLink>
                       </td>
                       <td className="cell-muted">{user.email}</td>
                       <td>{user.role}</td>

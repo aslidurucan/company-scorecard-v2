@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
-import { HOME_PATH, navigate, USERS_PATH, usePath } from '../navigation';
+import { AppLink } from '../AppLink';
+import { HOME_PATH, USERS_PATH, usePath } from '../navigation';
 import { useAuth } from '../auth/AuthProvider';
 import { can, PERMISSIONS, type PermissionCode } from '../auth/permissions';
 import { t } from '../strings.tr';
@@ -44,18 +45,14 @@ function MenuItems({ onNavigate }: { onNavigate?: () => void }) {
       {items.map((item) => (
         <li key={item.label}>
           {item.path ? (
-            <a
+            <AppLink
               className={isCurrent(item, path) ? 'nav-item nav-item-current' : 'nav-item'}
-              href={item.path}
+              to={item.path}
               aria-current={isCurrent(item, path) ? 'page' : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-                navigate(item.path!);
-                onNavigate?.();
-              }}
+              onNavigate={onNavigate}
             >
               {item.label}
-            </a>
+            </AppLink>
           ) : (
             <span className="nav-item nav-item-soon" aria-disabled="true">
               {item.label}

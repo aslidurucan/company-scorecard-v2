@@ -1,4 +1,5 @@
-import { HOME_PATH, navigate } from '../navigation';
+import { AppLink } from '../AppLink';
+import { HOME_PATH } from '../navigation';
 import { t } from '../strings.tr';
 import { AppShell } from './AppShell';
 
@@ -8,16 +9,9 @@ export function ForbiddenNotice() {
     <section className="notice-box">
       <h1>{t.forbidden.heading}</h1>
       <p className="notice-body">{t.forbidden.body}</p>
-      <a
-        className="primary-link"
-        href={HOME_PATH}
-        onClick={(event) => {
-          event.preventDefault();
-          navigate(HOME_PATH);
-        }}
-      >
+      <AppLink className="primary-link" to={HOME_PATH}>
         {t.forbidden.back}
-      </a>
+      </AppLink>
     </section>
   );
 }

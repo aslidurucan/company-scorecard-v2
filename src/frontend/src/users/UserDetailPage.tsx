@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { navigate, USERS_PATH } from '../navigation';
+import { AppLink } from '../AppLink';
+import { USERS_PATH } from '../navigation';
 import { useAuth } from '../auth/AuthProvider';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
@@ -15,16 +16,9 @@ type State =
 
 function BackLink() {
   return (
-    <a
-      className="back-link"
-      href={USERS_PATH}
-      onClick={(event) => {
-        event.preventDefault();
-        navigate(USERS_PATH);
-      }}
-    >
+    <AppLink className="back-link" to={USERS_PATH}>
       {t.users.back}
-    </a>
+    </AppLink>
   );
 }
 
