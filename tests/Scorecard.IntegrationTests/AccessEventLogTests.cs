@@ -1,10 +1,16 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Scorecard.Api.Access;
 using Scorecard.Application.Audit.Contracts;
+using Scorecard.Application.Common;
+using Scorecard.Domain.Identity;
 using Shouldly;
 
 namespace Scorecard.IntegrationTests;
@@ -102,6 +108,70 @@ public class AccessEventLogTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         (await response.ProblemAsync()).Type.ShouldBe("urn:scorecard:unavailable");
+    }
+
+    /// <summary>Review round 1, M-1: a client that hangs up at once still leaves its denial in the log.</summary>
+    [Theory]
+    [InlineData(false, "198.51.100.74", "AccessDenied", 403)]
+    [InlineData(true, "198.51.100.75", "RecordNotFound", 404)]
+    public async Task ClientHangsUp_IsStillRecorded(bool notFound, string ip, string type, int status)
+    {
+        var target = Guid.NewGuid();
+        var user = await factory.UserIdAsync("satis@boreas.test");
+        var boreas = await OrganizationOfAsync("satis@boreas.test");
+        await using var scope = factory.CreateScopeAs(new TestPrincipal(user, boreas, Role.Satis));
+        var context = ContextOf(scope.ServiceProvider, ip);
+        context.RequestAborted = new CancellationToken(canceled: true);
+        Exception refusal = notFound
+            ? new NotFoundException("user", target.ToString())
+            : new ForbiddenException(Permission.UsersRead, target.ToString());
+
+        var handled = await new AccessProblemHandler(factory.Clock, NullLogger<AccessProblemHandler>.Instance)
+            .TryHandleAsync(context, refusal, context.RequestAborted);
+
+        handled.ShouldBeTrue();
+        context.Response.StatusCode.ShouldBe(status);
+        var row = (await RowsAsync(ip, type)).ShouldHaveSingleItem();
+        row.OrganizationId.ShouldBe(boreas);
+        row.UserId.ShouldBe(user);
+        row.Detail.ShouldNotBeNull().ShouldEndWith($"record={target}");
+    }
+
+    /// <summary>Review round 1, M-1: a write that never ends is given up and refused as unavailable.</summary>
+    [Fact]
+    public async Task RecorderHangs_Returns503AfterTimeout()
+    {
+        var clock = new FakeTimeProvider(ApiFactory.Now);
+        await using var scope = factory.CreateScopeAs(new TestPrincipal(Guid.NewGuid(), Guid.NewGuid(), Role.Satis));
+        var services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<IAccessEventRecorder, HangingRecorder>()
+            .AddSingleton(scope.ServiceProvider.GetRequiredService<ICurrentPrincipal>())
+            .BuildServiceProvider();
+        await using var _ = services;
+        var context = ContextOf(services, "198.51.100.76");
+
+        var handling = new AccessProblemHandler(clock, NullLogger<AccessProblemHandler>.Instance)
+            .TryHandleAsync(context, new ForbiddenException(Permission.UsersRead, null), CancellationToken.None).AsTask();
+        handling.IsCompleted.ShouldBeFalse();
+        clock.Advance(AccessProblemHandler.RecordingTimeout);
+
+        (await handling.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBeTrue();
+        context.Response.StatusCode.ShouldBe(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    private static DefaultHttpContext ContextOf(IServiceProvider services, string ip)
+    {
+        var context = new DefaultHttpContext { RequestServices = services };
+        context.Connection.RemoteIpAddress = IPAddress.Parse(ip);
+        context.Response.Body = new MemoryStream();
+        return context;
+    }
+
+    private sealed class HangingRecorder : IAccessEventRecorder
+    {
+        public Task RecordAsync(AccessEvent accessEvent, CancellationToken cancellationToken) =>
+            Task.Delay(Timeout.Infinite, cancellationToken);
     }
 
     private sealed class DownRecorder : IAccessEventRecorder
