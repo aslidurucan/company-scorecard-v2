@@ -40,10 +40,14 @@ Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnı
 ## Error handling
 - Beklenen iş hataları (`BR-n` ihlali, bulunamadı, yetkisiz) `Result<T>` ile döner; istisnalar yalnız
   programlama hataları ve altyapı arızaları içindir. Domain istisna fırlatarak akış kontrolü yapmaz.
+  - İstisna (spec 0003, ADR-0004): yetki hattının işlev düzeyindeki reddi `ForbiddenException`, tek kayıt
+    isteyen sorgunun "bulunamadı" yanıtı `NotFoundException` ile taşınır; ikisini yalnız
+    `AccessProblemHandler` yanıta çevirir ve olay kaydına yazar. Diğer iş hataları `Result<T>` ile döner.
 - API hataları ProblemDetails (RFC 9457) ile döner; `type` sabit bir hata kodudur. Stack trace, SQL,
   iç tip adı ve başka kiracıya dair bilgi kullanıcıya hiçbir zaman sızmaz.
-- Başka kiracının kaydı ve kullanıcının hiç göremeyeceği kayıt **404** döner (403 değil). Görebildiği
-  ama değiştiremediği kayıt 403 döner.
+- Rolün hiç yetkisi olmayan işlev **403** döner; kayıt var mı bakılmaz. İşleve yetkisi olan kullanıcı için
+  başka kiracının kaydı ve hiç göremeyeceği kayıt **404** döner (403 değil). Görebildiği ama değiştiremediği
+  kayıt 403 döner. Ayrıntı: `docs/security.md`, 403 / 404 kuralı.
 - Loglar yapılandırılmıştır (OpenTelemetry); kişisel veri içermez, yalnız id'ler yazılır
   (`docs/security.md`).
 

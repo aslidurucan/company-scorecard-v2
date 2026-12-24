@@ -32,7 +32,9 @@ kaydı "bulunamadı" gibi görünmeli; işlev düzeyindeki ret ise geneldir (Req
 - **Yanıtlar ve kayıt:** işlev düzeyinde ret 403 `urn:scorecard:authz:forbidden`; başka kurumun, var
   olmayan ve biçimi bozuk kaydı aynı 404 `urn:scorecard:not-found` (gövde ve başlıklar eşit, `traceId`
   yok). İkisi de `AccessDenied` / `RecordNotFound` olarak, ayrı bir iş biriminde olay kaydına yazılır;
-  kayıt yazılamazsa 503.
+  kayıt yazılamazsa 503. İkisi `Result<T>` yerine istisnayla (`ForbiddenException`, `NotFoundException`)
+  taşınır: ret, handler çalışmadan ve her yanıt tipinde aynı biçimde pipeline'dan çıkmalı; yanıt ve kayıt tek
+  bir yerde (`AccessProblemHandler`) üretilmelidir.
 
 ## Consequences
 - Yeni bir iş varlığı `ITenantOwned` olduğu anda okuma ve yazma sınırını alır; unutulursa mimari test
