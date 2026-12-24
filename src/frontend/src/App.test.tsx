@@ -1,8 +1,9 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
-import { callsTo, json, problem, profileOf, renderWithAuth, signedIn, unauthorized } from './test/auth';
+import { navigate } from './navigation';
+import { callsTo, deferred, json, problem, profileOf, renderWithAuth, signedIn, unauthorized } from './test/auth';
 
 const scorecard = () => json(200, { period: '2026 Q4', hasData: false, organizationName: 'Boreas Mühendislik' });
 
@@ -131,6 +132,23 @@ describe('App', () => {
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Derya Akın' })).toBeInTheDocument();
       expect(window.location.pathname).toBe('/ayarlar/kullanicilar/u-1');
+    });
+
+    it('bir ayrıntıdan diğerine geçince önceki kullanıcı görünmez (review round 1, I-1)', async () => {
+      window.history.replaceState(null, '', '/ayarlar/kullanicilar/u-1');
+      const second = deferred<Response>();
+      const detail = (id: string, name: string) =>
+        json(200, { id, name, email: 'x@boreas.test', role: 'Satış', organizationName: 'Boreas Mühendislik' });
+      renderWithAuth(<App />, {
+        routes: { '/api/users/u-1': () => detail('u-1', 'Derya Akın'), '/api/users/u-2': () => second.promise },
+      });
+      await screen.findByRole('heading', { level: 1, name: 'Derya Akın' });
+
+      act(() => navigate('/ayarlar/kullanicilar/u-2'));
+
+      expect(screen.queryByRole('heading', { level: 1, name: 'Derya Akın' })).toBeNull();
+      second.resolve(detail('u-2', 'Ece Tan'));
+      expect(await screen.findByRole('heading', { level: 1, name: 'Ece Tan' })).toBeInTheDocument();
     });
 
     it('bilinmeyen yol → Karne', async () => {

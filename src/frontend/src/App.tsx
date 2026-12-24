@@ -55,7 +55,7 @@ export function App() {
       return can(profile, PERMISSIONS.usersRead) ? <UsersPage /> : <ForbiddenPage title={t.users.pageTitle} />;
     case 'user':
       return can(profile, PERMISSIONS.usersRead) ? (
-        <UserDetailPage id={route.id} />
+        <UserDetailPage key={route.id} id={route.id} />
       ) : (
         <ForbiddenPage title={t.users.pageTitle} />
       );
