@@ -16,9 +16,18 @@ function match(path: string): Route {
   if (path === USERS_PATH) return { kind: 'users' };
   if (path.startsWith(USERS_PATH + '/')) {
     const id = path.slice(USERS_PATH.length + 1);
-    if (id.length > 0 && !id.includes('/')) return { kind: 'user', id: decodeURIComponent(id) };
+    if (id.length > 0 && !id.includes('/')) return { kind: 'user', id: decode(id) };
   }
   return { kind: 'unknown' };
+}
+
+/** An undecodable id ("%FF") stays as typed: the server answers it with the same 404 as any malformed id. */
+function decode(id: string): string {
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return id;
+  }
 }
 
 /**

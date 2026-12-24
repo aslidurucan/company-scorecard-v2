@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
-import { json, problem, profileOf, renderWithAuth, signedIn, unauthorized } from './test/auth';
+import { callsTo, json, problem, profileOf, renderWithAuth, signedIn, unauthorized } from './test/auth';
 
 const scorecard = () => json(200, { period: '2026 Q4', hasData: false, organizationName: 'Boreas Mühendislik' });
 
@@ -72,6 +72,32 @@ describe('App', () => {
       renderWithAuth(<App />, { routes: { '/api/auth/refresh': () => signedIn('access-1', profileOf('Görüntüleyici')) } });
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Bu sayfayı görme yetkiniz yok' })).toBeInTheDocument();
+    });
+
+    describe('çözülemeyen kimlik (%FF; review round 1, M-2)', () => {
+      beforeEach(() => window.history.replaceState(null, '', '/ayarlar/kullanicilar/%FF'));
+
+      it('Sahip → Kullanıcı bulunamadı', async () => {
+        const { fetchMock } = renderWithAuth(<App />, {
+          routes: { '/api/users/%25FF': () => problem(404, 'urn:scorecard:not-found') },
+        });
+
+        expect(await screen.findByRole('heading', { level: 1, name: 'Kullanıcı bulunamadı' })).toBeInTheDocument();
+        expect(callsTo(fetchMock, '/api/users/%25FF')).toHaveLength(1);
+      });
+
+      it('izin yok → yetki yok', async () => {
+        renderWithAuth(<App />, { routes: { '/api/auth/refresh': () => signedIn('access-1', profileOf('Satış')) } });
+
+        expect(await screen.findByRole('heading', { level: 1, name: 'Bu sayfayı görme yetkiniz yok' })).toBeInTheDocument();
+      });
+
+      it('oturumsuz → giriş', async () => {
+        renderWithAuth(<App />, { routes: { '/api/auth/refresh': () => unauthorized() } });
+
+        expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeInTheDocument();
+        expect(window.location.pathname).toBe('/giris');
+      });
     });
 
     it("403 → yetki yok ekranı; Karne'ye dön Karne'yi açar", async () => {
