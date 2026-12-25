@@ -1,9 +1,9 @@
 # Spec 0004 — Teklif Hattı
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0004-plan.md`
-- Self-critique: pending (taslaktaki kararların insan onayı)
+- Self-critique: done
 
 ## Intent
 Satış sorumlusu, tekliflerini Excel ve e-posta yerine tek bir listede izler: hangi teklif, hangi müşteriye, kaç para, hangi durumda, kaç gündür açık.
@@ -100,7 +100,7 @@ Bilinçli olarak yapılmayanlar:
 ## Constraints & out of scope
 - Sensitive area: Kiracı izolasyonu; Kimlik doğrulama ve RBAC — `docs/domain.md`, Sensitive areas 1 ve 2. Plan onayı ve triage insandadır; hiçbir kriter ship'te başka spec'e taşınamaz.
 - Ölçek: kurum başına yılda 2.000 teklif, 10 kullanıcı. Liste önbelleğe alınmaz (`docs/domain.md`, Teklif Hattı).
-- Split: iki dilime bölmek önerildi, 0004 → "Teklif açma ve liste" + "Gönderme ve revizyon"; tek tutma önerisi insan onayını bekliyor. Gerekçe: gönderilemeyen teklif tek başına işe yaramaz, iki dilim aynı ekranı ve aynı yetki kuralını paylaşır.
+- Split: proposed (iki dilim): 0004 → "Teklif açma ve liste" + "Gönderme ve revizyon"; kept as one — aslidurucan, 2026-12-25. Gerekçe: gönderilemeyen teklif tek başına işe yaramaz, iki dilim aynı ekranı ve aynı yetki kuralını paylaşır.
 - Matris hücreleri değişmez: Teklif sütunu `docs/security.md`'de zaten böyledir; bu spec onu ilk kez uygular.
 - Kapsam dışı:
   - Sonuçlandırma, kayıp nedeni, kazanma oranı, "Dönem" filtresi ve İş açılışı (sonraki spec).
