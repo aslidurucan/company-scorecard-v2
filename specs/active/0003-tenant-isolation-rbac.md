@@ -171,8 +171,8 @@ Bilinçli olarak yapılmayanlar:
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 (onaydan sonra) |
+| Fix rounds | 1 |
+| Review findings: real / noise / deferred | 7 / 2 / 1 (review 1–2 ve VERIFY; ertelenen B-12) |
+| Regressions introduced | 1, ship öncesi düzeltildi (L-2: Karne bağlantısında Ctrl/Cmd + tıklama) |
+| Bugs escaped to production | ship anında bilinmiyor (üretim yok) |
