@@ -24,13 +24,17 @@ Her katman projesinin içinde modüller klasör/namespace ile ayrılır: `Scorec
 **Pipeline:** her komut ve sorgu şu davranış zincirinden geçer: doğrulama → yetki (RBAC) → tenant
 bağlamı → telemetri → (yalnız sorgularda) önbellek. Yazan komutlar etkiledikleri dönemin önbellek
 anahtarlarını düşürür.
+- *Spec 0003 ile etkin:* yetki adımı `AuthorizationBehavior` (Mediator `PipelineBehaviors`): erişim
+  özniteliği olmayan istek reddedilir, izni olmayan rol handler'a ulaşmaz (ADR-0004). Tenant bağlamı ayrı
+  bir davranış değildir: EF global filtresi `ITenantContext`'i her sorguda okur, `SaveChanges` koruması
+  her yazımda. Ret ve "bulunamadı" yanıtlarını Api'deki `AccessProblemHandler` yazar ve kaydeder.
 
 ## Modules / components and ownership
 
 | Module | Single responsibility | Owns |
 |---|---|---|
 | Tenancy & Identity | Kurum, kullanıcı, rol, giriş, tenant çözümleme (alt alan adı veya JWT claim'i) | Organization, User, kimlik bilgileri, yenileme token'ları |
-| | *Spec 0002 yerleşimi:* Domain `Identity/` (Email, Role, Session, LoginThrottlePolicy) · Application `Identity/` (Login, Refresh, Logout; portlar `Ports.cs`) · Infrastructure `Identity/` (parola, JWT, oturum deposu, Redis throttle, hazır veri) ve `Persistence/` · Api `Auth/` (uçlar, `sid` kontrolü). Kurumlar arası e-posta araması yalnız bu modüldedir. | Session, RefreshToken; Redis `auth:` anahtarları |
+| | *Spec 0002 yerleşimi:* Domain `Identity/` (Email, Role, Session, LoginThrottlePolicy) · Application `Identity/` (Login, Refresh, Logout; portlar `Ports.cs`) · Infrastructure `Identity/` (parola, JWT, oturum deposu, Redis throttle, hazır veri) ve `Persistence/` · Api `Auth/` (uçlar, `sid` kontrolü). Kurumlar arası e-posta araması yalnız bu modüldedir. *Spec 0003 yerleşimi:* Domain `Common/ITenantOwned`, `Identity/Permission`, `Identity/RolePermissions` (matrisin tek kaynağı) · Application `Common/Access.cs` (öznitelikler, istisnalar), `Common/AuthorizationBehavior`, `Common/ITenantContext`, `Identity/Users.cs` · Infrastructure `Identity/TenantContext`, `Identity/TenantSystemScope` (scoped; yalnız yazma korumasını gevşetir), `Persistence/ScorecardDbContext` (filtre ve `SaveChanges` koruması) · Api `Access/AccessProblemHandler`, `Users/UserEndpoints`. | Session, RefreshToken; Redis `auth:` anahtarları |
 | Customers | Hafif müşteri kartı | Customer |
 | Quotes | Teklif yaşam döngüsü ve revizyon zinciri; public bağlantı token'ı üretimi | Quote, QuoteRevision, PublicQuoteLink |
 | Jobs & Revenue | İş, dağıtım şablonu, gelir planı satırları, tahsilat | Job, RevenueLine |
@@ -64,6 +68,12 @@ Mimari testleri (ArchUnitNET, `tests/Scorecard.ArchitectureTests`, fast profil) 
 6. Tenant filtresini atlatan sorgular (`IgnoreQueryFilters`, `FromSqlRaw`, `ExecuteSqlRaw`, ham SQL) yalnız
    Tenancy & Identity modülünde bulunur. Her iş varlığı `tenant_id` taşır (bir test, `ITenantOwned`
    olmayan iş varlığı bulunmadığını doğrular).
+   - *Spec 0003 ile etkin* (`TenantIsolationTests`): `IgnoreQueryFilters`, `FromSql*`, `ExecuteSql*`,
+     `SqlQuery*`, `ExecuteUpdate*`, `ExecuteDelete*` ve `TenantSystemScope.Begin` çağrısı yalnız
+     `Scorecard.Infrastructure.Identity`'de. Ham ADO.NET (`Npgsql` namespace'indeki tipler, istisna tipleri
+     hariç; `System.Data.Common` `DbConnection`/`DbCommand`/`DbBatch`; `GetDbConnection`) yalnız Identity,
+     `Scorecard.Infrastructure.Health` ve `DependencyInjection`'da. EF modelindeki her varlık `ITenantOwned`
+     ya da açık izin listesindedir (`Organization`, `Session`, `RefreshTokenRow`, `EventLogRow`).
 
 ## Deliberately out of scope
 v1'de yok: muhasebe entegrasyonu (Paraşüt/Logo, v2), çoklu para birimi (v3), teklif PDF üretimi (v2),

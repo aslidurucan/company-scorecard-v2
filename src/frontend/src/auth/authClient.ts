@@ -7,6 +7,8 @@ export interface Profile {
   name: string;
   role: string;
   organizationName: string;
+  /** The role's permission codes (spec 0003): the menu shows only what they allow; the server decides. */
+  permissions: string[];
 }
 
 export interface Session {
@@ -67,7 +69,9 @@ function isSession(value: unknown): value is Session {
     profile !== null &&
     typeof profile.name === 'string' &&
     typeof profile.role === 'string' &&
-    typeof profile.organizationName === 'string'
+    typeof profile.organizationName === 'string' &&
+    Array.isArray(profile.permissions) &&
+    profile.permissions.every((permission) => typeof permission === 'string')
   );
 }
 

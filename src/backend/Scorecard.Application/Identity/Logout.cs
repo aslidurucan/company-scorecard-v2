@@ -7,6 +7,7 @@ using Scorecard.Domain.Identity;
 namespace Scorecard.Application.Identity;
 
 /// <summary>"Çıkış" closes only this session (spec 0002, Req 6). Works with an expired access token.</summary>
+[AnonymousRequest]
 public sealed record LogoutCommand(string? RefreshToken, string Ip) : ICommand;
 
 /// <summary>

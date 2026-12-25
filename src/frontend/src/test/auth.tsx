@@ -4,7 +4,24 @@ import { vi, type Mock } from 'vitest';
 import { AuthClient, type AuthChannel, type AuthMessage, type Profile, type RefreshLock } from '../auth/authClient';
 import { AuthProvider } from '../auth/AuthProvider';
 
-export const boreasOwner: Profile = { name: 'Selim Boreas', role: 'Sahip', organizationName: 'Boreas Mühendislik' };
+/** The four roles' permissions (spec 0003, Req 3; server: RolePermissions.Codes). */
+export const ROLE_PERMISSIONS = {
+  Sahip: ['expenses.read', 'jobs.read', 'quotes.read', 'scorecard.read', 'targets.write', 'users.read'],
+  Satış: ['jobs.read', 'quotes.read', 'scorecard.read'],
+  Finans: ['expenses.read', 'jobs.read', 'quotes.read', 'scorecard.read'],
+  Görüntüleyici: ['scorecard.read'],
+} as const;
+
+export type RoleName = keyof typeof ROLE_PERMISSIONS;
+
+export const profileOf = (role: RoleName, name = 'Selim Boreas'): Profile => ({
+  name,
+  role,
+  organizationName: 'Boreas Mühendislik',
+  permissions: [...ROLE_PERMISSIONS[role]],
+});
+
+export const boreasOwner: Profile = profileOf('Sahip');
 
 export const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {

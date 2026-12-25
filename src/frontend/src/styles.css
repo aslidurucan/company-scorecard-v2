@@ -109,3 +109,23 @@ h1, h2, p { margin: 0; }
 .login-note { margin-top: 16px; font-size: 13px; color: var(--muted); text-align: center; }
 .login :focus-visible { outline-color: var(--focus); }
 .login-brand :focus-visible { outline-color: var(--focus-on-dark); }
+
+/* Spec 0003: Ayarlar → Kullanıcılar, "yetki yok", "bulunamadı" (mockup "Ayarlar — Kullanıcılar"). */
+.notice-box, .detail-box { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 32px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; max-width: 960px; }
+.notice-box h1, .detail-box h1 { font-size: 20px; }
+.notice-body { font-size: 14px; color: #475569; }
+.primary-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 8px; background: var(--blue); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
+.back-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; align-self: flex-start; color: var(--blue); }
+.table-box { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; max-width: 960px; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.data-table caption { text-align: left; padding: 16px 20px 0; font-size: 12px; color: var(--muted); }
+.data-table th { text-align: left; padding: 12px 20px; border-bottom: 1px solid var(--line); color: #475569; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; }
+.data-table td { padding: 0 20px; height: 48px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; }
+.row-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--blue); }
+.cell-muted { color: #475569; }
+.skeleton-cell { height: 12px; width: 140px; }
+.skeleton-cell-wide { width: 180px; }
+.skeleton-cell-short { width: 80px; }
+.detail-list { margin: 0; display: grid; grid-template-columns: 120px 1fr; gap: 10px 16px; font-size: 14px; }
+.detail-list dt { color: var(--muted); }
+.detail-list dd { margin: 0; overflow-wrap: anywhere; }

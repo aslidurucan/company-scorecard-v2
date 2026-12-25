@@ -8,9 +8,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Scorecard.Api.Auth;
+using Scorecard.Application.Common;
 using Scorecard.Application.Identity;
 using Scorecard.Domain.Identity;
 using StackExchange.Redis;
+using Role = Scorecard.Domain.Identity.Role;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
 
@@ -82,6 +85,23 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string PostgresConnectionString => Postgres.GetConnectionString();
 
+    /// <summary>One value straight from the database, around the application (spec 0003 tests).</summary>
+    public async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new Npgsql.NpgsqlConnection(PostgresConnectionString);
+        await connection.OpenAsync(ct);
+        await using var command = new Npgsql.NpgsqlCommand(sql, connection);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        return (T)(await command.ExecuteScalarAsync(ct))!;
+    }
+
+    public Task<Guid> UserIdAsync(string email) => ScalarAsync<Guid>("SELECT id FROM users WHERE email = @e", ("e", email));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(EnvironmentName);
@@ -102,7 +122,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton(provider => new CountingPasswordVerifier(new Scorecard.Infrastructure.Identity.PasswordVerifier()));
             services.Replace(ServiceDescriptor.Singleton<IPasswordVerifier>(provider => provider.GetRequiredService<CountingPasswordVerifier>()));
             services.AddSingleton<IStartupFilter, TestPipeline>();
+
+            // Spec 0003 (plan, L-4): a test principal only in scopes the test opens; requests keep the JWT path.
+            services.AddScoped<TestPrincipalHolder>();
+            services.Replace(ServiceDescriptor.Scoped<ICurrentPrincipal>(provider => new ScopedTestPrincipal(
+                provider.GetRequiredService<TestPrincipalHolder>(),
+                new HttpCurrentPrincipal(provider.GetRequiredService<IHttpContextAccessor>()))));
         });
+    }
+
+    /// <summary>A DI scope of the API acting as <paramref name="principal"/>; null: a scope with no session at all.</summary>
+    public AsyncServiceScope CreateScopeAs(ICurrentPrincipal? principal)
+    {
+        var scope = Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TestPrincipalHolder>().Principal = principal;
+        return scope;
     }
 
     public override async ValueTask DisposeAsync()
@@ -131,6 +165,31 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 throw new InvalidOperationException("internal-detail Npgsql.PostgresException at Scorecard.Secret.Type")));
         };
     }
+}
+
+/// <summary>Set only by <see cref="ApiFactory.CreateScopeAs"/>; an HTTP request's scope never sets it.</summary>
+public sealed class TestPrincipalHolder
+{
+    public ICurrentPrincipal? Principal { get; set; }
+}
+
+/// <summary>The test's principal where one was set, otherwise the request's verified token.</summary>
+public sealed class ScopedTestPrincipal(TestPrincipalHolder holder, HttpCurrentPrincipal http) : ICurrentPrincipal
+{
+    private ICurrentPrincipal Current => holder.Principal ?? http;
+
+    public Guid UserId => Current.UserId;
+
+    public Guid OrganizationId => Current.OrganizationId;
+
+    public Role Role => Current.Role;
+
+    public Guid SessionId => Current.SessionId;
+}
+
+public sealed record TestPrincipal(Guid UserId, Guid OrganizationId, Role Role) : ICurrentPrincipal
+{
+    public Guid SessionId { get; } = Guid.NewGuid();
 }
 
 /// <summary>One TimeProvider for the app's lifetime whose time each test resets and advances.</summary>
@@ -204,7 +263,7 @@ public static class AuthApi
 {
     public const string RefreshCookie = "__Host-scorecard-refresh";
 
-    public sealed record Profile(string Name, string Role, string OrganizationName);
+    public sealed record Profile(string Name, string Role, string OrganizationName, IReadOnlyList<string> Permissions);
 
     public sealed record SignedIn(string AccessToken, DateTimeOffset ExpiresAt, Profile Profile);
 
@@ -230,9 +289,20 @@ public static class AuthApi
     public static Task<HttpResponseMessage> LogoutAsync(this HttpClient client, string? refreshToken, bool csrfHeader = true) =>
         client.SendAsync(WithCookie(HttpMethod.Post, "/api/auth/logout", refreshToken, csrfHeader), TestContext.Current.CancellationToken);
 
-    public static Task<HttpResponseMessage> GetScorecardAsync(this HttpClient client, string? accessToken)
+    public static Task<HttpResponseMessage> GetScorecardAsync(this HttpClient client, string? accessToken) =>
+        client.GetAsync("/api/scorecard", accessToken);
+
+    /// <summary>Ayarlar → Kullanıcılar (spec 0003).</summary>
+    public static Task<HttpResponseMessage> GetUsersAsync(this HttpClient client, string? accessToken) =>
+        client.GetAsync("/api/users", accessToken);
+
+    public static Task<HttpResponseMessage> GetUserAsync(this HttpClient client, string? accessToken, string id) =>
+        client.GetAsync("/api/users/" + Uri.EscapeDataString(id), accessToken);
+
+    /// <summary>A GET with the access token, as the client sends it.</summary>
+    public static Task<HttpResponseMessage> GetAsync(this HttpClient client, string path, string? accessToken)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/api/scorecard");
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
         if (accessToken is not null)
         {
             request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);

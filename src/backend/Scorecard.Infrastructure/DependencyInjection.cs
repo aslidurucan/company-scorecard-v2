@@ -40,6 +40,9 @@ public static class DependencyInjection
             .AddCheck<PostgresHealthCheck>("postgres")
             .AddCheck<RedisHealthCheck>("redis");
 
+        // Organization boundary (spec 0003, ADR-0004): the session's organization; the system scope is per DI scope.
+        services.AddScoped<ITenantContext, TenantContext>();
+        services.AddScoped<TenantSystemScope>();
         services.AddDbContext<ScorecardDbContext>((provider, options) =>
             options.UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>()));
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<ScorecardDbContext>());
@@ -55,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<IOrganizationDirectory, OrganizationDirectory>();
         services.AddScoped<ISessionStore, SessionStore>();
         services.AddScoped<ISecurityEventLog, SecurityEventLog>();
+        services.AddSingleton<IAccessEventRecorder, AccessEventRecorder>();
         services.AddSingleton<IPasswordVerifier, PasswordVerifier>();
         services.AddSingleton<ILoginThrottle, RedisLoginThrottle>();
         services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();

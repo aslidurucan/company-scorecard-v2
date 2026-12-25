@@ -100,7 +100,12 @@ public class LoginHandlerTests
         fixture.Throttle.Resets.ShouldBe(["sahip@boreas.test"]);
         fixture.Sessions.Opened.ShouldBe(1);
         fixture.Sessions.Activated.ShouldBe(1);
-        result.Session!.Profile.ShouldBe(new SessionProfile("Selim Boreas", "Sahip", "Boreas Mühendislik"));
+        // Field by field: the profile now carries a list, which record equality compares by reference (plan 0003, L-1).
+        var profile = result.Session!.Profile;
+        profile.Name.ShouldBe("Selim Boreas");
+        profile.Role.ShouldBe("Sahip");
+        profile.OrganizationName.ShouldBe("Boreas Mühendislik");
+        profile.Permissions.ShouldBe(["expenses.read", "jobs.read", "quotes.read", "scorecard.read", "targets.write", "users.read"]);
         result.Session.RefreshExpiresAt.ShouldBe(Now + TimeSpan.FromDays(7));
         fixture.Events.Staged.ShouldHaveSingleItem().Type.ShouldBe(SecurityEventType.LoginSucceeded);
     }
@@ -138,6 +143,11 @@ public class LoginHandlerTests
 
         public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult(userId == user.Id ? user : null);
+
+        public Task<IReadOnlyList<User>> ListAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<User>>([user]);
+
+        public Task<User?> FindAsync(Guid userId, CancellationToken cancellationToken) => FindByIdAsync(userId, cancellationToken);
     }
 
     private sealed class FakeThrottle : ILoginThrottle

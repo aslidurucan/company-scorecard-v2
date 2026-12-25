@@ -95,6 +95,7 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasColumnName("email");
 
                     b.Property<Guid>("OrganizationId")
+                        .IsConcurrencyToken()
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
 

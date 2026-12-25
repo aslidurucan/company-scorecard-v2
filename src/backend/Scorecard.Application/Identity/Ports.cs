@@ -2,12 +2,21 @@ using Scorecard.Domain.Identity;
 
 namespace Scorecard.Application.Identity;
 
-/// <summary>Users by e-mail across organizations: the sign-in lookup, allowed in Tenancy &amp; Identity only.</summary>
+/// <summary>Users. Two lookups cross organizations by design — sign-in and refresh, Tenancy &amp; Identity only;
+/// the rest see the session's organization only (spec 0003, Req 1).</summary>
 public interface IUserDirectory
 {
+    /// <summary>Across organizations: the sign-in lookup.</summary>
     Task<User?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken);
 
+    /// <summary>Across organizations: the refresh lookup (the session names the user).</summary>
     Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>The session's organization's users.</summary>
+    Task<IReadOnlyList<User>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>The user if it is in the session's organization; otherwise null, whether it exists elsewhere or not.</summary>
+    Task<User?> FindAsync(Guid userId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -23,7 +32,7 @@ public interface IPasswordVerifier
 /// <param name="FirstInWindow">The first refused attempt of this window: write the event once.</param>
 public sealed record IpAttempt(bool Limited, bool FirstInWindow);
 
-/// <summary>Brute-force state (spec 0002, Req 3 and 4); decisions follow <see cref="LoginThrottlePolicy"/>.</summary>
+/// <summary>The outcome of reserving a sign-in attempt for an e-mail.</summary>
 public enum ReservationStatus
 {
     Reserved,
@@ -31,8 +40,10 @@ public enum ReservationStatus
     OverBudget,
 }
 
+/// <summary>A reservation: its status and, when reserved, the attempt's id.</summary>
 public sealed record AttemptReservation(ReservationStatus Status, string? AttemptId = null);
 
+/// <summary>Brute-force state (spec 0002, Req 3 and 4); decisions follow <see cref="LoginThrottlePolicy"/>.</summary>
 public interface ILoginThrottle
 {
     Task<IpAttempt> RegisterIpAttemptAsync(string ip, DateTimeOffset now, CancellationToken cancellationToken);

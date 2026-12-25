@@ -8,6 +8,7 @@ using Scorecard.Domain.Identity;
 namespace Scorecard.Application.Identity;
 
 /// <summary>Silent refresh with the rotating refresh token (spec 0002, Req 5 and 7; ADR-0003).</summary>
+[AnonymousRequest]
 public sealed record RefreshCommand(string? RefreshToken, string Ip) : ICommand<RefreshResult>;
 
 /// <summary>Null session: refused (401) — invalid, ended, or reused.</summary>
@@ -67,6 +68,6 @@ public sealed class RefreshHandler(
             tokens.Issue(user.Id, user.OrganizationId, user.Role, session.Id, now),
             result.RefreshToken!,
             session.EndsAt(lifetime),
-            new SessionProfile(user.DisplayName, user.Role.DisplayName(), organizationName)));
+            new SessionProfile(user.DisplayName, user.Role.DisplayName(), organizationName, RolePermissions.Codes(user.Role))));
     }
 }
