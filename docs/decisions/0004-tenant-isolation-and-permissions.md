@@ -1,6 +1,6 @@
 # ADR 0004 — Kurum sınırı EF global filtresiyle, rol yetkileri koddaki izin matrisiyle
 
-- Status: Proposed
+- Status: Accepted (aslidurucan, 2026-12-25)
 - Date: 2026-12-21
 
 ## Context
