@@ -1,6 +1,6 @@
 # Spec 0003 — Kiracı izolasyonu ve rol yetkileri
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0003-plan.md`
 - Self-critique: done
@@ -120,53 +120,53 @@ Bilinçli olarak yapılmayanlar:
 - Saat yalnız sunucu saatinden okunur; rol değişikliği sahte saatle test edilir.
 
 ## Acceptance criteria
-- [ ] AC-1 — Kullanıcılar listesi:
+- [x] AC-1 — Kullanıcılar listesi:
   - "Boreas Mühendislik" sahibi Ayarlar'da kendi kurumunun 4 kullanıcısını ad, e-posta ve rolle, Requirement 6'daki sırayla görür.
   - "Kuzey Enerji" sahibi yalnız Kuzey'in 4 kullanıcısını görür; hiçbir yanıtta Boreas'a ait ad, e-posta ya da kimlik yoktur.
-- [ ] AC-2 — Kullanıcı ayrıntısı: Sahip, kendi kurumundaki bir kullanıcının ayrıntısını açar; ad, e-posta, rol ve kurum görünür.
-- [ ] AC-3 — Başka kurumun kaydı "bulunamadı"dır:
+- [x] AC-2 — Kullanıcı ayrıntısı: Sahip, kendi kurumundaki bir kullanıcının ayrıntısını açar; ad, e-posta, rol ve kurum görünür.
+- [x] AC-3 — Başka kurumun kaydı "bulunamadı"dır:
   - Boreas sahibi, Kuzey'deki bir kullanıcının kimliğiyle ayrıntı istediğinde 404 alır.
   - Bu yanıtın durumu, gövdesi ve başlıkları, hiç var olmayan bir kimlikle ve biçimi bozuk bir kimlikle alınan yanıtlarla aynıdır.
   - Ekranda "Kullanıcı bulunamadı" görünür.
-- [ ] AC-4 — İşlev düzeyinde ret:
+- [x] AC-4 — İşlev düzeyinde ret:
   - Satış, Finans ve Görüntüleyici, Kullanıcılar listesini ve ayrıntısını istediğinde 403 alır.
   - Ayrıntı isteğinde 403; kimlik kendi kurumunda, başka kurumda ya da hiç yoksa aynıdır.
   - Ekranda "Bu sayfayı görme yetkiniz yok" ve "Karne'ye dön" görünür.
   - Oturumsuz istek önceki gibi 401 alır.
-- [ ] AC-5 — Yetki matrisi bir izin listesidir:
+- [x] AC-5 — Yetki matrisi bir izin listesidir:
   - Bir test, uygulamadaki her işlevi 4 rolle dener ve sonucun matrisle bire bir aynı olduğunu doğrular (Karne: dört rol; Kullanıcılar: yalnız Sahip).
   - İzni tanımlanmamış bir işlev eklendiğinde bu test kırmızıya düşer; hiçbir rol o işlevi kullanamaz.
-- [ ] AC-6 — Kurum sınırı otomatiktir:
+- [x] AC-6 — Kurum sınırı otomatiktir:
   - Bir test, kurum koşulu yazılmamış bir iş kaydı sorgusunun yalnız oturumun kurumunun kayıtlarını döndürdüğünü doğrular.
   - Kurum bağlamı olmadan çalışan bir iş kaydı sorgusu hata verir; kayıt döndürmez.
   - Mimari testleri doğrular: kurum sınırını atlayan sorgular yalnız kimlik ve kurum modülündedir; kuruma bağlı olmayan iş kaydı yoktur.
-- [ ] AC-7 — Ret kaydı:
+- [x] AC-7 — Ret kaydı:
   - Her işlev düzeyinde ret ve her "bulunamadı" alan tek kayıt isteği olay kaydına yazılır.
   - Kayıtta zaman, kurum, kullanıcı, rol, denenen işlev, istenen kaydın kimliği ve IP vardır.
   - Kayıtta ad, e-posta ya da istenen kaydın içeriği yoktur.
-- [ ] AC-8 — Menü role göre süzülür:
+- [x] AC-8 — Menü role göre süzülür:
   - Her rol Requirement 7'deki öğeleri görür, fazlasını görmez; Görüntüleyici yalnız Karne'yi görür.
   - Bu, masaüstü yan çubukta ve telefonda "Menüyü aç" altında aynıdır.
-- [ ] AC-9 — Rol değişikliği: bir kullanıcının rolü (test, veritabanında) değiştiğinde, oturumu tazelenene kadar eski rolle, tazelendikten sonra yeni rolle yanıt alır.
+- [x] AC-9 — Rol değişikliği: bir kullanıcının rolü (test, veritabanında) değiştiğinde, oturumu tazelenene kadar eski rolle, tazelendikten sonra yeni rolle yanıt alır.
   Sahte saatle 15 dakikalık sınırın bir an öncesi ve sonrası doğrulanır.
-- [ ] AC-10 — Kullanıcılar ekranının durumları:
+- [x] AC-10 — Kullanıcılar ekranının durumları:
   - Yüklenirken iskelet satırlar görünür.
   - Hata olursa "Kullanıcılar yüklenemedi" ve "Tekrar dene" görünür; "Tekrar dene" listeyi yeniden ister.
   - Ayrıntıdan "← Kullanıcılar" listeye döner.
-- [ ] AC-11 — Erişilebilirlik:
+- [x] AC-11 — Erişilebilirlik:
   - Tablonun açıklaması ve sütun başlıkları vardır; adlar klavyeyle açılır.
   - "Yetki yok" ve "bulunamadı" ekranlarının başlığı `h1`'dir; hata kutusu `role="alert"` ile duyurulur.
   - 390 px genişlikte sayfa yatay kaymaz.
-- [ ] AC-12 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir.
+- [x] AC-12 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir.
   - Her test adımı sıfırdan fazla test koşturur.
   - `Residue: clean (fast + full)`.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
