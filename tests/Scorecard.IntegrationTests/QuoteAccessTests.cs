@@ -87,6 +87,7 @@ public class QuoteAccessTests(ApiFactory factory) : IClassFixture<ApiFactory>, I
         forDerya.Filter.ShouldBeEmpty();
         var forSahip = await client.GetAsync("/api/quotes/owners", await client.TokenAsync("sahip@boreas.test")).ReadAsync<QuotesApi.Owners>();
         forSahip.Selectable.Select(owner => owner.Name).ShouldBe(["Derya Akın", "Mert Kaya", "Selim Boreas"], ignoreOrder: true);
+        forSahip.Selectable[0].Name.ShouldBe("Selim Boreas"); // the form's default owner: themself
         forSahip.Filter.Select(owner => owner.Name).ShouldBe(["Derya Akın", "Mert Kaya"], ignoreOrder: true);
         var forFinans = await client.GetAsync("/api/quotes/owners", await client.TokenAsync("finans@boreas.test")).ReadAsync<QuotesApi.Owners>();
         forFinans.Selectable.ShouldBeEmpty();

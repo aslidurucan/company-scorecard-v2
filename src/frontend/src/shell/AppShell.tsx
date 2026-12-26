@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { AppLink } from '../AppLink';
-import { HOME_PATH, USERS_PATH, usePath } from '../navigation';
+import { HOME_PATH, QUOTES_PATH, USERS_PATH, usePath } from '../navigation';
 import { useAuth } from '../auth/AuthProvider';
 import { can, PERMISSIONS, type PermissionCode } from '../auth/permissions';
 import { t } from '../strings.tr';
@@ -26,7 +26,7 @@ interface MenuItem {
 /** Spec 0003, Req 7: the menu in matrix order, each item only for a role that may use it. */
 const MENU: MenuItem[] = [
   { label: t.nav.scorecard, permission: PERMISSIONS.scorecardRead, path: HOME_PATH },
-  { label: t.nav.quotes, permission: PERMISSIONS.quotesRead },
+  { label: t.nav.quotes, permission: PERMISSIONS.quotesRead, path: QUOTES_PATH, section: QUOTES_PATH },
   { label: t.nav.jobs, permission: PERMISSIONS.jobsRead },
   { label: t.nav.expenses, permission: PERMISSIONS.expensesRead },
   { label: t.nav.targets, permission: PERMISSIONS.targetsWrite },

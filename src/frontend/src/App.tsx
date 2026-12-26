@@ -2,14 +2,22 @@ import { useLayoutEffect } from 'react';
 import { useAuth } from './auth/AuthProvider';
 import { LoginPage } from './auth/LoginPage';
 import { can, PERMISSIONS } from './auth/permissions';
-import { HOME_PATH, LOGIN_PATH, redirect, USERS_PATH, usePath } from './navigation';
+import { HOME_PATH, LOGIN_PATH, NEW_QUOTE_PATH, QUOTES_PATH, redirect, USERS_PATH, usePath } from './navigation';
+import { QuoteFormPage } from './quotes/QuoteFormPage';
+import { QuotesPage } from './quotes/QuotesPage';
 import { ScorecardPage } from './scorecard/ScorecardPage';
 import { t } from './strings.tr';
 import { ForbiddenPage } from './shell/ForbiddenPage';
 import { UserDetailPage } from './users/UserDetailPage';
 import { UsersPage } from './users/UsersPage';
 
-type Route = { kind: 'scorecard' } | { kind: 'users' } | { kind: 'user'; id: string } | { kind: 'unknown' };
+type Route =
+  | { kind: 'scorecard' }
+  | { kind: 'users' }
+  | { kind: 'user'; id: string }
+  | { kind: 'quotes'; id: string | null }
+  | { kind: 'quote-form'; id: string | null }
+  | { kind: 'unknown' };
 
 function match(path: string): Route {
   if (path === HOME_PATH) return { kind: 'scorecard' };
@@ -17,6 +25,13 @@ function match(path: string): Route {
   if (path.startsWith(USERS_PATH + '/')) {
     const id = path.slice(USERS_PATH.length + 1);
     if (id.length > 0 && !id.includes('/')) return { kind: 'user', id: decode(id) };
+  }
+  if (path === QUOTES_PATH) return { kind: 'quotes', id: null };
+  if (path === NEW_QUOTE_PATH) return { kind: 'quote-form', id: null };
+  if (path.startsWith(QUOTES_PATH + '/')) {
+    const [id = '', action, ...rest] = path.slice(QUOTES_PATH.length + 1).split('/');
+    if (id && action === undefined) return { kind: 'quotes', id: decode(id) };
+    if (id && action === 'duzenle' && rest.length === 0) return { kind: 'quote-form', id: decode(id) };
   }
   return { kind: 'unknown' };
 }
@@ -58,6 +73,14 @@ export function App() {
         <UserDetailPage key={route.id} id={route.id} />
       ) : (
         <ForbiddenPage title={t.users.pageTitle} />
+      );
+    case 'quotes': // no key: choosing a quote keeps the list's filter and rows
+      return can(profile, PERMISSIONS.quotesRead) ? <QuotesPage selectedId={route.id} /> : <ForbiddenPage title={t.quotes.pageTitle} />;
+    case 'quote-form':
+      return can(profile, PERMISSIONS.quotesWrite) ? (
+        <QuoteFormPage key={route.id} id={route.id} />
+      ) : (
+        <ForbiddenPage title={t.quotes.pageTitle} />
       );
     default:
       return can(profile, PERMISSIONS.scorecardRead) ? <ScorecardPage /> : <ForbiddenPage title={t.scorecard.title} />;

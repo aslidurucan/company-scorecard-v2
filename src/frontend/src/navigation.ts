@@ -4,6 +4,10 @@ import { useSyncExternalStore } from 'react';
 export const LOGIN_PATH = '/giris';
 export const HOME_PATH = '/';
 export const USERS_PATH = '/ayarlar/kullanicilar';
+export const QUOTES_PATH = '/teklifler';
+export const NEW_QUOTE_PATH = '/teklifler/yeni';
+export const quotePath = (id: string) => `${QUOTES_PATH}/${encodeURIComponent(id)}`;
+export const editQuotePath = (id: string) => `${quotePath(id)}/duzenle`;
 
 function subscribeToHistory(onChange: () => void) {
   window.addEventListener('popstate', onChange);

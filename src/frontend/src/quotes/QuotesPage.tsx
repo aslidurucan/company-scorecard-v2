@@ -1,0 +1,288 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppLink } from '../AppLink';
+import { useAuth } from '../auth/AuthProvider';
+import type { AuthClient } from '../auth/authClient';
+import { can, PERMISSIONS } from '../auth/permissions';
+import { NEW_QUOTE_PATH, quotePath } from '../navigation';
+import { AppShell } from '../shell/AppShell';
+import { ForbiddenNotice } from '../shell/ForbiddenPage';
+import { t } from '../strings.tr';
+import { formatAmount } from './amount';
+import { fetchOwners, fetchQuotes, type Answer, type Owner, type QuoteFilter, type QuoteList, type QuoteRow } from './quotesApi';
+import { QuoteDetail } from './QuoteDetail';
+
+interface Loaded {
+  list: QuoteList;
+  owners: Owner[];
+}
+
+/** loading: the rows wait for an answer; the heading keeps the total it had. */
+type Phase = 'loading' | 'ready' | 'error' | 'forbidden';
+
+const NO_FILTER: QuoteFilter = { status: '', owner: '' };
+const STATUSES = ['TASLAK', 'GONDERILDI', 'REVIZYONDA'] as const;
+const SKELETON_ROWS = 4;
+
+/** The first page, then more until the rows already on screen are there again. */
+async function read(client: AuthClient, filter: QuoteFilter, atLeast: number): Promise<Answer<Loaded>> {
+  const [first, owners] = await Promise.all([fetchQuotes(client, filter), fetchOwners(client)]);
+  if (first.kind !== 'ok') return first;
+  if (owners.kind !== 'ok') return owners;
+  const list = first.data;
+  while (list.next && list.items.length < atLeast) {
+    const page = await fetchQuotes(client, filter, list.next);
+    if (page.kind !== 'ok') return page;
+    list.items = [...list.items, ...page.data.items];
+    list.next = page.data.next;
+  }
+  return { kind: 'ok', data: { list, owners: owners.data.filter } };
+}
+
+function StatusChips({ row }: { row: QuoteRow }) {
+  return (
+    <span className="chips">
+      <span className={`chip chip-${row.status.toLowerCase()}`}>{t.quotes.statusChips[row.status]}</span>
+      {row.expired && <span className="chip chip-expired">{t.quotes.expired}</span>}
+    </span>
+  );
+}
+
+interface QuotesTableProps {
+  rows: QuoteRow[] | null;
+  caption: string;
+  selectedId: string | null;
+  showOwner: boolean;
+}
+
+function QuotesTable({ rows, caption, selectedId, showOwner }: QuotesTableProps) {
+  const { columns } = t.quotes;
+  return (
+    <table className="data-table quotes-table">
+      <caption>{caption}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{columns.quote}</th>
+          <th scope="col">{columns.customer}</th>
+          <th scope="col" className="cell-number">
+            {columns.amount}
+          </th>
+          <th scope="col">{columns.status}</th>
+          <th scope="col" className="cell-number">
+            {columns.age}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows
+          ? rows.map((row) => (
+              <tr key={row.id} className={row.id === selectedId ? 'row-selected' : undefined}>
+                <td>
+                  <AppLink className="row-link strong" to={quotePath(row.id)} aria-current={row.id === selectedId ? 'true' : undefined}>
+                    {row.title}
+                  </AppLink>
+                  <p className="row-meta">
+                    {t.quotes.numberAndRevision(row.number, row.revision)}
+                    {showOwner && ` · ${row.owner}`}
+                  </p>
+                </td>
+                <td>{row.customer}</td>
+                <td className="cell-number strong">{formatAmount(row.amount)}</td>
+                <td>
+                  <StatusChips row={row} />
+                </td>
+                <td className="cell-number">{t.quotes.age(row.ageDays)}</td>
+              </tr>
+            ))
+          : Array.from({ length: SKELETON_ROWS }, (_, index) => (
+              <tr key={index} data-testid="skeleton-row">
+                {Object.keys(columns).map((column) => (
+                  <td key={column}>
+                    <div className="skeleton skeleton-cell-short skeleton-cell" />
+                  </td>
+                ))}
+              </tr>
+            ))}
+      </tbody>
+    </table>
+  );
+}
+
+/**
+ * Teklif Hattı (spec 0004, Req 8 and 10). The list and a quote's own address are one component: choosing a quote
+ * keeps the filter and the rows already loaded.
+ */
+export function QuotesPage({ selectedId }: { selectedId: string | null }) {
+  const { client, session } = useAuth();
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [filter, setFilter] = useState(NO_FILTER);
+  const [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const requestRef = useRef({ latest: 0 }); // only the newest request's answer counts
+
+  const load = useCallback(
+    (wanted: QuoteFilter, atLeast: number) => {
+      const mine = ++requestRef.current.latest;
+      read(client, wanted, atLeast).then(
+        (answer) => {
+          if (requestRef.current.latest !== mine) return;
+          if (answer.kind === 'ok') setLoaded(answer.data);
+          setPhase(answer.kind === 'ok' ? 'ready' : answer.kind === 'forbidden' ? 'forbidden' : 'error');
+        },
+        () => requestRef.current.latest === mine && setPhase('error'),
+      );
+    },
+    [client],
+  );
+
+  useEffect(() => {
+    const requests = requestRef.current;
+    load(NO_FILTER, 0);
+    return () => {
+      requests.latest++;
+    };
+  }, [load]);
+
+  const show = (wanted: QuoteFilter) => {
+    setFilter(wanted);
+    setPhase('loading');
+    setMore('idle');
+    load(wanted, 0);
+  };
+
+  const showMore = () => {
+    if (!loaded?.list.next || more === 'loading') return;
+    const mine = ++requestRef.current.latest;
+    setMore('loading');
+    fetchQuotes(client, filter, loaded.list.next).then(
+      (answer) => {
+        if (requestRef.current.latest !== mine) return;
+        if (answer.kind !== 'ok') return setMore('failed');
+        setLoaded({ ...loaded, list: { ...answer.data, items: [...loaded.list.items, ...answer.data.items] } });
+        setMore('idle');
+      },
+      () => requestRef.current.latest === mine && setMore('failed'),
+    );
+  };
+
+  const refresh = () => {
+    setMore('idle');
+    load(filter, loaded?.list.items.length ?? 0);
+  };
+
+  if (phase === 'forbidden') {
+    return (
+      <AppShell title={t.quotes.pageTitle}>
+        <ForbiddenNotice />
+      </AppShell>
+    );
+  }
+
+  const canWrite = can(session?.profile, PERMISSIONS.quotesWrite);
+  const list = phase === 'error' ? undefined : loaded?.list;
+  const owners = loaded?.owners ?? [];
+  const rows = phase === 'ready' && list ? list.items : null;
+  const empty = phase === 'ready' && list?.count === 0;
+  const filtered = filter.status !== '' || filter.owner !== '';
+  const detail = selectedId !== null && <QuoteDetail key={selectedId} id={selectedId} onChanged={refresh} />;
+
+  return (
+    <AppShell title={t.quotes.pageTitle}>
+      <div className="heading-row">
+        <div className="page-heading">
+          <h1>{list ? t.quotes.headingWithTotal(formatAmount(list.total)) : t.quotes.heading}</h1>
+          <p className="muted">{list ? t.quotes.summary(list.count) : t.quotes.vatNote}</p>
+        </div>
+        {canWrite && (
+          <AppLink className="primary-link" to={NEW_QUOTE_PATH}>
+            {t.quotes.newQuote}
+          </AppLink>
+        )}
+      </div>
+      {phase === 'error' && (
+        <div role="alert" className="error-box">
+          <p className="error-title">{t.quotes.errorTitle}</p>
+          <p className="muted">{t.quotes.errorBody}</p>
+          <button type="button" className="primary-button" onClick={() => show(filter)}>
+            {t.quotes.retry}
+          </button>
+        </div>
+      )}
+      {empty && (
+        <>
+          <section className="notice-box">
+            <h2>{t.quotes.emptyTitle}</h2>
+            <p className="notice-body">{canWrite ? t.quotes.emptyWriter : t.quotes.emptyReader}</p>
+          </section>
+          {detail}
+        </>
+      )}
+      {phase !== 'error' && !empty && (
+        <>
+          <div className="filters">
+            <label className="form-field">
+              <span className="form-label">{t.quotes.filters.status}</span>
+              <select className="field" value={filter.status} onChange={(event) => show({ ...filter, status: event.target.value })}>
+                <option value="">{t.quotes.filters.allStatuses}</option>
+                {STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {t.quotes.statusNames[status]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {owners.length > 0 && (
+              <label className="form-field">
+                <span className="form-label">{t.quotes.filters.owner}</span>
+                <select className="field" value={filter.owner} onChange={(event) => show({ ...filter, owner: event.target.value })}>
+                  <option value="">{t.quotes.filters.allOwners}</option>
+                  {owners.map((owner) => (
+                    <option key={owner.id} value={owner.id}>
+                      {owner.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          <div className="split">
+            <div className="split-list">
+              <div className="table-box" aria-busy={rows === null}>
+                {rows === null && (
+                  <p role="status" className="visually-hidden">
+                    {t.quotes.loading}
+                  </p>
+                )}
+                {rows?.length === 0 && filtered ? (
+                  <p className="no-match">
+                    {t.quotes.noMatch}{' '}
+                    <button type="button" className="link-button" onClick={() => show(NO_FILTER)}>
+                      {t.quotes.clearFilter}
+                    </button>
+                  </p>
+                ) : (
+                  <QuotesTable
+                    rows={rows}
+                    caption={rows && list ? t.quotes.caption(list.matching) : t.quotes.loading}
+                    selectedId={selectedId}
+                    showOwner={owners.length > 0}
+                  />
+                )}
+              </div>
+              {rows && list?.next && (
+                <button type="button" className="secondary-button" disabled={more === 'loading'} onClick={showMore}>
+                  {more === 'loading' ? t.quotes.loadingMore : t.quotes.showMore}
+                </button>
+              )}
+              {more === 'failed' && (
+                <p role="alert" className="form-alert">
+                  {t.quotes.moreFailed}
+                </p>
+              )}
+            </div>
+            <div className="split-detail">{detail || <section className="panel notice-body">{t.quotes.noSelection}</section>}</div>
+          </div>
+        </>
+      )}
+    </AppShell>
+  );
+}

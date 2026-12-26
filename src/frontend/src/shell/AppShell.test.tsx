@@ -6,7 +6,7 @@ import { callsTo, headerOf, json, problem, profileOf, renderWithAuth, signedIn, 
 import { setPhone } from '../test/setup';
 import { AppShell } from './AppShell';
 
-const soon = ['Teklif Hattı', 'İşler ve Gelir', 'Giderler', 'Hedefler'];
+const soon = ['İşler ve Gelir', 'Giderler', 'Hedefler'];
 
 /** Spec 0003, Req 7: the menu each role sees, in order. */
 const MENUS: Record<RoleName, string[]> = {
@@ -35,7 +35,8 @@ describe('AppShell', () => {
 
   // Spec 0001 AC-3 said "five items Yakında, none a link". Spec 0003 Req 7 makes Ayarlar a working link for
   // Sahip, so for Sahip it is now four items Yakında plus the Ayarlar link — a changed behavior, not a weaker test.
-  it('menü: Karne seçili, dört öğe Yakında ve link değil, Ayarlar bağlantı (0001 AC-3, 0003 Req 7)', async () => {
+  // Spec 0004 AC-14 does the same for Teklif Hattı: three items Yakında, two more links.
+  it('menü: Karne seçili, üç öğe Yakında ve link değil, Teklif Hattı ve Ayarlar bağlantı (0001 AC-3, 0003 Req 7, 0004 AC-14)', async () => {
     await renderShell(<AppShell title="Karne — 2026 Q4">içerik</AppShell>);
 
     const nav = screen.getByRole('navigation', { name: 'Ana menü' });
@@ -45,6 +46,9 @@ describe('AppShell', () => {
     const settings = within(nav).getByRole('link', { name: 'Ayarlar' });
     expect(settings).toHaveAttribute('href', '/ayarlar/kullanicilar');
     expect(settings).not.toHaveAttribute('aria-current');
+    const quotes = within(nav).getByRole('link', { name: 'Teklif Hattı' });
+    expect(quotes).toHaveAttribute('href', '/teklifler');
+    expect(quotes).not.toHaveTextContent('Yakında');
     for (const label of soon) {
       const item = screen.getByText(label);
       expect(item).toHaveAttribute('aria-disabled', 'true');
@@ -78,7 +82,7 @@ describe('AppShell', () => {
   });
 
   // Spec 0003 Req 7: Sahip's Ayarlar is a link, so it takes focus between Karne and Çıkış (changed behavior).
-  it('Tab sırası: Karne bağlantısı ilk odak, Yakında öğeleri odak almaz, sonra Ayarlar (AC-8)', async () => {
+  it('Tab sırası: Karne bağlantısı ilk odak, sonra Teklif Hattı, Yakında öğeleri odak almaz, sonra Ayarlar (AC-8)', async () => {
     const user = userEvent.setup();
     await renderShell(
       <AppShell title="Karne">
@@ -88,6 +92,8 @@ describe('AppShell', () => {
 
     await user.tab();
     expect(screen.getByRole('link', { name: 'Karne' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Teklif Hattı' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('link', { name: 'Ayarlar' })).toHaveFocus();
     await user.tab();
@@ -121,6 +127,14 @@ describe('AppShell', () => {
     await renderShell(<AppShell title="Ayarlar — Kullanıcılar">içerik</AppShell>);
 
     expect(screen.getByRole('link', { name: 'Ayarlar' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Karne' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('aria-current: bir teklifin adresinde Teklif Hattı seçili (spec 0004, AC-14)', async () => {
+    window.history.replaceState(null, '', '/teklifler/123');
+    await renderShell(<AppShell title="Teklif Hattı">içerik</AppShell>);
+
+    expect(screen.getByRole('link', { name: 'Teklif Hattı' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Karne' })).not.toHaveAttribute('aria-current');
   });
 

@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppLink } from '../AppLink';
+import { useAuth } from '../auth/AuthProvider';
+import { editQuotePath } from '../navigation';
+import { t } from '../strings.tr';
+import { formatAmount, formatDay } from './amount';
+import { ConflictAlert, useSave } from './formParts';
+import { fetchQuote, sendQuote, type QuoteDetail as Quote, type SaveAnswer } from './quotesApi';
+import { RevisionForm } from './RevisionForm';
+
+type State = { kind: 'loading' } | { kind: 'ready'; quote: Quote } | { kind: 'not-found' } | { kind: 'error' };
+
+interface QuoteDetailProps {
+  id: string;
+  /** The quote changed, or is not what the list says: the list reads itself again. */
+  onChanged: () => void;
+}
+
+/** The chosen quote beside the list: fields, what can be done now, every revision (spec 0004, Req 10). */
+export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
+  const { client } = useAuth();
+  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [revising, setRevising] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  const load = useCallback(() => {
+    let active = true;
+    fetchQuote(client, id).then(
+      (answer) => {
+        if (!active) return;
+        if (answer.kind === 'ok') setState({ kind: 'ready', quote: answer.data });
+        else setState({ kind: answer.kind === 'not-found' ? 'not-found' : 'error' });
+      },
+      () => active && setState({ kind: 'error' }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [client, id]);
+
+  useEffect(() => load(), [load]);
+
+  const reload = () => {
+    setConflict(false);
+    setRefused(false);
+    setRevising(false);
+    headingRef.current?.focus(); // the button that was pressed goes away
+    load();
+    onChanged();
+  };
+
+  const onAnswer = (answer: SaveAnswer) => {
+    if (answer.kind === 'ok') reload();
+    else if (answer.kind === 'conflict') setConflict(true);
+    else if (answer.kind === 'invalid') setRefused(true);
+    else setState({ kind: answer.kind === 'not-found' ? 'not-found' : 'error' });
+  };
+  const { pending, failed, run } = useSave<SaveAnswer>(onAnswer);
+
+  if (state.kind === 'loading') {
+    return (
+      <section className="panel" aria-busy="true">
+        <p role="status" className="visually-hidden">
+          {t.quotes.detailLoading}
+        </p>
+        <div className="form">
+          <div className="skeleton skeleton-value" />
+          <div className="skeleton skeleton-line" />
+          <div className="skeleton skeleton-line" />
+        </div>
+      </section>
+    );
+  }
+
+  if (state.kind === 'error') {
+    return (
+      <div role="alert" className="error-box">
+        <p className="error-title">{t.quotes.detailErrorTitle}</p>
+        <p className="muted">{t.quotes.errorBody}</p>
+        <button
+          type="button"
+          className="primary-button"
+          onClick={() => {
+            setState({ kind: 'loading' });
+            load();
+          }}
+        >
+          {t.quotes.retry}
+        </button>
+      </div>
+    );
+  }
+
+  if (state.kind === 'not-found') {
+    return (
+      <section className="notice-box">
+        <h2>{t.quotes.notFoundTitle}</h2>
+        <p className="notice-body">{t.quotes.notFoundBody}</p>
+      </section>
+    );
+  }
+
+  const { quote } = state;
+  const current = quote.revisions[0]!;
+  const canSend = quote.actions.includes('send');
+  return (
+    <>
+      <section aria-label={t.quotes.detailLabel} className="panel quote-detail">
+        <div>
+          <p className="quote-number">{t.quotes.numberAndRevision(quote.number, current.number)}</p>
+          <h2 ref={headingRef} tabIndex={-1}>
+            {quote.title}
+          </h2>
+        </div>
+        <dl className="detail-list">
+          <dt>{t.quotes.details.customer}</dt>
+          <dd>{quote.customer}</dd>
+          <dt>{t.quotes.details.amount}</dt>
+          <dd className="strong">{t.quotes.withoutVat(formatAmount(current.amount))}</dd>
+          <dt>{t.quotes.details.status}</dt>
+          <dd>{t.quotes.statusNames[quote.status]}</dd>
+          <dt>{t.quotes.details.validUntil}</dt>
+          <dd>{quote.expired ? t.quotes.expiredDay(formatDay(current.validUntil)) : formatDay(current.validUntil)}</dd>
+          <dt>{t.quotes.details.owner}</dt>
+          <dd>{quote.owner}</dd>
+        </dl>
+        {!revising && quote.actions.length > 0 && (
+          <div className="button-row">
+            {quote.actions.includes('edit') && (
+              <AppLink className="secondary-button" to={editQuotePath(quote.id)}>
+                {t.quotes.edit}
+              </AppLink>
+            )}
+            {quote.actions.includes('revise') && (
+              <button type="button" className="secondary-button" onClick={() => setRevising(true)}>
+                {t.quotes.revise}
+              </button>
+            )}
+            {canSend && (
+              <button
+                type="button"
+                className="primary-button"
+                disabled={pending}
+                onClick={() => {
+                  setRefused(false);
+                  void run(() => sendQuote(client, quote.id, quote.version));
+                }}
+              >
+                {pending ? t.quotes.saving : t.quotes.send}
+              </button>
+            )}
+          </div>
+        )}
+        {!revising && canSend && <p className="hint">{t.quotes.sendHint}</p>}
+        {refused && (
+          <p role="alert" className="form-alert">
+            {quote.actions.includes('edit') ? t.quotes.expiredDraft : t.quotes.expiredRevision}
+          </p>
+        )}
+        {failed && (
+          <p role="alert" className="form-alert">
+            {t.quotes.sendFailed}
+          </p>
+        )}
+      </section>
+      {conflict && <ConflictAlert onReload={reload} />}
+      {revising && (
+        <RevisionForm
+          quote={quote}
+          onAnswer={onAnswer}
+          onCancel={() => {
+            setRevising(false);
+            headingRef.current?.focus();
+          }}
+        />
+      )}
+      <section aria-label={t.quotes.history} className="panel">
+        <h3 className="history-title">{t.quotes.history}</h3>
+        <ol className="history">
+          {quote.revisions.map((revision) => (
+            <li key={revision.number}>
+              <span className="history-number">{t.quotes.revision(revision.number)}</span>
+              <div>
+                <p className="history-text">
+                  <span className="strong">{formatAmount(revision.amount)}</span> · {revision.note ?? t.quotes.noNote}
+                </p>
+                <p className="hint">{t.quotes.revisionDays(formatDay(revision.date), formatDay(revision.validUntil))}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="hint">{t.quotes.historyHint}</p>
+      </section>
+    </>
+  );
+}

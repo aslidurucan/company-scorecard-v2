@@ -1,0 +1,128 @@
+import { useCallback, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { t } from '../strings.tr';
+import type { FieldErrors, QuoteField } from './quotesApi';
+
+/** The text beside a refused field: what to do, not what went wrong (spec 0004, Req 1). */
+export function errorText(errors: FieldErrors, field: QuoteField): string | undefined {
+  const reason = errors[field];
+  if (reason === undefined) return undefined;
+  const messages: Record<string, string> = t.quotes.fieldErrors[field];
+  return messages[reason] ?? messages.other;
+}
+
+interface FieldProps {
+  label: string;
+  error?: string;
+  children: (control: { id: string; 'aria-invalid': true | undefined; 'aria-describedby': string | undefined }) => ReactNode;
+}
+
+/** Label, control and the error tied to it. */
+export function Field({ label, error, children }: FieldProps) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  return (
+    <div className="form-field">
+      <label htmlFor={id} className="form-label">
+        {label}
+      </label>
+      {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? errorId : undefined })}
+      {error && (
+        <p id={errorId} className="field-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface TextFieldProps extends Omit<ComponentProps<'input'>, 'onChange' | 'value'> {
+  label: string;
+  error?: string;
+  value: string;
+  onChange: (value: string) => void;
+}
+
+export function TextField({ label, error, onChange, ...input }: TextFieldProps) {
+  return (
+    <Field label={label} error={error}>
+      {(control) => <input {...input} {...control} className="field" onChange={(event) => onChange(event.target.value)} />}
+    </Field>
+  );
+}
+
+interface NoteFieldProps {
+  label: string;
+  error?: string;
+  rows: number;
+  value: string;
+  onChange: (value: string) => void;
+}
+
+export function NoteField({ label, error, rows, value, onChange }: NoteFieldProps) {
+  return (
+    <Field label={label} error={error}>
+      {(control) => (
+        <textarea {...control} className="field field-note" rows={rows} value={value} onChange={(event) => onChange(event.target.value)} />
+      )}
+    </Field>
+  );
+}
+
+/** A ref for the form: when the server refuses fields, focus goes to the first of them (AC-15). */
+export function useFocusOnError(errors: FieldErrors) {
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (Object.keys(errors).length > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors]);
+  return formRef;
+}
+
+/**
+ * One change at a time: a second click while the first is on its way sends nothing (AC-1), also before the button
+ * has re-rendered as disabled. An answer that comes after the user left the screen is dropped.
+ */
+export function useSave<T>(onAnswer: (answer: T) => void) {
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const busyRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const run = useCallback(
+    async (send: () => Promise<T>) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setPending(true);
+      setFailed(false);
+      try {
+        const answer = await send();
+        if (mountedRef.current) onAnswer(answer);
+      } catch {
+        setFailed(true);
+      } finally {
+        busyRef.current = false;
+        setPending(false);
+      }
+    },
+    [onAnswer],
+  );
+
+  return { pending, failed, run };
+}
+
+export function ConflictAlert({ onReload }: { onReload: () => void }) {
+  return (
+    <div role="alert" className="alert-box">
+      <p>{t.quotes.conflict}</p>
+      <button type="button" className="secondary-button" onClick={onReload}>
+        {t.quotes.loadCurrent}
+      </button>
+    </div>
+  );
+}

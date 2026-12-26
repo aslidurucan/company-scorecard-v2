@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { navigate } from './navigation';
 import { callsTo, deferred, json, problem, profileOf, renderWithAuth, signedIn, unauthorized } from './test/auth';
+import { draftDetail, listOf, quoteRoutes, rows, vega, vegaDetail } from './test/quotes';
 
 const scorecard = () => json(200, { period: '2026 Q4', hasData: false, organizationName: 'Boreas Mühendislik' });
 
@@ -50,6 +51,82 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/giris');
+  });
+
+  describe('Teklif Hattı (spec 0004)', () => {
+    const quoteCalls = (fetchMock: { mock: { calls: unknown[][] } }) =>
+      fetchMock.mock.calls.filter(([input]) => /^\/api\/(quotes|customers)/.test(String(input)));
+
+    for (const [role, path] of [
+      ['Finans', '/teklifler/yeni'],
+      ['Finans', '/teklifler/q-41/duzenle'],
+      ['Görüntüleyici', '/teklifler'],
+      ['Görüntüleyici', '/teklifler/q-41'],
+      ['Görüntüleyici', '/teklifler/yeni'],
+    ] as const) {
+      it(`${role} ${path} açamaz → yetki yok, istek gitmez (AC-6)`, async () => {
+        window.history.replaceState(null, '', path);
+        const { fetchMock } = renderWithAuth(<App />, { routes: { '/api/auth/refresh': () => signedIn('access-1', profileOf(role)) } });
+
+        expect(await screen.findByRole('heading', { level: 1, name: 'Bu sayfayı görme yetkiniz yok' })).toBeInTheDocument();
+        expect(quoteCalls(fetchMock)).toHaveLength(0);
+      });
+    }
+
+    it('teklif seçmek adresi değiştirir; filtre ve satırlar kalır, liste yeniden istenmez (AC-14)', async () => {
+      window.history.replaceState(null, '', '/teklifler');
+      const user = userEvent.setup();
+      const { fetchMock } = renderWithAuth(<App />, {
+        routes: {
+          ...quoteRoutes(),
+          '/api/quotes?status=REVIZYONDA': () => json(200, listOf([vega], { total: '1355000.00', count: 3 })),
+          '/api/quotes/q-41': () => json(200, vegaDetail),
+        },
+      });
+      await user.selectOptions(await screen.findByLabelText('Durum'), 'Revizyonda');
+      await user.click(await screen.findByRole('link', { name: vega.title }));
+
+      expect(await screen.findByRole('region', { name: 'Teklif ayrıntısı' })).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/teklifler/q-41');
+      expect(screen.getByLabelText('Durum')).toHaveValue('REVIZYONDA');
+      expect(callsTo(fetchMock, '/api/quotes?status=REVIZYONDA')).toHaveLength(1);
+      expect(callsTo(fetchMock, '/api/quotes')).toHaveLength(1);
+    });
+
+    it('teklif adresi ve düzenleme adresi doğrudan açılır (AC-14)', async () => {
+      window.history.replaceState(null, '', '/teklifler/q-41');
+      const routes = { ...quoteRoutes(), '/api/quotes/q-41': () => json(200, vegaDetail), '/api/quotes/q-46': () => json(200, draftDetail) };
+      renderWithAuth(<App />, { routes });
+      expect(await screen.findByRole('heading', { level: 2, name: vega.title })).toBeInTheDocument();
+
+      act(() => navigate('/teklifler/q-46/duzenle'));
+      expect(await screen.findByRole('heading', { level: 1, name: 'TKF-2026-046 · Taslağı düzenle' })).toBeInTheDocument();
+    });
+
+    it('yeni teklif: menü → liste → form → listede seçili açılır (AC-1)', async () => {
+      const user = userEvent.setup();
+      renderWithAuth(<App />, {
+        routes: {
+          ...quoteRoutes(),
+          '/api/scorecard': scorecard,
+          '/api/customers?q=Meridyen': () => json(200, [{ id: 'c-1', title: 'Meridyen Tarım' }]),
+          '/api/quotes': (init) => (init?.method === 'POST' ? json(201, { id: 'q-46', number: 'TKF-2026-046', version: 1 }) : json(200, listOf(rows))),
+          '/api/quotes/q-46': () => json(200, draftDetail),
+        },
+      });
+      await user.click(await screen.findByRole('link', { name: 'Teklif Hattı' }));
+      await user.click(await screen.findByRole('link', { name: '+ Yeni teklif' }));
+      await user.type(await screen.findByLabelText('Müşteri'), 'Meridyen');
+      await user.click(await screen.findByRole('option', { name: 'Meridyen Tarım' }));
+      await user.type(screen.getByLabelText('Başlık'), 'Saha Veri Toplama');
+      await user.type(screen.getByLabelText('Tutar (₺, KDV hariç)'), '260.000');
+      await user.type(screen.getByLabelText('Geçerlilik tarihi'), '2026-12-31');
+      await user.click(screen.getByRole('button', { name: 'Taslağı kaydet' }));
+
+      expect(await screen.findByRole('region', { name: 'Teklif ayrıntısı' })).toHaveTextContent('TKF-2026-046 · R0');
+      expect(window.location.pathname).toBe('/teklifler/q-46');
+      expect(await screen.findByRole('link', { name: 'Saha Veri Toplama' })).toHaveAttribute('aria-current', 'true');
+    });
   });
 
   describe('yetki (spec 0003)', () => {
