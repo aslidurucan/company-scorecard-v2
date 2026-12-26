@@ -1,6 +1,6 @@
 # Spec 0004 — Teklif Hattı
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0004-plan.md`
 - Self-critique: done
@@ -110,36 +110,36 @@ Bilinçli olarak yapılmayanlar:
   - Public onay bağlantısı, Excel içe aktarımı, kurum para birimi ve saat dilimi ayarları.
 
 ## Acceptance criteria
-- [ ] AC-1 — Teklif açma: Satış geçerli alanlarla teklif açar; teklif TASLAK, R0 ve sorumlusu kendisi olarak listede seçili görünür. Kaydederken düğme kapalıdır; art arda iki tıklama tek teklif açar.
-- [ ] AC-2 — Alan sınırları: boş müşteri, boş ya da 201 karakter başlık, 2.001 karakter not, 0, eksi, 1.000.000.000 ve `1250.50` tutar, dünkü geçerlilik reddedilir ve hiçbir şey kaydedilmez. 200 karakter başlık, 0,01 ve 999.999.999,99 tutar ile bugünkü geçerlilik kabul edilir. Hata alanın yanında yazar, girilenler korunur.
-- [ ] AC-3 — Numara: bir kurumun yıldaki ilk teklifi `TKF-YYYY-001` olur; iki kurumun sayaçları ayrıdır; Europe/Istanbul'da yıl dönünce sayaç yeniden başlar; aynı anda açılan 10 teklif 10 farklı numara alır.
-- [ ] AC-4 — Müşteri: "İnci Gıda" varken "inci  gıda" ile açılan teklif var olan müşteriye bağlanır, aynı anda gelen iki istekte de tek müşteri oluşur. Arama Türkçe harflerle çalışır ve en çok 10 sonuç verir. Kaydedilemeyen teklif müşteri bırakmaz.
-- [ ] AC-5 — Kurum sınırı: başka kurumun teklifi ve müşterisi listede, toplamda, aramada ve filtrelerde görünmez. Kimliğiyle okuma, düzenleme, gönderme ve revizyon, var olmayan teklifle bire bir aynı 404 yanıtını alır; başka kurumun müşterisiyle ya da kullanıcısıyla teklif açılamaz.
-- [ ] AC-6 — Rol ve sahiplik: dört rolün her okuma ve yazma işlemi Requirement 4 ile bire bir aynıdır.
+- [x] AC-1 — Teklif açma: Satış geçerli alanlarla teklif açar; teklif TASLAK, R0 ve sorumlusu kendisi olarak listede seçili görünür. Kaydederken düğme kapalıdır; art arda iki tıklama tek teklif açar.
+- [x] AC-2 — Alan sınırları: boş müşteri, boş ya da 201 karakter başlık, 2.001 karakter not, 0, eksi, 1.000.000.000 ve `1250.50` tutar, dünkü geçerlilik reddedilir ve hiçbir şey kaydedilmez. 200 karakter başlık, 0,01 ve 999.999.999,99 tutar ile bugünkü geçerlilik kabul edilir. Hata alanın yanında yazar, girilenler korunur.
+- [x] AC-3 — Numara: bir kurumun yıldaki ilk teklifi `TKF-YYYY-001` olur; iki kurumun sayaçları ayrıdır; Europe/Istanbul'da yıl dönünce sayaç yeniden başlar; aynı anda açılan 10 teklif 10 farklı numara alır.
+- [x] AC-4 — Müşteri: "İnci Gıda" varken "inci  gıda" ile açılan teklif var olan müşteriye bağlanır, aynı anda gelen iki istekte de tek müşteri oluşur. Arama Türkçe harflerle çalışır ve en çok 10 sonuç verir. Kaydedilemeyen teklif müşteri bırakmaz.
+- [x] AC-5 — Kurum sınırı: başka kurumun teklifi ve müşterisi listede, toplamda, aramada ve filtrelerde görünmez. Kimliğiyle okuma, düzenleme, gönderme ve revizyon, var olmayan teklifle bire bir aynı 404 yanıtını alır; başka kurumun müşterisiyle ya da kullanıcısıyla teklif açılamaz.
+- [x] AC-6 — Rol ve sahiplik: dört rolün her okuma ve yazma işlemi Requirement 4 ile bire bir aynıdır.
   - Satış başkasının teklifinde 404 alır; sorumlu olarak başkasını gönderirse istek reddedilir.
   - Finans okur, yazma isteği 403 alır; Görüntüleyici her istekte 403 alır.
   - Sahip sorumlu olarak yalnız kendi kurumunun Sahip ve Satış kullanıcılarını seçebilir.
   - Ret ve "bulunamadı" denemeleri olay kaydına düşer.
-- [ ] AC-7 — Durumlar: Requirement 5'teki üç geçiş çalışır; diğer bütün geçiş denemeleri reddedilir ve teklif değişmez. Geçerliliği dün biten teklif gönderildi olarak işaretlenemez, bugün biten işaretlenir.
-- [ ] AC-8 — Taslak: TASLAK teklifin alanları değişir ve sürüm R0 kalır. Gönderildikten sonra aynı istek reddedilir ve hiçbir alan değişmez.
-- [ ] AC-9 — Revizyon: gönderilmiş teklife eklenen sürüm R1 olur, durum REVİZYONDA'ya geçer, geçerli tutar R1'inkidir; ikinci revizyon R2 olur. R0 ve R1'in tutarı, notu ve tarihi aynen kalır. Notsuz revizyon ve taslağa revizyon reddedilir.
-- [ ] AC-10 — Liste ve toplam: satırlar Requirement 8'deki alanlarla ve sırayla görünür.
+- [x] AC-7 — Durumlar: Requirement 5'teki üç geçiş çalışır; diğer bütün geçiş denemeleri reddedilir ve teklif değişmez. Geçerliliği dün biten teklif gönderildi olarak işaretlenemez, bugün biten işaretlenir.
+- [x] AC-8 — Taslak: TASLAK teklifin alanları değişir ve sürüm R0 kalır. Gönderildikten sonra aynı istek reddedilir ve hiçbir alan değişmez.
+- [x] AC-9 — Revizyon: gönderilmiş teklife eklenen sürüm R1 olur, durum REVİZYONDA'ya geçer, geçerli tutar R1'inkidir; ikinci revizyon R2 olur. R0 ve R1'in tutarı, notu ve tarihi aynen kalır. Notsuz revizyon ve taslağa revizyon reddedilir.
+- [x] AC-10 — Liste ve toplam: satırlar Requirement 8'deki alanlarla ve sırayla görünür.
   - Toplam, kullanıcının gördüğü açık tekliflerin son sürüm tutarlarının kuruşu kuruşuna toplamıdır; Satış'ta yalnız kendi teklifleri sayılır.
   - 51 teklifte 50'si görünür, "Daha fazla göster" 51.'yi ekler; toplam ve sayı 51'i kapsar.
   - Durum ve sorumlu filtresi birlikte çalışır ve toplamı değiştirmez.
-- [ ] AC-11 — Yaş ve süre: sahte saatle, Europe/Istanbul gece yarısının bir an öncesi ve sonrası için yaş ve "Süresi doldu" doğrulanır; revizyon yaşı değiştirmez.
-- [ ] AC-12 — Eşzamanlılık: aynı teklifin eski haline dayanan ikinci değişiklik (düzenleme, gönderme, revizyon) reddedilir, hiçbir şey yazmaz ve ekranda çakışma uyarısı çıkar; "Güncel hali yükle" son hali getirir.
-- [ ] AC-13 — İz: açılış, düzenleme, geçiş ve revizyon olay kaydında Requirement 12'deki alanlarla bulunur; unvan, başlık, not ve tutar bulunmaz. Kayıt yazılamazsa değişiklik de yazılmaz.
-- [ ] AC-14 — Ekran durumları: User experience'taki her durum (liste, seçili teklif, revizyon formu, boş, filtre sonucu boş, yükleniyor, hata, bulunamadı, çakışma, yetki yok; formda müşteri arama, hatalı alanlar, kaydediliyor, kaydedilemedi) metinleri ve düğmeleriyle görünür. Teklif adresi doğrudan açılır. Menüde "Teklif Hattı" artık bağlantıdır. Karne kartı "Yakında" yazar.
-- [ ] AC-15 — Erişilebilirlik: teklif açma, gönderme ve revizyon yalnız klavyeyle tamamlanır; odak ilk hatalı alana gider; hata ve çakışma duyurulur; tablonun açıklaması ve başlıkları vardır; 390 px genişlikte sayfa yatay kaymaz.
-- [ ] AC-16 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir; her test adımı sıfırdan fazla test koşturur; residue temizdir (fast + full).
+- [x] AC-11 — Yaş ve süre: sahte saatle, Europe/Istanbul gece yarısının bir an öncesi ve sonrası için yaş ve "Süresi doldu" doğrulanır; revizyon yaşı değiştirmez.
+- [x] AC-12 — Eşzamanlılık: aynı teklifin eski haline dayanan ikinci değişiklik (düzenleme, gönderme, revizyon) reddedilir, hiçbir şey yazmaz ve ekranda çakışma uyarısı çıkar; "Güncel hali yükle" son hali getirir.
+- [x] AC-13 — İz: açılış, düzenleme, geçiş ve revizyon olay kaydında Requirement 12'deki alanlarla bulunur; unvan, başlık, not ve tutar bulunmaz. Kayıt yazılamazsa değişiklik de yazılmaz.
+- [x] AC-14 — Ekran durumları: User experience'taki her durum (liste, seçili teklif, revizyon formu, boş, filtre sonucu boş, yükleniyor, hata, bulunamadı, çakışma, yetki yok; formda müşteri arama, hatalı alanlar, kaydediliyor, kaydedilemedi) metinleri ve düğmeleriyle görünür. Teklif adresi doğrudan açılır. Menüde "Teklif Hattı" artık bağlantıdır. Karne kartı "Yakında" yazar.
+- [x] AC-15 — Erişilebilirlik: teklif açma, gönderme ve revizyon yalnız klavyeyle tamamlanır; odak ilk hatalı alana gider; hata ve çakışma duyurulur; tablonun açıklaması ve başlıkları vardır; 390 px genişlikte sayfa yatay kaymaz.
+- [x] AC-16 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir; her test adımı sıfırdan fazla test koşturur; residue temizdir (fast + full).
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
