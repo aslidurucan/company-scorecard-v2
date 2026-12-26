@@ -44,7 +44,7 @@ public class SessionLifetimeTests(ApiFactory factory) : IClassFixture<ApiFactory
         body.Profile.Name.ShouldBe("Selim Boreas");
         body.Profile.Role.ShouldBe("Sahip");
         body.Profile.OrganizationName.ShouldBe("Boreas Mühendislik");
-        body.Profile.Permissions.ShouldBe(["expenses.read", "jobs.read", "quotes.read", "scorecard.read", "targets.write", "users.read"]);
+        body.Profile.Permissions.ShouldBe(["expenses.read", "jobs.read", "quotes.read", "quotes.write", "scorecard.read", "targets.write", "users.read"]);
         refresh.RefreshToken().ShouldNotBe(refreshToken);
         scorecard.StatusCode.ShouldBe(HttpStatusCode.OK);
     }

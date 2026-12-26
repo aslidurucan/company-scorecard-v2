@@ -14,8 +14,9 @@ public static class RolePermissions
         [
             Permission.ScorecardRead, Permission.UsersRead, Permission.QuotesRead,
             Permission.JobsRead, Permission.ExpensesRead, Permission.TargetsWrite,
+            Permission.QuotesWrite,
         ]),
-        [Role.Satis] = FrozenSet.ToFrozenSet([Permission.ScorecardRead, Permission.QuotesRead, Permission.JobsRead]),
+        [Role.Satis] = FrozenSet.ToFrozenSet([Permission.ScorecardRead, Permission.QuotesRead, Permission.JobsRead, Permission.QuotesWrite]),
         [Role.Finans] = FrozenSet.ToFrozenSet([Permission.ScorecardRead, Permission.QuotesRead, Permission.JobsRead, Permission.ExpensesRead]),
         [Role.Goruntuleyici] = FrozenSet.ToFrozenSet([Permission.ScorecardRead]),
     }.ToFrozenDictionary();
