@@ -23,6 +23,15 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
         ["GET /api/scorecard"] = new[] { 200, 200, 200, 200 },          // Karne: okuma, all roles
         ["GET /api/users"] = new[] { 200, 403, 403, 403 },               // Ayarlar / Kullanıcılar: Sahip okuma
         ["GET /api/users/{id}"] = new[] { 200, 403, 403, 403 },
+        // Spec 0004, AC-6: Teklif. Sahip and Satış read and write, Finans reads, Görüntüleyici has nothing.
+        ["GET /api/quotes"] = new[] { 200, 200, 200, 403 },
+        ["GET /api/quotes/owners"] = new[] { 200, 200, 200, 403 },
+        ["GET /api/quotes/{id}"] = new[] { 200, 200, 200, 403 },
+        ["POST /api/quotes"] = new[] { 201, 201, 403, 403 },
+        ["PUT /api/quotes/{id}/draft"] = new[] { 200, 200, 403, 403 },
+        ["POST /api/quotes/{id}/send"] = new[] { 200, 200, 403, 403 },
+        ["POST /api/quotes/{id}/revisions"] = new[] { 200, 200, 403, 403 },
+        ["GET /api/customers"] = new[] { 200, 200, 403, 403 },
         ["POST /api/auth/login"] = Anonymous,
         ["POST /api/auth/refresh"] = Anonymous,
         ["POST /api/auth/logout"] = Anonymous,
@@ -45,6 +54,7 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
     {
         var ownUser = await factory.UserIdAsync("goruntuleyici@boreas.test");
         using var client = factory.CreateApiClient();
+        var satis = await client.TokenAsync("satis@boreas.test");
         var actual = new List<string>();
         var expected = new List<string>();
         foreach (var (role, index) in Roles.Select((role, index) => (role, index)))
@@ -52,14 +62,27 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
             var (token, _, _) = await client.SignInAsync($"{role}@boreas.test");
             foreach (var endpoint in Endpoints().Where(key => Expected.GetValueOrDefault(key) is int[]))
             {
-                var path = endpoint.Split(' ')[1].Replace("{id}", ownUser.ToString(), StringComparison.Ordinal);
-                using var response = await client.GetAsync(path, token);
+                using var response = endpoint.Contains("/api/quotes", StringComparison.Ordinal)
+                    ? await SendQuoteRequestAsync(client, endpoint, token, satis)
+                    : await client.GetAsync(endpoint.Split(' ')[1].Replace("{id}", ownUser.ToString(), StringComparison.Ordinal), token);
                 actual.Add($"{role} {endpoint} → {(int)response.StatusCode}");
                 expected.Add($"{role} {endpoint} → {((int[])Expected[endpoint])[index]}");
             }
         }
 
         actual.ShouldBe(expected);
+    }
+
+    /// <summary>
+    /// A fresh quote of the Satış user's, in the state the endpoint needs: every role that may use the function sees
+    /// it, so the answer is the matrix's and not a 404 or 409 of the data.
+    /// </summary>
+    private static async Task<HttpResponseMessage> SendQuoteRequestAsync(HttpClient client, string endpoint, string token, string satis)
+    {
+        var (method, path) = (new HttpMethod(endpoint.Split(' ')[0]), endpoint.Split(' ')[1]);
+        var quote = path.EndsWith("/revisions", StringComparison.Ordinal) ? await client.SentAsync(satis) : await client.OpenedAsync(satis);
+        object? body = method == HttpMethod.Get ? null : new QuotesApi.Form { Version = quote.Version, Note = "not" };
+        return await client.SendJsonAsync(method, path.Replace("{id}", quote.Id.ToString(), StringComparison.Ordinal), body, token);
     }
 
     private List<string> Endpoints()
