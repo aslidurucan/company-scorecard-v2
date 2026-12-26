@@ -1,8 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { callsTo, deferred, json, problem, profileOf, renderWithAuth, signedIn, type RoleName, type Route } from '../test/auth';
-import { doruk, draft, listOf, ownersOfSatis, quoteRoutes, rows, vega } from '../test/quotes';
+import { doruk, draft, listOf, ownersOfSatis, quoteRoutes, rows, vega, vegaDetail } from '../test/quotes';
 import { QuotesPage } from './QuotesPage';
 
 const as = (role: RoleName, name?: string): Record<string, Route> => ({ '/api/auth/refresh': () => signedIn('access-1', profileOf(role, name)) });
@@ -156,6 +156,27 @@ describe('QuotesPage (spec 0004)', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Teklif bulunamadı' })).toBeInTheDocument();
     expect(screen.getByText('Aradığınız teklif yok ya da erişiminiz dışında.')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: draft.title })).toBeInTheDocument();
+    expect(callsTo(fetchMock, '/api/quotes')).toHaveLength(1);
+  });
+
+  it('kayıt sürerken filtre değişirse liste yeni filtreyle tazelenir (review round 1, L-1)', async () => {
+    const user = userEvent.setup();
+    const answer = deferred<Response>();
+    const { fetchMock } = show(
+      {
+        '/api/quotes/q-41': () => json(200, vegaDetail),
+        '/api/quotes/q-41/send': () => answer.promise,
+        '/api/quotes?status=GONDERILDI': () => json(200, listOf([doruk], { count: 3 })),
+      },
+      'q-41',
+    );
+    await user.click(await screen.findByRole('button', { name: 'Gönderildi olarak işaretle' }));
+    await user.selectOptions(screen.getByLabelText('Durum'), 'Gönderildi');
+    await screen.findByRole('link', { name: doruk.title });
+
+    answer.resolve(json(200, { id: 'q-41', number: 'TKF-2026-041', version: 6 }));
+
+    await waitFor(() => expect(callsTo(fetchMock, '/api/quotes?status=GONDERILDI')).toHaveLength(2));
     expect(callsTo(fetchMock, '/api/quotes')).toHaveLength(1);
   });
 

@@ -123,6 +123,41 @@ describe('QuoteDetail (spec 0004)', () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
+  it('güncel hal okunurken düğmeler kapalı; eski tutarla revizyon formu açılamaz (AC-12; review round 1, M-1)', async () => {
+    const user = userEvent.setup();
+    const second = deferred<Response>();
+    const reads = [json(200, vegaDetail), second.promise];
+    show(vegaDetail, {
+      '/api/quotes/q-41': () => reads.shift()!,
+      '/api/quotes/q-41/send': () => problem(409, 'urn:scorecard:quotes:stale'),
+    });
+    await user.click(within(await panel()).getByRole('button', { name: SEND }));
+    await user.click(await screen.findByRole('button', { name: 'Güncel hali yükle' }));
+
+    expect(screen.getByRole('button', { name: SEND })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Teklif yükleniyor…');
+    await user.click(screen.getByRole('button', { name: 'Revizyon ekle' }));
+    expect(screen.queryByRole('region', { name: 'Revizyon ekle' })).toBeNull();
+
+    second.resolve(json(200, { ...vegaDetail, version: 6, revisions: [{ ...vegaDetail.revisions[0]!, number: 3, amount: '410000.00' }, ...vegaDetail.revisions] }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Revizyon ekle' })).toBeEnabled());
+    expect(screen.queryByRole('status')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Revizyon ekle' }));
+    expect(screen.getByLabelText('Tutar (₺, KDV hariç)')).toHaveValue('410.000');
+  });
+
+  it('gönderirken ekrandan ayrılınca da liste tazelenir (review round 1, L-1)', async () => {
+    const user = userEvent.setup();
+    const answer = deferred<Response>();
+    const { onChanged, unmount } = show(vegaDetail, { '/api/quotes/q-41/send': () => answer.promise });
+    await user.click(within(await panel()).getByRole('button', { name: SEND }));
+
+    unmount();
+    answer.resolve(json(200, { id: 'q-41', number: 'TKF-2026-041', version: 6 }));
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+  });
+
   it('hata → Tekrar dene', async () => {
     const user = userEvent.setup();
     const answers = [problem(500, 'x'), json(200, vegaDetail)];

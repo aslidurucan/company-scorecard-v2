@@ -92,6 +92,9 @@ describe('QuoteFormPage (spec 0004)', () => {
 
     expect(screen.getByRole('button', { name: 'Kaydediliyor…' })).toBeDisabled();
     expect(callsTo(fetchMock, '/api/quotes')).toHaveLength(1);
+    // Leaving now would hide that the draft was opened (review round 1, L-1).
+    expect(screen.queryByRole('link', { name: 'Vazgeç' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Vazgeç' })).toBeDisabled();
   });
 
   it('hatalı alanlar: her hata alanın yanında, odak ilkinde, girilenler durur (AC-2, AC-15)', async () => {
@@ -171,6 +174,7 @@ describe('QuoteFormPage (spec 0004)', () => {
     await user.click(within(alert).getByRole('button', { name: 'Güncel hali yükle' }));
 
     await waitFor(() => expect(screen.getByLabelText('Başlık')).toHaveValue('Yeni başlık'));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus(); // review round 1, L-2
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { t } from '../strings.tr';
-import type { FieldErrors, QuoteField } from './quotesApi';
+import type { FieldErrors, QuoteField, SaveAnswer } from './quotesApi';
 
 /** The text beside a refused field: what to do, not what went wrong (spec 0004, Req 1). */
 export function errorText(errors: FieldErrors, field: QuoteField): string | undefined {
@@ -79,9 +79,10 @@ export function useFocusOnError(errors: FieldErrors) {
 
 /**
  * One change at a time: a second click while the first is on its way sends nothing (AC-1), also before the button
- * has re-rendered as disabled. An answer that comes after the user left the screen is dropped.
+ * has re-rendered as disabled. After the user left the screen the answer is no longer shown there, but
+ * `onSaved` still runs, so the list learns of the change.
  */
-export function useSave<T>(onAnswer: (answer: T) => void) {
+export function useSave(onAnswer: (answer: SaveAnswer) => void, onSaved?: () => void) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const busyRef = useRef(false);
@@ -95,13 +96,14 @@ export function useSave<T>(onAnswer: (answer: T) => void) {
   }, []);
 
   const run = useCallback(
-    async (send: () => Promise<T>) => {
+    async (send: () => Promise<SaveAnswer>) => {
       if (busyRef.current) return;
       busyRef.current = true;
       setPending(true);
       setFailed(false);
       try {
         const answer = await send();
+        if (answer.kind === 'ok') onSaved?.();
         if (mountedRef.current) onAnswer(answer);
       } catch {
         setFailed(true);
@@ -110,7 +112,7 @@ export function useSave<T>(onAnswer: (answer: T) => void) {
         setPending(false);
       }
     },
-    [onAnswer],
+    [onAnswer, onSaved],
   );
 
   return { pending, failed, run };

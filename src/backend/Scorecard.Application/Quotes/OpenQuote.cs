@@ -4,7 +4,6 @@ using Scorecard.Application.Common;
 using Scorecard.Application.Customers.Contracts;
 using Scorecard.Application.Identity.Contracts;
 using Scorecard.Domain.Common;
-using Scorecard.Domain.Customers;
 using Scorecard.Domain.Identity;
 using Scorecard.Domain.Quotes;
 
@@ -69,7 +68,7 @@ public sealed class QuoteInputReader(ICustomerCatalog customers, IOrganizationMe
         var title = errors.Text(QuoteFields.Title, input.Title, Quote.TitleMaxLength, required: true);
         var customerId = await ReadCustomerAsync(input.CustomerId, errors, cancellationToken);
         var customerTitle = string.IsNullOrWhiteSpace(input.CustomerId)
-            ? errors.Text(QuoteFields.Customer, input.CustomerTitle, Customer.TitleMaxLength, required: true)
+            ? errors.Text(QuoteFields.Customer, input.CustomerTitle, CustomerTitles.MaxLength, required: true)
             : null;
         var ownerId = await ReadOwnerAsync(input.OwnerId, access, currentOwner, errors, cancellationToken);
         var terms = QuoteTerms.Read(input.Amount, input.ValidUntil, input.Note, noteRequired: false, today, errors);

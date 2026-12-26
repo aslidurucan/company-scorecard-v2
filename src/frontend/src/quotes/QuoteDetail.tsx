@@ -20,6 +20,8 @@ interface QuoteDetailProps {
 export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
   const { client } = useAuth();
   const [state, setState] = useState<State>({ kind: 'loading' });
+  /** The quote on the screen is being read again: nothing may be changed from the old one (Req 11). */
+  const [rereading, setRereading] = useState(false);
   const [revising, setRevising] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [refused, setRefused] = useState(false);
@@ -30,6 +32,7 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
     fetchQuote(client, id).then(
       (answer) => {
         if (!active) return;
+        setRereading(false);
         if (answer.kind === 'ok') setState({ kind: 'ready', quote: answer.data });
         else setState({ kind: answer.kind === 'not-found' ? 'not-found' : 'error' });
       },
@@ -47,8 +50,8 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
     setRefused(false);
     setRevising(false);
     headingRef.current?.focus(); // the button that was pressed goes away
+    setRereading(true);
     load();
-    onChanged();
   };
 
   const onAnswer = (answer: SaveAnswer) => {
@@ -57,7 +60,7 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
     else if (answer.kind === 'invalid') setRefused(true);
     else setState({ kind: answer.kind === 'not-found' ? 'not-found' : 'error' });
   };
-  const { pending, failed, run } = useSave<SaveAnswer>(onAnswer);
+  const { pending, failed, run } = useSave(onAnswer, onChanged);
 
   if (state.kind === 'loading') {
     return (
@@ -107,7 +110,12 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
   const canSend = quote.actions.includes('send');
   return (
     <>
-      <section aria-label={t.quotes.detailLabel} className="panel quote-detail">
+      <section aria-label={t.quotes.detailLabel} className="panel quote-detail" aria-busy={rereading}>
+        {rereading && (
+          <p role="status" className="hint">
+            {t.quotes.detailLoading}
+          </p>
+        )}
         <div>
           <p className="quote-number">{t.quotes.numberAndRevision(quote.number, current.number)}</p>
           <h2 ref={headingRef} tabIndex={-1}>
@@ -134,7 +142,7 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
               </AppLink>
             )}
             {quote.actions.includes('revise') && (
-              <button type="button" className="secondary-button" onClick={() => setRevising(true)}>
+              <button type="button" className="secondary-button" disabled={pending || rereading} onClick={() => setRevising(true)}>
                 {t.quotes.revise}
               </button>
             )}
@@ -142,7 +150,7 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
               <button
                 type="button"
                 className="primary-button"
-                disabled={pending}
+                disabled={pending || rereading}
                 onClick={() => {
                   setRefused(false);
                   void run(() => sendQuote(client, quote.id, quote.version));
@@ -165,11 +173,19 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
           </p>
         )}
       </section>
-      {conflict && <ConflictAlert onReload={reload} />}
+      {conflict && (
+        <ConflictAlert
+          onReload={() => {
+            reload();
+            onChanged();
+          }}
+        />
+      )}
       {revising && (
         <RevisionForm
           quote={quote}
           onAnswer={onAnswer}
+          onSaved={onChanged}
           onCancel={() => {
             setRevising(false);
             headingRef.current?.focus();

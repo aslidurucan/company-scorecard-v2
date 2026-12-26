@@ -164,10 +164,15 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
     );
   };
 
-  const refresh = () => {
+  // A change may be answered after the filter moved on: refresh reads what is on the screen now.
+  const shownRef = useRef({ filter, rows: 0 });
+  useEffect(() => {
+    shownRef.current = { filter, rows: loaded?.list.items.length ?? 0 };
+  }, [filter, loaded]);
+  const refresh = useCallback(() => {
     setMore('idle');
-    load(filter, loaded?.list.items.length ?? 0);
-  };
+    load(shownRef.current.filter, shownRef.current.rows);
+  }, [load]);
 
   if (phase === 'forbidden') {
     return (

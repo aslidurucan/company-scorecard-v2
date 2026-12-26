@@ -178,15 +178,7 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "customers");
 
-            migrationBuilder.AlterColumn<string>(
-                name: "ip",
-                table: "event_log",
-                type: "text",
-                nullable: false,
-                defaultValue: "",
-                oldClrType: typeof(string),
-                oldType: "text",
-                oldNullable: true);
+            // event_log.ip stays nullable: quote events have none, and the table accepts no UPDATE to fill it.
         }
     }
 }

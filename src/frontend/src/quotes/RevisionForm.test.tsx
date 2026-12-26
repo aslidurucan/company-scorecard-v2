@@ -1,9 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
-import { callsTo, json, problem, renderWithAuth, type Route } from '../test/auth';
+import { describe, expect, it, vi } from 'vitest';
+import { callsTo, createTestClient, deferred, json, problem, renderWithAuth, type Route } from '../test/auth';
 import { bodyOf, refusedFields, sentDetail, vegaDetail } from '../test/quotes';
+import { AuthProvider } from '../auth/AuthProvider';
 import { QuoteDetail } from './QuoteDetail';
+import { RevisionForm } from './RevisionForm';
 
 const PATH = '/api/quotes/q-41/revisions';
 
@@ -65,6 +67,32 @@ describe('RevisionForm (spec 0004, Req 7)', () => {
     expect(note).toBeInvalid();
     expect(note).toHaveAccessibleDescription('Bu sürümde ne değiştiğini yazın.');
     expect(amount).toHaveValue('380.000');
+  });
+
+  it('formu dolduran sürüm gönderilir, sonradan değişen değil (AC-12; review round 1, M-1)', async () => {
+    const user = userEvent.setup();
+    const { client, fetchMock } = createTestClient({ routes: { [PATH]: () => problem(409, 'urn:scorecard:quotes:stale') } });
+    const form = (quote: typeof sentDetail) => (
+      <AuthProvider client={client}>
+        <RevisionForm quote={quote} onAnswer={vi.fn()} onSaved={vi.fn()} onCancel={vi.fn()} />
+      </AuthProvider>
+    );
+    const view = render(form(sentDetail));
+    view.rerender(form({ ...sentDetail, version: 9, revisions: [{ ...sentDetail.revisions[0]!, number: 3 }, ...sentDetail.revisions] }));
+
+    expect(screen.getByRole('heading', { name: 'Yeni sürüm: R3' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Revizyonu kaydet' }));
+    await waitFor(() => expect(callsTo(fetchMock, PATH)).toHaveLength(1));
+    expect(bodyOf(callsTo(fetchMock, PATH)[0]![1])).toMatchObject({ version: 6 });
+  });
+
+  it('kayıt sürerken Vazgeç kapalı (review round 1, L-1)', async () => {
+    const { user, form } = await openForm({ [PATH]: () => deferred<Response>().promise });
+
+    await user.click(form.getByRole('button', { name: 'Revizyonu kaydet' }));
+
+    expect(form.getByRole('button', { name: 'Kaydediliyor…' })).toBeDisabled();
+    expect(form.getByRole('button', { name: 'Vazgeç' })).toBeDisabled();
   });
 
   it('Vazgeç formu kapatır, istek gitmez', async () => {

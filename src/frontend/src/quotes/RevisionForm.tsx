@@ -9,12 +9,16 @@ interface RevisionFormProps {
   quote: QuoteDetail;
   /** Every answer but "these fields are wrong", which the form shows itself. */
   onAnswer: (answer: Exclude<SaveAnswer, { kind: 'invalid' }>) => void;
+  /** The revision is kept, whether or not this form is still on the screen. */
+  onSaved: () => void;
   onCancel: () => void;
 }
 
 /** "Revizyon ekle" (spec 0004, Req 7): starts from the current amount and validity; the note is always new. */
-export function RevisionForm({ quote, onAnswer, onCancel }: RevisionFormProps) {
+export function RevisionForm({ quote: latest, onAnswer, onSaved, onCancel }: RevisionFormProps) {
   const { client } = useAuth();
+  // The version sent is the one the fields were filled from: a later one would hide a change from the server (Req 11).
+  const [quote] = useState(latest);
   const current = quote.revisions[0]!;
   const [amount, setAmount] = useState(() => toTypedAmount(current.amount));
   const [validUntil, setValidUntil] = useState(current.validUntil);
@@ -22,8 +26,9 @@ export function RevisionForm({ quote, onAnswer, onCancel }: RevisionFormProps) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const form = useFocusOnError(errors);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const { pending, failed, run } = useSave<SaveAnswer>((answer) =>
-    answer.kind === 'invalid' ? setErrors(answer.errors) : onAnswer(answer),
+  const { pending, failed, run } = useSave(
+    (answer) => (answer.kind === 'invalid' ? setErrors(answer.errors) : onAnswer(answer)),
+    onSaved,
   );
 
   useEffect(() => headingRef.current?.focus(), []);
@@ -53,7 +58,7 @@ export function RevisionForm({ quote, onAnswer, onCancel }: RevisionFormProps) {
           <button type="submit" className="primary-button" disabled={pending}>
             {pending ? t.quotes.saving : t.quotes.saveRevision}
           </button>
-          <button type="button" className="secondary-button" onClick={onCancel}>
+          <button type="button" className="secondary-button" disabled={pending} onClick={onCancel}>
             {t.quotes.cancel}
           </button>
         </div>

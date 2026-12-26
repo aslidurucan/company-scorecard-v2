@@ -80,6 +80,7 @@ Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnı
 - JwtBearer `ClockSkew` varsayılanı 5 dakikadır: 15 dakikalık anahtar 20 dakika yaşar. `TimeSpan.Zero` verilir. IdentityModel 8.19.2'de `TokenValidationParameters.TimeProvider` public değildir; süre `LifetimeValidator` ile `TimeProvider`'dan doğrulanır (plan 0002, A-2) — from spec 0002, 2026-12-20
 - Sıra numarası ve tekil unvan satır kilidiyle değil tekil dizinle korunur: komut `IUnitOfWork.ExecuteWithRetryAsync` içinde çalışır, çakışmada iş temiz bir izleyiciyle baştan koşar. İş, dışarıda okunmuş bir varlığı kullanırsa ya da kendisi yan etki üretirse yeniden deneme onu bozar — from spec 0004, 2026-12-26
 - Teklifi değiştiren her komut önce `quotes` satırını `SaveAsync` ile kaydeder, revizyona ondan sonra dokunur. İkisi tek kayda girerse EF revizyonu önce yazabilir; yarışan istek 409 yerine başka bir hata alır (plan 0004, A-1) — from spec 0004, 2026-12-26
+- `const` ile modüller arası bağımlılık derlemede değere dönüşür, mimari testi görmez; paylaşılan sınır `Contracts` altında durur (ör. `CustomerTitles.MaxLength`) — from spec 0004, 2026-12-26
 
 ## Enforced by tooling
 Spec 0001 (walking skeleton) ile etkin; `./scripts/check --fast` hepsini koşar:

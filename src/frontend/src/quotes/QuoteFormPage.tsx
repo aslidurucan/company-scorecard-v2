@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AppLink } from '../AppLink';
 import { useAuth } from '../auth/AuthProvider';
 import type { AuthClient } from '../auth/authClient';
@@ -50,7 +50,7 @@ function QuoteForm({ draft, owners, onAnswer }: QuoteFormProps) {
   const [ownerId, setOwnerId] = useState(draft?.ownerId ?? owners[0]?.id ?? null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const form = useFocusOnError(errors);
-  const { pending, failed, run } = useSave<SaveAnswer>((answer) =>
+  const { pending, failed, run } = useSave((answer) =>
     answer.kind === 'invalid' ? setErrors(answer.errors) : onAnswer(answer),
   );
 
@@ -102,9 +102,15 @@ function QuoteForm({ draft, owners, onAnswer }: QuoteFormProps) {
         <button type="submit" className="primary-button" disabled={pending}>
           {pending ? t.quotes.saving : t.quotes.saveDraft}
         </button>
-        <AppLink className="secondary-button" to={draft ? quotePath(draft.id) : QUOTES_PATH}>
-          {t.quotes.cancel}
-        </AppLink>
+        {pending ? (
+          <button type="button" className="secondary-button" disabled>
+            {t.quotes.cancel}
+          </button>
+        ) : (
+          <AppLink className="secondary-button" to={draft ? quotePath(draft.id) : QUOTES_PATH}>
+            {t.quotes.cancel}
+          </AppLink>
+        )}
       </div>
     </form>
   );
@@ -115,6 +121,8 @@ export function QuoteFormPage({ id }: { id: string | null }) {
   const { client } = useAuth();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [conflict, setConflict] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const reloadedRef = useRef(false);
 
   const load = useCallback(() => {
     let active = true;
@@ -134,7 +142,15 @@ export function QuoteFormPage({ id }: { id: string | null }) {
 
   useEffect(() => load(), [load]);
 
+  // The button that was pressed goes away with its alert: focus moves to the form's heading.
+  useEffect(() => {
+    if (!reloadedRef.current) return;
+    reloadedRef.current = false;
+    headingRef.current?.focus();
+  }, [state.kind]);
+
   const reload = () => {
+    reloadedRef.current = true;
     setConflict(false);
     setState({ kind: 'loading' });
     load();
@@ -173,7 +189,9 @@ export function QuoteFormPage({ id }: { id: string | null }) {
       {(state.kind === 'loading' || state.kind === 'ready') && (
         <section className="panel form-panel" aria-busy={state.kind === 'loading'}>
           <div className="page-heading">
-            <h1>{draft ? t.quotes.editTitle(draft.number) : id === null ? t.quotes.newTitle : t.quotes.editTitleLoading}</h1>
+            <h1 ref={headingRef} tabIndex={-1}>
+              {draft ? t.quotes.editTitle(draft.number) : id === null ? t.quotes.newTitle : t.quotes.editTitleLoading}
+            </h1>
             <p className="muted">{id === null ? t.quotes.newSubtitle : t.quotes.editSubtitle}</p>
           </div>
           {state.kind === 'loading' ? (
