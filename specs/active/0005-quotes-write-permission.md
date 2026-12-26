@@ -1,6 +1,6 @@
 # Spec 0005 — Teklif yazma izni (mini)
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0005-plan.md`
 - Self-critique: done
