@@ -129,3 +129,57 @@ h1, h2, p { margin: 0; }
 .detail-list { margin: 0; display: grid; grid-template-columns: 120px 1fr; gap: 10px 16px; font-size: 14px; }
 .detail-list dt { color: var(--muted); }
 .detail-list dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Spec 0004: Teklif Hattı and the quote form (mockups "Teklif Hattı", "Teklif formu"). */
+.heading-row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; }
+.notice-box h2, .quote-detail h2 { font-size: 18px; overflow-wrap: anywhere; }
+.strong { font-weight: 600; }
+.hint { font-size: 12px; color: var(--muted-dark); }
+.filters { display: flex; flex-wrap: wrap; gap: 12px 16px; }
+.filters .form-field { width: 200px; }
+.split { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.split-list { flex: 3 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.split-list .table-box { width: 100%; max-width: none; }
+.split-detail { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.quotes-table { min-width: 700px; }
+.data-table.quotes-table th { padding: 12px 16px; }
+.data-table.quotes-table td { padding: 8px 16px; height: 56px; white-space: normal; overflow-wrap: anywhere; }
+.data-table .cell-number { text-align: right; }
+.data-table.quotes-table td.cell-number { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row-selected { background: #eff6ff; }
+.row-meta { font-size: 12px; color: var(--muted-dark); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; white-space: nowrap; }
+.chip-taslak { background: #e2e8f0; color: #334155; }
+.chip-gonderildi { background: #e0f2fe; color: #075985; }
+.chip-revizyonda { background: #fef3c7; color: #92400e; }
+.chip-expired { background: #fef2f2; color: var(--error); }
+.no-match { padding: 32px 20px; font-size: 14px; color: var(--muted-dark); }
+.link-button { min-height: 44px; border: 0; background: none; color: var(--blue); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.secondary-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid #94a3b8; border-radius: 8px; background: #fff; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.secondary-button:disabled { opacity: 0.7; cursor: default; }
+.button-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.quote-detail { display: flex; flex-direction: column; gap: 14px; }
+.quote-number { font-size: 12px; font-weight: 600; color: var(--muted-dark); }
+.alert-box { background: #fff; border: 1px solid #fecaca; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--error); }
+.history-title { margin: 0 0 4px; font-size: 14px; }
+.history { list-style: none; margin: 0 0 8px; padding: 0; }
+.history li { display: grid; grid-template-columns: 36px 1fr; gap: 8px; padding: 10px 0; border-top: 1px solid #f1f5f9; font-size: 14px; }
+.history-number { font-weight: 700; color: #1d4ed8; }
+.history-text { overflow-wrap: anywhere; white-space: pre-line; }
+.form-panel { max-width: 640px; padding: 28px; display: flex; flex-direction: column; gap: 18px; }
+.form-panel h1 { font-size: 20px; overflow-wrap: anywhere; }
+.form { display: flex; flex-direction: column; gap: 18px; }
+.form-title { margin: 0; font-size: 16px; }
+.form-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.form-label { font-size: 13px; font-weight: 600; }
+.form-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 18px; }
+.field { background: #fff; }
+.field-note { padding: 10px 12px; resize: vertical; }
+.field-error { font-size: 13px; color: var(--error); }
+.form-alert { padding: 12px 14px; border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2; color: var(--error); font-size: 14px; }
+.options { list-style: none; margin: 0; padding: 4px 0; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 20px rgb(15 23 42 / 12%); font-size: 14px; }
+.option { display: flex; align-items: center; min-height: 44px; padding: 0 12px; cursor: pointer; overflow-wrap: anywhere; }
+.option[aria-selected='true'] { background: #eff6ff; }
+.option-new { color: #1d4ed8; font-weight: 600; }
+.option-new:not(:first-child) { border-top: 1px solid var(--line); }

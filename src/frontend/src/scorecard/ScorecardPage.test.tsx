@@ -40,7 +40,7 @@ describe('ScorecardPage', () => {
 
     const cards: Array<[string, string]> = [
       ['ÇEYREK HEDEFİ → GERÇEKLEŞEN', 'Henüz hedef girilmedi'],
-      ['AÇIK TEKLİF HATTI', 'Henüz teklif yok'],
+      ['AÇIK TEKLİF HATTI', 'Yakında'], // spec 0004 Req 14: the real total comes with a later spec
       ['BU AY GELİR − GİDER', 'Henüz tahsilat veya gider yok'],
       ['GECİKEN TAHSİLAT', 'Geciken tahsilat yok'],
     ];
@@ -123,6 +123,8 @@ describe('ScorecardPage', () => {
 
     await user.tab();
     expect(screen.getByRole('link', { name: 'Karne' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Teklif Hattı' })).toHaveFocus(); // spec 0004 AC-14: a link now
     await user.tab();
     expect(screen.getByRole('link', { name: 'Ayarlar' })).toHaveFocus(); // spec 0003 Req 7: Sahip's Ayarlar is a link
     await user.tab();

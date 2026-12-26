@@ -18,12 +18,9 @@ public sealed record ScorecardDto(string Period, bool HasData, string Organizati
 public sealed class GetScorecardHandler(TimeProvider clock, ICurrentPrincipal principal, IOrganizationDirectory organizations)
     : IQueryHandler<GetScorecardQuery, ScorecardDto>
 {
-    /// <summary>Organization time zone default (docs/conventions.md, Data rules).</summary>
-    public static readonly TimeZoneInfo DefaultZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
-
     public async ValueTask<ScorecardDto> Handle(GetScorecardQuery query, CancellationToken cancellationToken)
     {
-        var quarter = Quarter.From(clock.GetUtcNow(), DefaultZone);
+        var quarter = Quarter.From(clock.GetUtcNow(), OrganizationCalendar.Zone);
         var organizationName = await organizations.GetNameAsync(principal.OrganizationId, cancellationToken) ?? string.Empty;
         return new ScorecardDto(quarter.Label, HasData: false, organizationName);
     }

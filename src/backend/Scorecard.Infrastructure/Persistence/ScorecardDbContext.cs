@@ -1,9 +1,12 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Npgsql;
 using Scorecard.Application.Common;
 using Scorecard.Domain.Common;
+using Scorecard.Domain.Customers;
 using Scorecard.Domain.Identity;
+using Scorecard.Domain.Quotes;
 using Scorecard.Infrastructure.Audit;
 using Scorecard.Infrastructure.Identity;
 
@@ -21,6 +24,13 @@ public sealed class ScorecardDbContext(
     ITenantContext tenant,
     TenantSystemScope systemScope) : DbContext(options), IUnitOfWork
 {
+    public const int MaxAttempts = 20;
+
+    private const string UniqueViolation = "23505";
+    private const string CustomerTitleIndex = "ux_customers_organization_id_normalized_title";
+    private const string QuoteNumberIndex = "ux_quotes_organization_id_year_sequence";
+    private const string RevisionNumberIndex = "ux_quote_revisions_quote_id_number";
+
     public DbSet<Organization> Organizations => Set<Organization>();
 
     public DbSet<User> Users => Set<User>();
@@ -30,6 +40,12 @@ public sealed class ScorecardDbContext(
     public DbSet<RefreshTokenRow> RefreshTokens => Set<RefreshTokenRow>();
 
     public DbSet<EventLogRow> EventLog => Set<EventLogRow>();
+
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<Quote> Quotes => Set<Quote>();
+
+    public DbSet<QuoteRevision> QuoteRevisions => Set<QuoteRevision>();
 
     /// <summary>Read by the query filters on every query (a parameter, not a constant): no context → it throws.</summary>
     internal Guid CurrentOrganizationId => tenant.OrganizationId;
@@ -53,6 +69,47 @@ public sealed class ScorecardDbContext(
         await SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
+
+    public Task SaveAsync(CancellationToken cancellationToken) => SaveChangesAsync(cancellationToken);
+
+    public async Task<Result<T>> ExecuteWithRetryAsync<T>(Func<CancellationToken, Task<Result<T>>> work, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            ChangeTracker.Clear(); // every attempt reads the records and their versions again
+            await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                var result = await work(cancellationToken);
+                if (!result.IsSuccess)
+                {
+                    ChangeTracker.Clear();
+                    return result; // disposing the transaction rolls it back
+                }
+
+                await SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return result;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                ChangeTracker.Clear();
+                return Error.Conflict;
+            }
+            catch (DbUpdateException exception) when (ViolatedIndex(exception) == RevisionNumberIndex)
+            {
+                ChangeTracker.Clear();
+                return Error.Conflict;
+            }
+            catch (DbUpdateException exception) when (attempt < MaxAttempts && ViolatedIndex(exception) is QuoteNumberIndex or CustomerTitleIndex)
+            {
+                // Another request took the number or the title first; its row is committed and visible now.
+            }
+        }
+    }
+
+    private static string? ViolatedIndex(DbUpdateException exception) =>
+        exception.InnerException is PostgresException { SqlState: UniqueViolation } violation ? violation.ConstraintName : null;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -115,9 +172,63 @@ public sealed class ScorecardDbContext(
             entity.Property(e => e.Type).HasColumnName("type").IsRequired();
             entity.Property(e => e.OrganizationId).HasColumnName("organization_id");
             entity.Property(e => e.UserId).HasColumnName("user_id");
-            entity.Property(e => e.Ip).HasColumnName("ip").IsRequired();
+            entity.Property(e => e.Ip).HasColumnName("ip");
             entity.Property(e => e.Detail).HasColumnName("detail");
             entity.HasIndex(e => e.OccurredAt).HasDatabaseName("ix_event_log_occurred_at");
+        });
+
+        modelBuilder.Entity<Customer>(entity =>
+        {
+            entity.ToTable("customers");
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(c => c.OrganizationId).HasColumnName("organization_id");
+            entity.Property(c => c.Title).HasColumnName("title").IsRequired();
+            entity.Property(c => c.NormalizedTitle).HasColumnName("normalized_title").IsRequired();
+            entity.HasIndex(c => new { c.OrganizationId, c.NormalizedTitle }).IsUnique().HasDatabaseName(CustomerTitleIndex);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(c => c.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Quote>(entity =>
+        {
+            entity.ToTable("quotes");
+            entity.HasKey(q => q.Id);
+            entity.Property(q => q.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(q => q.OrganizationId).HasColumnName("organization_id");
+            entity.Property(q => q.Year).HasColumnName("year");
+            entity.Property(q => q.Sequence).HasColumnName("sequence");
+            entity.Property(q => q.CustomerId).HasColumnName("customer_id");
+            entity.Property(q => q.OwnerId).HasColumnName("owner_id");
+            entity.Property(q => q.Title).HasColumnName("title").IsRequired();
+            entity.Property(q => q.Status).HasColumnName("status").IsRequired()
+                .HasConversion(status => status.Code(), code => ParseStatus(code));
+            entity.Property(q => q.CurrentRevision).HasColumnName("current_revision");
+            entity.Property(q => q.OpenedAt).HasColumnName("opened_at");
+            entity.Property(q => q.Version).HasColumnName("version").IsConcurrencyToken();
+            entity.Ignore(q => q.Number);
+            entity.HasIndex(q => new { q.OrganizationId, q.Year, q.Sequence }).IsUnique().HasDatabaseName(QuoteNumberIndex);
+            entity.HasIndex(q => q.OwnerId).HasDatabaseName("ix_quotes_owner_id");
+            entity.HasOne<Organization>().WithMany().HasForeignKey(q => q.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Customer>().WithMany().HasForeignKey(q => q.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(q => q.OwnerId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<QuoteRevision>(entity =>
+        {
+            entity.ToTable("quote_revisions", table => table.HasCheckConstraint("ck_quote_revisions_amount_positive", "amount > 0"));
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(r => r.OrganizationId).HasColumnName("organization_id");
+            entity.Property(r => r.QuoteId).HasColumnName("quote_id");
+            entity.Property(r => r.Number).HasColumnName("number");
+            entity.Property(r => r.AmountValue).HasColumnName("amount").HasPrecision(18, 2);
+            entity.Property(r => r.ValidUntil).HasColumnName("valid_until");
+            entity.Property(r => r.Note).HasColumnName("note");
+            entity.Property(r => r.CreatedAt).HasColumnName("created_at");
+            entity.Ignore(r => r.Amount);
+            entity.HasIndex(r => new { r.QuoteId, r.Number }).IsUnique().HasDatabaseName(RevisionNumberIndex);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(r => r.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Quote>().WithMany().HasForeignKey(r => r.QuoteId).OnDelete(DeleteBehavior.Restrict);
         });
 
         ApplyTenantBoundary(modelBuilder);
@@ -179,6 +290,9 @@ public sealed class ScorecardDbContext(
             modelBuilder.Entity(entityType.ClrType).Property(nameof(ITenantOwned.OrganizationId)).IsConcurrencyToken();
         }
     }
+
+    private static QuoteStatus ParseStatus(string code) =>
+        QuoteStatuses.TryParse(code, out var status) ? status : throw new InvalidOperationException("Unknown status code in quotes.status.");
 
     private static Role ParseRole(string code) =>
         Roles.TryParse(code, out var role) ? role : throw new InvalidOperationException("Unknown role code in users.role.");

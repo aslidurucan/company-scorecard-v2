@@ -1,12 +1,13 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
-import { callsTo, headerOf, json, problem, profileOf, renderWithAuth, signedIn, type RoleName } from '../test/auth';
+import { callsTo, deferred, headerOf, json, problem, profileOf, renderWithAuth, signedIn, type RoleName } from '../test/auth';
+import { draftDetail, listOf, quoteRoutes, rows } from '../test/quotes';
 import { setPhone } from '../test/setup';
 import { AppShell } from './AppShell';
 
-const soon = ['Teklif Hattı', 'İşler ve Gelir', 'Giderler', 'Hedefler'];
+const soon = ['İşler ve Gelir', 'Giderler', 'Hedefler'];
 
 /** Spec 0003, Req 7: the menu each role sees, in order. */
 const MENUS: Record<RoleName, string[]> = {
@@ -30,12 +31,25 @@ async function renderShell(ui: Parameters<typeof renderWithAuth>[0]) {
   return view;
 }
 
+/** The phone is turned while the page is open: the viewport changes and the browser says so. */
+function turn(phone: boolean) {
+  setPhone(phone);
+  act(() => {
+    for (const { value } of vi.mocked(window.matchMedia).mock.results) {
+      for (const [, listener] of vi.mocked((value as MediaQueryList).addEventListener).mock.calls) {
+        (listener as () => void)();
+      }
+    }
+  });
+}
+
 describe('AppShell', () => {
   beforeEach(() => window.history.replaceState(null, '', '/'));
 
   // Spec 0001 AC-3 said "five items Yakında, none a link". Spec 0003 Req 7 makes Ayarlar a working link for
   // Sahip, so for Sahip it is now four items Yakında plus the Ayarlar link — a changed behavior, not a weaker test.
-  it('menü: Karne seçili, dört öğe Yakında ve link değil, Ayarlar bağlantı (0001 AC-3, 0003 Req 7)', async () => {
+  // Spec 0004 AC-14 does the same for Teklif Hattı: three items Yakında, two more links.
+  it('menü: Karne seçili, üç öğe Yakında ve link değil, Teklif Hattı ve Ayarlar bağlantı (0001 AC-3, 0003 Req 7, 0004 AC-14)', async () => {
     await renderShell(<AppShell title="Karne — 2026 Q4">içerik</AppShell>);
 
     const nav = screen.getByRole('navigation', { name: 'Ana menü' });
@@ -45,6 +59,9 @@ describe('AppShell', () => {
     const settings = within(nav).getByRole('link', { name: 'Ayarlar' });
     expect(settings).toHaveAttribute('href', '/ayarlar/kullanicilar');
     expect(settings).not.toHaveAttribute('aria-current');
+    const quotes = within(nav).getByRole('link', { name: 'Teklif Hattı' });
+    expect(quotes).toHaveAttribute('href', '/teklifler');
+    expect(quotes).not.toHaveTextContent('Yakında');
     for (const label of soon) {
       const item = screen.getByText(label);
       expect(item).toHaveAttribute('aria-disabled', 'true');
@@ -78,7 +95,7 @@ describe('AppShell', () => {
   });
 
   // Spec 0003 Req 7: Sahip's Ayarlar is a link, so it takes focus between Karne and Çıkış (changed behavior).
-  it('Tab sırası: Karne bağlantısı ilk odak, Yakında öğeleri odak almaz, sonra Ayarlar (AC-8)', async () => {
+  it('Tab sırası: Karne bağlantısı ilk odak, sonra Teklif Hattı, Yakında öğeleri odak almaz, sonra Ayarlar (AC-8)', async () => {
     const user = userEvent.setup();
     await renderShell(
       <AppShell title="Karne">
@@ -88,6 +105,8 @@ describe('AppShell', () => {
 
     await user.tab();
     expect(screen.getByRole('link', { name: 'Karne' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Teklif Hattı' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('link', { name: 'Ayarlar' })).toHaveFocus();
     await user.tab();
@@ -121,6 +140,14 @@ describe('AppShell', () => {
     await renderShell(<AppShell title="Ayarlar — Kullanıcılar">içerik</AppShell>);
 
     expect(screen.getByRole('link', { name: 'Ayarlar' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Karne' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('aria-current: bir teklifin adresinde Teklif Hattı seçili (spec 0004, AC-14)', async () => {
+    window.history.replaceState(null, '', '/teklifler/123');
+    await renderShell(<AppShell title="Teklif Hattı">içerik</AppShell>);
+
+    expect(screen.getByRole('link', { name: 'Teklif Hattı' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Karne' })).not.toHaveAttribute('aria-current');
   });
 
@@ -160,6 +187,55 @@ describe('AppShell', () => {
     expect(within(banner).getByText(userLine)).toBeVisible();
     expect(within(banner).getByRole('button', { name: 'Çıkış' })).toBeVisible();
     expect(within(banner).getByRole('button', { name: 'Menüyü aç' })).toBeVisible();
+  });
+
+  // Spec 0004, VERIFY round 1, M-1: the two layouts are one tree, so the page inside is not started again.
+  it('ekran dönünce sayfadaki alan, değeri ve odağı durur; düzen değişir', async () => {
+    setPhone(true);
+    const user = userEvent.setup();
+    await renderShell(
+      <AppShell title="Karne">
+        <input aria-label="alan" />
+      </AppShell>,
+    );
+    const field = screen.getByLabelText('alan');
+    await user.type(field, 'yazılan');
+
+    turn(false);
+    expect(screen.queryByRole('button', { name: 'Menüyü aç' })).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Ana menü' })).toBeVisible();
+    expect(screen.getByLabelText('alan')).toBe(field);
+    expect(field).toHaveValue('yazılan');
+    expect(field).toHaveFocus();
+
+    turn(true);
+    expect(screen.getByRole('button', { name: 'Menüyü aç' })).toBeVisible();
+    expect(screen.getByLabelText('alan')).toBe(field);
+    expect(field).toHaveFocus();
+  });
+
+  it('teklif kaydedilirken ekran dönerse yazılanlar durur ve kayıttan sonra teklif açılır (0004 M-1)', async () => {
+    window.history.replaceState(null, '', '/teklifler/yeni');
+    setPhone(true);
+    const user = userEvent.setup();
+    const answer = deferred<Response>();
+    const { fetchMock } = renderWithAuth(<App />, {
+      routes: {
+        ...quoteRoutes(),
+        '/api/quotes/q-46': () => json(200, draftDetail),
+        '/api/quotes': (init) => (init?.method === 'POST' ? answer.promise : json(200, listOf(rows))),
+      },
+    });
+    await user.type(await screen.findByLabelText('Başlık'), 'Saha Veri Toplama');
+    await user.click(screen.getByRole('button', { name: 'Taslağı kaydet' }));
+
+    turn(false);
+    expect(screen.getByLabelText('Başlık')).toHaveValue('Saha Veri Toplama');
+    expect(screen.getByRole('button', { name: 'Kaydediliyor…' })).toBeDisabled();
+
+    answer.resolve(json(201, { id: 'q-46', number: 'TKF-2026-046', version: 1 }));
+    await waitFor(() => expect(window.location.pathname).toBe('/teklifler/q-46'));
+    expect(callsTo(fetchMock, '/api/quotes').filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
   });
 
   it('Çıkış → giriş ekranı', async () => {

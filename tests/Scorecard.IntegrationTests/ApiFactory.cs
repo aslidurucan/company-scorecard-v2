@@ -61,13 +61,52 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Task.WhenAll(Postgres.StartAsync(), Redis.StartAsync());
     }
 
-    /// <summary>Before each test: empty Redis, clock back to <see cref="Now"/>.</summary>
+    /// <summary>Before each test: empty Redis, no quotes or customers, clock back to <see cref="Now"/>.</summary>
     public async Task ResetAsync()
     {
         _ = Server; // the API is up and seeded
         await using var admin = await ConnectionMultiplexer.ConnectAsync(Redis.GetConnectionString() + ",allowAdmin=true");
         await admin.GetServers()[0].FlushDatabaseAsync();
+        await ClearQuotesAsync();
         Clock.Reset(Now);
+    }
+
+    /// <summary>
+    /// Revisions cannot be deleted (BR-3 trigger), so triggers are off for this one connection only (plan 0004, A-4);
+    /// unpooled: the setting ends with it. The application has no such way.
+    /// </summary>
+    private async Task ClearQuotesAsync()
+    {
+        await using var connection = new Npgsql.NpgsqlConnection(PostgresConnectionString + ";Pooling=false");
+        await connection.OpenAsync();
+        await using var command = new Npgsql.NpgsqlCommand(
+            "SET session_replication_role = replica; DELETE FROM quote_revisions; DELETE FROM quotes; DELETE FROM customers;", connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>Runs SQL around the application (test set-up and trigger tests).</summary>
+    public async Task ExecuteAsync(string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var connection = new Npgsql.NpgsqlConnection(PostgresConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new Npgsql.NpgsqlCommand(sql, connection);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>One more Boreas user, signing in with the seed password; the same one when called again.</summary>
+    public async Task<Guid> AddUserAsync(string email, string name, Role role)
+    {
+        await ExecuteAsync(
+            "INSERT INTO users (id, organization_id, email, display_name, role, password_hash) "
+            + "SELECT gen_random_uuid(), organization_id, @email, @name, @role, password_hash FROM users WHERE email = 'sahip@boreas.test' "
+            + "ON CONFLICT (email) DO NOTHING",
+            ("email", email), ("name", name), ("role", role.Code()));
+        return await UserIdAsync(email);
     }
 
     /// <summary>A client of one "browser": cookies are handled by the test, the remote IP is <paramref name="ip"/>.</summary>

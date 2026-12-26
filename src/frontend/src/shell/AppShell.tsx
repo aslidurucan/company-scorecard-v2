@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { AppLink } from '../AppLink';
-import { HOME_PATH, USERS_PATH, usePath } from '../navigation';
+import { HOME_PATH, QUOTES_PATH, USERS_PATH, usePath } from '../navigation';
 import { useAuth } from '../auth/AuthProvider';
 import { can, PERMISSIONS, type PermissionCode } from '../auth/permissions';
 import { t } from '../strings.tr';
@@ -26,7 +26,7 @@ interface MenuItem {
 /** Spec 0003, Req 7: the menu in matrix order, each item only for a role that may use it. */
 const MENU: MenuItem[] = [
   { label: t.nav.scorecard, permission: PERMISSIONS.scorecardRead, path: HOME_PATH },
-  { label: t.nav.quotes, permission: PERMISSIONS.quotesRead },
+  { label: t.nav.quotes, permission: PERMISSIONS.quotesRead, path: QUOTES_PATH, section: QUOTES_PATH },
   { label: t.nav.jobs, permission: PERMISSIONS.jobsRead },
   { label: t.nav.expenses, permission: PERMISSIONS.expensesRead },
   { label: t.nav.targets, permission: PERMISSIONS.targetsWrite },
@@ -104,60 +104,61 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-/** Side menu on desktop; on a phone the menu moves into the top bar (mockup: "Karne — boş durum"). */
+/**
+ * Side menu on desktop; on a phone the menu moves into the top bar (mockup: "Karne — boş durum").
+ * Both layouts are one tree with the page in the same place: turning the phone must not start the page again
+ * and lose what was typed (spec 0004, VERIFY round 1, M-1).
+ */
 export function AppShell({ title, children }: AppShellProps) {
   const isPhone = useIsPhone();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
 
-  if (isPhone) {
-    return (
-      <div className="shell shell-phone">
-        <header className="phone-bar">
-          <div className="phone-bar-row">
+  return (
+    <div className={isPhone ? 'shell shell-phone' : 'shell'}>
+      {!isPhone && (
+        <nav aria-label={t.nav.label} className="nav nav-side">
+          <div className="nav-brand">
             <Brand />
-            <button
-              type="button"
-              className="icon-button"
-              aria-expanded={menuOpen}
-              aria-controls={menuId}
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              {menuOpen ? t.nav.closeMenu : t.nav.openMenu}
-            </button>
           </div>
-          <div className="phone-session">
+          <MenuItems />
+          <div className="nav-footer">{t.footer}</div>
+        </nav>
+      )}
+      <div className="main-column">
+        {isPhone ? (
+          <header className="phone-bar">
+            <div className="phone-bar-row">
+              <Brand />
+              <button
+                type="button"
+                className="icon-button"
+                aria-expanded={menuOpen}
+                aria-controls={menuId}
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                {menuOpen ? t.nav.closeMenu : t.nav.openMenu}
+              </button>
+            </div>
+            <div className="phone-session">
+              <SessionBar />
+            </div>
+          </header>
+        ) : (
+          <header className="top-bar">
+            <p className="page-title">{title}</p>
             <SessionBar />
-          </div>
-        </header>
-        {menuOpen && (
+          </header>
+        )}
+        {isPhone && menuOpen && (
           <nav id={menuId} aria-label={t.nav.label} className="nav nav-phone">
             <MenuItems onNavigate={() => setMenuOpen(false)} />
           </nav>
         )}
         <main className="content">
-          <p className="page-title">{title}</p>
+          {isPhone && <p className="page-title">{title}</p>}
           {children}
         </main>
-      </div>
-    );
-  }
-
-  return (
-    <div className="shell">
-      <nav aria-label={t.nav.label} className="nav nav-side">
-        <div className="nav-brand">
-          <Brand />
-        </div>
-        <MenuItems />
-        <div className="nav-footer">{t.footer}</div>
-      </nav>
-      <div className="main-column">
-        <header className="top-bar">
-          <p className="page-title">{title}</p>
-          <SessionBar />
-        </header>
-        <main className="content">{children}</main>
       </div>
     </div>
   );

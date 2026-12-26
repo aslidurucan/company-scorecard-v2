@@ -55,6 +55,8 @@ Kodda İngilizce karşılık kullanılır (`docs/conventions.md` "Naming"); sohb
 - **BR-1:** Teklif kimliği `TKF-YYYY-NNN` biçimindedir; NNN kurum ve yıl başına sıralıdır, boşluk bırakılabilir ama tekrar edilmez.
 - **BR-2:** Teklif durumları: TASLAK → GÖNDERİLDİ ⇄ REVİZYONDA → KAZANILDI | KAYBEDİLDİ | VAZGEÇİLDİ. Bunun dışında geçiş yoktur; üç son durum değiştirilemez.
 - **BR-3:** Revizyon salt eklenir: ilk sürüm R0'dır, her revizyon numarayı bir artırır; eski sürüm silinmez ve değiştirilmez. Geçerli tutar son revizyonun tutarıdır.
+  - Taslak istisnası (spec 0004): teklif TASLAK iken R0'ın alanları düzenlenebilir ve sürüm R0 kalır; ilk gönderimle R0 donar.
+  - "Süresi doldu" bir durum değildir: son revizyonun geçerlilik tarihi bugünden önceyse hesaplanır, saklanmaz.
 - **BR-4:** KAYBEDİLDİ bir neden koduyla kapanır: fiyat / rakip / zamanlama / diğer. Neden kodu olmadan kayıp kapatılamaz.
 - **BR-5:** Kazanma oranı = KAZANILDI / (KAZANILDI + KAYBEDİLDİ), adet ve tutar bazında ayrı; VAZGEÇİLDİ hesaba girmez.
 

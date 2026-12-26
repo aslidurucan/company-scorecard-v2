@@ -16,7 +16,8 @@ public sealed class EventLogRow
 
     public Guid? UserId { get; set; }
 
-    public string Ip { get; set; } = string.Empty;
+    /// <summary>Null for business events: spec 0004, Req 12 does not list it (least data).</summary>
+    public string? Ip { get; set; }
 
     public string? Detail { get; set; }
 }
