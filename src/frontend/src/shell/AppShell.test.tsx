@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
-import { callsTo, headerOf, json, problem, profileOf, renderWithAuth, signedIn, type RoleName } from '../test/auth';
+import { callsTo, deferred, headerOf, json, problem, profileOf, renderWithAuth, signedIn, type RoleName } from '../test/auth';
+import { draftDetail, listOf, quoteRoutes, rows } from '../test/quotes';
 import { setPhone } from '../test/setup';
 import { AppShell } from './AppShell';
 
@@ -28,6 +29,18 @@ async function renderShell(ui: Parameters<typeof renderWithAuth>[0]) {
   const view = renderWithAuth(ui);
   await screen.findByText(userLine);
   return view;
+}
+
+/** The phone is turned while the page is open: the viewport changes and the browser says so. */
+function turn(phone: boolean) {
+  setPhone(phone);
+  act(() => {
+    for (const { value } of vi.mocked(window.matchMedia).mock.results) {
+      for (const [, listener] of vi.mocked((value as MediaQueryList).addEventListener).mock.calls) {
+        (listener as () => void)();
+      }
+    }
+  });
 }
 
 describe('AppShell', () => {
@@ -174,6 +187,55 @@ describe('AppShell', () => {
     expect(within(banner).getByText(userLine)).toBeVisible();
     expect(within(banner).getByRole('button', { name: 'Çıkış' })).toBeVisible();
     expect(within(banner).getByRole('button', { name: 'Menüyü aç' })).toBeVisible();
+  });
+
+  // Spec 0004, VERIFY round 1, M-1: the two layouts are one tree, so the page inside is not started again.
+  it('ekran dönünce sayfadaki alan, değeri ve odağı durur; düzen değişir', async () => {
+    setPhone(true);
+    const user = userEvent.setup();
+    await renderShell(
+      <AppShell title="Karne">
+        <input aria-label="alan" />
+      </AppShell>,
+    );
+    const field = screen.getByLabelText('alan');
+    await user.type(field, 'yazılan');
+
+    turn(false);
+    expect(screen.queryByRole('button', { name: 'Menüyü aç' })).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Ana menü' })).toBeVisible();
+    expect(screen.getByLabelText('alan')).toBe(field);
+    expect(field).toHaveValue('yazılan');
+    expect(field).toHaveFocus();
+
+    turn(true);
+    expect(screen.getByRole('button', { name: 'Menüyü aç' })).toBeVisible();
+    expect(screen.getByLabelText('alan')).toBe(field);
+    expect(field).toHaveFocus();
+  });
+
+  it('teklif kaydedilirken ekran dönerse yazılanlar durur ve kayıttan sonra teklif açılır (0004 M-1)', async () => {
+    window.history.replaceState(null, '', '/teklifler/yeni');
+    setPhone(true);
+    const user = userEvent.setup();
+    const answer = deferred<Response>();
+    const { fetchMock } = renderWithAuth(<App />, {
+      routes: {
+        ...quoteRoutes(),
+        '/api/quotes/q-46': () => json(200, draftDetail),
+        '/api/quotes': (init) => (init?.method === 'POST' ? answer.promise : json(200, listOf(rows))),
+      },
+    });
+    await user.type(await screen.findByLabelText('Başlık'), 'Saha Veri Toplama');
+    await user.click(screen.getByRole('button', { name: 'Taslağı kaydet' }));
+
+    turn(false);
+    expect(screen.getByLabelText('Başlık')).toHaveValue('Saha Veri Toplama');
+    expect(screen.getByRole('button', { name: 'Kaydediliyor…' })).toBeDisabled();
+
+    answer.resolve(json(201, { id: 'q-46', number: 'TKF-2026-046', version: 1 }));
+    await waitFor(() => expect(window.location.pathname).toBe('/teklifler/q-46'));
+    expect(callsTo(fetchMock, '/api/quotes').filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
   });
 
   it('Çıkış → giriş ekranı', async () => {

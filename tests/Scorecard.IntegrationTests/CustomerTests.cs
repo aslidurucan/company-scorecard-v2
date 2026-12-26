@@ -39,6 +39,36 @@ public class CustomerTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
         (await factory.ScalarAsync<long>("SELECT count(*) FROM quotes")).ShouldBe(2);
     }
 
+    /// <summary>
+    /// Two drafts take no new number, so only the unique index keeps the customer single; the slow insert makes
+    /// both requests look for the title before either has written it.
+    /// </summary>
+    [Fact]
+    public async Task Edit_TwoDraftsAtOnceWithTheSameNewTitle_MakeOneCustomer()
+    {
+        using var client = factory.CreateApiClient();
+        var token = await client.TokenAsync("satis@boreas.test");
+        var (one, two) = (await client.OpenedAsync(token), await client.OpenedAsync(token));
+        await factory.ExecuteAsync("""
+            CREATE FUNCTION test_slow() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(0.5); RETURN NEW; END $$;
+            CREATE TRIGGER test_slow BEFORE INSERT ON customers FOR EACH ROW EXECUTE FUNCTION test_slow();
+            """);
+        try
+        {
+            var answers = await Task.WhenAll(
+                client.EditAsync(token, one.Id, one.Version, new QuotesApi.Form { CustomerTitle = "Işık A.Ş." }),
+                client.EditAsync(token, two.Id, two.Version, new QuotesApi.Form { CustomerTitle = "IŞIK a.ş." }));
+
+            answers.Select(answer => answer.StatusCode).ShouldBe([HttpStatusCode.OK, HttpStatusCode.OK]);
+        }
+        finally
+        {
+            await factory.ExecuteAsync("DROP TRIGGER test_slow ON customers; DROP FUNCTION test_slow();");
+        }
+
+        (await factory.ScalarAsync<long>("SELECT count(*) FROM customers WHERE normalized_title = 'ışık a.ş.'")).ShouldBe(1);
+    }
+
     [Theory]
     [InlineData("GIDA", new[] { "İnci Gıda" })]
     [InlineData("nci", new[] { "İnci Gıda" })]

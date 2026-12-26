@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppLink } from '../AppLink';
 import { useAuth } from '../auth/AuthProvider';
-import { editQuotePath } from '../navigation';
+import { editQuotePath, takeAfterSave } from '../navigation';
 import { t } from '../strings.tr';
 import { formatAmount, formatDay } from './amount';
 import { ConflictAlert, useSave } from './formParts';
@@ -44,6 +44,11 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
   }, [client, id]);
 
   useEffect(() => load(), [load]);
+
+  // Opened by saving the form: the focus goes to the quote, unless the user has already moved it elsewhere.
+  useEffect(() => {
+    if (state.kind === 'ready' && takeAfterSave() && document.activeElement === document.body) headingRef.current?.focus();
+  }, [state.kind]);
 
   const reload = () => {
     setConflict(false);

@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { App } from '../App';
 import { callsTo, deferred, json, problem, profileOf, renderWithAuth, signedIn, type Route } from '../test/auth';
-import { bodyOf, draftDetail, ownersOfSahip, ownersOfSatis, refusedFields, sentDetail } from '../test/quotes';
+import { bodyOf, draft, draftDetail, listOf, ownersOfSahip, ownersOfSatis, quoteRoutes, refusedFields, rows, sentDetail } from '../test/quotes';
 import { QuoteFormPage } from './QuoteFormPage';
 
 const saved = () => json(201, { id: 'q-46', number: 'TKF-2026-046', version: 1 });
@@ -82,6 +83,35 @@ describe('QuoteFormPage (spec 0004)', () => {
         validUntil: '2026-12-31', note: 'İki saha', ownerId: 'u-selim',
       },
     ]);
+  });
+
+  // VERIFY round 1, L-2: the form goes away with its button; the opened quote's heading says where the user is.
+  it('kaydedince odak açılan teklifin başlığına gider (AC-15)', async () => {
+    const user = userEvent.setup();
+    renderWithAuth(<App />, {
+      routes: {
+        ...quoteRoutes(),
+        '/api/quotes': (init) => (init?.method === 'POST' ? saved() : json(200, listOf(rows))),
+        '/api/quotes/q-46': () => json(200, draftDetail),
+      },
+    });
+    await screen.findByLabelText('Başlık');
+    save().focus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Saha Veri Toplama' })).toHaveFocus());
+  });
+
+  it('listeden teklif seçince odak satırda kalır', async () => {
+    window.history.replaceState(null, '', '/teklifler');
+    const user = userEvent.setup();
+    renderWithAuth(<App />, { routes: { ...quoteRoutes(), '/api/quotes/q-46': () => json(200, draftDetail) } });
+    const row = await screen.findByRole('link', { name: draft.title });
+
+    await user.click(row);
+
+    await screen.findByRole('heading', { level: 2, name: 'Saha Veri Toplama' });
+    expect(row).toHaveFocus();
   });
 
   it('çift tıklama tek istek; kaydederken düğme kapalı (AC-1)', async () => {

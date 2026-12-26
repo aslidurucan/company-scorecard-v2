@@ -21,10 +21,20 @@ export function usePath(): string {
   return useSyncExternalStore(subscribeToHistory, currentPath);
 }
 
+/** The history entry of a page opened by saving a form: the button that had the focus is gone. */
+export const AFTER_SAVE = 'after-save';
+
+/** True once for a page opened by a save; a reload or the back button does not repeat it. */
+export function takeAfterSave(): boolean {
+  if (window.history.state !== AFTER_SAVE) return false;
+  window.history.replaceState(null, '');
+  return true;
+}
+
 /** A new history entry, no full page load. */
-export function navigate(path: string): void {
+export function navigate(path: string, state: typeof AFTER_SAVE | null = null): void {
   if (window.location.pathname === path) return;
-  window.history.pushState(null, '', path);
+  window.history.pushState(state, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
