@@ -105,7 +105,7 @@ public class LoginHandlerTests
         profile.Name.ShouldBe("Selim Boreas");
         profile.Role.ShouldBe("Sahip");
         profile.OrganizationName.ShouldBe("Boreas Mühendislik");
-        profile.Permissions.ShouldBe(["expenses.read", "jobs.read", "quotes.read", "scorecard.read", "targets.write", "users.read"]);
+        profile.Permissions.ShouldBe(["expenses.read", "jobs.read", "quotes.read", "quotes.write", "scorecard.read", "targets.write", "users.read"]);
         result.Session.RefreshExpiresAt.ShouldBe(Now + TimeSpan.FromDays(7));
         fixture.Events.Staged.ShouldHaveSingleItem().Type.ShouldBe(SecurityEventType.LoginSucceeded);
     }

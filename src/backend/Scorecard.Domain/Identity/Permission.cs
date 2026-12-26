@@ -12,6 +12,7 @@ public enum Permission
     JobsRead,
     ExpensesRead,
     TargetsWrite,
+    QuotesWrite,
 }
 
 public static class Permissions
@@ -25,6 +26,7 @@ public static class Permissions
         Permission.JobsRead => "jobs.read",
         Permission.ExpensesRead => "expenses.read",
         Permission.TargetsWrite => "targets.write",
+        Permission.QuotesWrite => "quotes.write",
         _ => throw new ArgumentOutOfRangeException(nameof(permission), permission, null),
     };
 }

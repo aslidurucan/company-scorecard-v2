@@ -26,7 +26,7 @@ public class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncL
         body.Profile.Name.ShouldBe("Selim Boreas");
         body.Profile.Role.ShouldBe("Sahip");
         body.Profile.OrganizationName.ShouldBe("Boreas Mühendislik");
-        body.Profile.Permissions.ShouldBe(["expenses.read", "jobs.read", "quotes.read", "scorecard.read", "targets.write", "users.read"]);
+        body.Profile.Permissions.ShouldBe(["expenses.read", "jobs.read", "quotes.read", "quotes.write", "scorecard.read", "targets.write", "users.read"]);
 
         var cookie = response.RefreshSetCookie();
         cookie.ShouldNotBeNull();
@@ -36,6 +36,27 @@ public class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncL
         cookie.ShouldContain("httponly", Case.Insensitive);
         cookie.ShouldNotContain("domain=", Case.Insensitive); // __Host- prefix rules
         response.RefreshToken().ShouldNotBeNullOrWhiteSpace();
+    }
+
+    /// <summary>
+    /// Spec 0005, CB-2: signing in and refreshing both carry the role's whole list, for every role. The lists are
+    /// written out here, not derived from RolePermissions, so a wrong matrix turns this test red.
+    /// </summary>
+    [Theory]
+    [InlineData("sahip", "expenses.read jobs.read quotes.read quotes.write scorecard.read targets.write users.read")]
+    [InlineData("satis", "jobs.read quotes.read quotes.write scorecard.read")]
+    [InlineData("finans", "expenses.read jobs.read quotes.read scorecard.read")]
+    [InlineData("goruntuleyici", "scorecard.read")]
+    public async Task Profile_CarriesExactlyTheRolesPermissions(string role, string expected)
+    {
+        using var client = factory.CreateApiClient();
+
+        var (_, refreshToken, signedIn) = await client.SignInAsync($"{role}@boreas.test");
+        using var refresh = await client.RefreshAsync(refreshToken);
+        var refreshed = await refresh.SignedInAsync();
+
+        signedIn.Profile.Permissions.ShouldBe(expected.Split(' '));
+        refreshed.Profile.Permissions.ShouldBe(expected.Split(' '));
     }
 
     /// <summary>

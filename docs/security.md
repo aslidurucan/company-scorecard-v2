@@ -68,6 +68,8 @@
 
   "—" erişim yok demektir. Matris bir izin listesidir: içine eklenen her hücre kendi mini-spec'ini
   ister (`docs/testing.md`, Lists that grow). "Ayarlar / Kullanıcılar" sütunu spec 0003 ile girdi.
+  Teklif yazma izninin kodu `quotes.write`'tır (spec 0005). Satış'ın "kendi teklifleri" sınırını izin değil,
+  kayıt kuralı uygular (spec 0004).
   Rol değişikliği oturumun bir sonraki tazelenmesinde, en geç 15 dakikada etkili olur (spec 0003, Req 8).
 - **Public teklif bağlantısı (hassas alan):** en az 128-bit kriptografik rastgele token; veritabanında
   yalnız SHA-256 özeti saklanır. Token tek teklife bağlıdır ve süreyle sınırlıdır (varsayılan 21 gün).
