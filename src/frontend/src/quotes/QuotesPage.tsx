@@ -208,43 +208,43 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
         </div>
       )}
       {empty && (
-        <>
-          <section className="notice-box">
-            <h2>{t.quotes.emptyTitle}</h2>
-            <p className="notice-body">{canWrite ? t.quotes.emptyWriter : t.quotes.emptyReader}</p>
-          </section>
-          {detail}
-        </>
+        <section className="notice-box">
+          <h2>{t.quotes.emptyTitle}</h2>
+          <p className="notice-body">{canWrite ? t.quotes.emptyWriter : t.quotes.emptyReader}</p>
+        </section>
       )}
       {phase !== 'error' && !empty && (
-        <>
-          <div className="filters">
+        <div className="filters">
+          <label className="form-field">
+            <span className="form-label">{t.quotes.filters.status}</span>
+            <select className="field" value={filter.status} onChange={(event) => show({ ...filter, status: event.target.value })}>
+              <option value="">{t.quotes.filters.allStatuses}</option>
+              {STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {t.quotes.statusNames[status]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {owners.length > 0 && (
             <label className="form-field">
-              <span className="form-label">{t.quotes.filters.status}</span>
-              <select className="field" value={filter.status} onChange={(event) => show({ ...filter, status: event.target.value })}>
-                <option value="">{t.quotes.filters.allStatuses}</option>
-                {STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {t.quotes.statusNames[status]}
+              <span className="form-label">{t.quotes.filters.owner}</span>
+              <select className="field" value={filter.owner} onChange={(event) => show({ ...filter, owner: event.target.value })}>
+                <option value="">{t.quotes.filters.allOwners}</option>
+                {owners.map((owner) => (
+                  <option key={owner.id} value={owner.id}>
+                    {owner.name}
                   </option>
                 ))}
               </select>
             </label>
-            {owners.length > 0 && (
-              <label className="form-field">
-                <span className="form-label">{t.quotes.filters.owner}</span>
-                <select className="field" value={filter.owner} onChange={(event) => show({ ...filter, owner: event.target.value })}>
-                  <option value="">{t.quotes.filters.allOwners}</option>
-                  {owners.map((owner) => (
-                    <option key={owner.id} value={owner.id}>
-                      {owner.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
-          <div className="split">
+          )}
+        </div>
+      )}
+      {phase !== 'error' && (
+        <div className="split">
+          {/* The detail keeps its place when the list turns out empty: it is asked for once. */}
+          {!empty && (
             <div className="split-list">
               <div className="table-box" aria-busy={rows === null}>
                 {rows === null && (
@@ -279,9 +279,11 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
                 </p>
               )}
             </div>
-            <div className="split-detail">{detail || <section className="panel notice-body">{t.quotes.noSelection}</section>}</div>
+          )}
+          <div className="split-detail">
+            {detail || (!empty && <section className="panel notice-body">{t.quotes.noSelection}</section>)}
           </div>
-        </>
+        </div>
       )}
     </AppShell>
   );

@@ -158,4 +158,15 @@ describe('QuotesPage (spec 0004)', () => {
     expect(await screen.findByRole('link', { name: draft.title })).toBeInTheDocument();
     expect(callsTo(fetchMock, '/api/quotes')).toHaveLength(1);
   });
+
+  it('bulunamadı, liste boşken: teklif bir kez istenir (her istek olay kaydına düşer)', async () => {
+    const { fetchMock } = show(
+      { '/api/quotes': () => json(200, listOf([], { total: '0.00' })), '/api/quotes/yok': () => problem(404, 'urn:scorecard:not-found') },
+      'yok',
+    );
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Henüz teklif yok' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Teklif bulunamadı' })).toBeInTheDocument();
+    expect(callsTo(fetchMock, '/api/quotes/yok')).toHaveLength(1);
+  });
 });
