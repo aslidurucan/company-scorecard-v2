@@ -144,8 +144,8 @@ Bilinçli olarak yapılmayanlar:
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 (onaydan sonra) |
+| Fix rounds | 3 (fix-2 yalnız belge) |
+| Review findings: real / noise / deferred | 10 / 3 / 3 (review 1–3 ve VERIFY 1–2; ertelenen B-14, B-15) |
+| Regressions introduced | 0 bilinen (VERIFY M-1, spec 0001 kodundan; ship öncesi düzeltildi) |
+| Bugs escaped to production | ship anında bilinmiyor (üretim yok) |
