@@ -39,3 +39,5 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: olaylar istekten bağımsız, zaman aşımlı bir token'la yazılsın ve iptal testi eklensin; başarılı girişin oturum açma işlemi isteğe bağlı kalabilir — Deferred by: aslidurucan, 2026-12-25, spec 0002 kodunda, spec 0003'ün kriterlerini ve kilit korumasını etkilemiyor
 - **B-13** — `GET /api/customers?q` arama metni adres satırında gider; nginx erişim kaydı müşteri unvanını tutabilir — Source: spec 0004, plan check round 1 (I-2) — Severity: Low
   — Recommendation: nginx erişim kaydı biçiminden sorgu metni çıkarılsın (`$uri`), üretim dağıtımını getiren spec'te doğrulansın — Deferred by: aslidurucan, 2026-12-26, bugün yalnız geliştirme ortamı var
+- **B-14** — Teklif kaydında sunucu kaydeder ama yanıt kaybolursa kullanıcı yeniden dener ve ikinci bir taslak açılabilir; bu sürümde taslak silinemez — Source: spec 0004, plan Risks 6 — Severity: Low
+  — Recommendation: pilotta görülürse `POST /api/quotes` bir istek anahtarı (idempotency key) alsın — Deferred by: aslidurucan, 2026-12-26 (plan 0004 onayı), çift tıklama zaten tek teklif açar (AC-1)

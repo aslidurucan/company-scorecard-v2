@@ -64,6 +64,8 @@ Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnı
 - Her iş tablosu `tenant_id` taşır (`docs/architecture.md`, Forbidden dependencies 6).
 - Salt-ekleme tablolar (QuoteRevision, TargetHistory, EventLog, onay kaydı) için güncelleme/silme uç
   noktası ya da repository metodu yazılmaz.
+  - İstisna (spec 0004): `quote_revisions` satırı yalnız teklif TASLAK iken güncellenebilir; bunu veritabanı
+    tetikleyicisi (`quote_revisions_guard`) de korur. Silme ve `TRUNCATE` her zaman reddedilir.
 
 ## Known traps
 - Spec ve plan alanı `Sensitive area:` İngilizce `none`/`n/a` almalı; Türkçe "yok" hassas okunur (fail closed) ve gate auto onayı reddeder — from spec 0001, 2026-12-20
@@ -76,6 +78,8 @@ Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnı
   - İstisna: giriş ve oturum anahtarları doğası gereği kiracısızdır ve yalnız `auth:` önekiyle (`auth:session:`, `auth:attempt:` (bütçe), `auth:fail:` (gerçek hatalar), `auth:lock:`, `auth:ip:`) `CacheKeys`'ten gelir; kiracı verisi taşımazlar — from spec 0002, 2026-12-20
 - ASP.NET Core 10'da `ForwardedHeadersOptions.KnownNetworks` obsolete'tir (TreatWarningsAsErrors derlemeyi kırar); `KnownIPNetworks` kullanılır — from spec 0002, 2026-12-20
 - JwtBearer `ClockSkew` varsayılanı 5 dakikadır: 15 dakikalık anahtar 20 dakika yaşar. `TimeSpan.Zero` verilir. IdentityModel 8.19.2'de `TokenValidationParameters.TimeProvider` public değildir; süre `LifetimeValidator` ile `TimeProvider`'dan doğrulanır (plan 0002, A-2) — from spec 0002, 2026-12-20
+- Sıra numarası ve tekil unvan satır kilidiyle değil tekil dizinle korunur: komut `IUnitOfWork.ExecuteWithRetryAsync` içinde çalışır, çakışmada iş temiz bir izleyiciyle baştan koşar. İş, dışarıda okunmuş bir varlığı kullanırsa ya da kendisi yan etki üretirse yeniden deneme onu bozar — from spec 0004, 2026-12-26
+- Teklifi değiştiren her komut önce `quotes` satırını `SaveAsync` ile kaydeder, revizyona ondan sonra dokunur. İkisi tek kayda girerse EF revizyonu önce yazabilir; yarışan istek 409 yerine başka bir hata alır (plan 0004, A-1) — from spec 0004, 2026-12-26
 
 ## Enforced by tooling
 Spec 0001 (walking skeleton) ile etkin; `./scripts/check --fast` hepsini koşar:
