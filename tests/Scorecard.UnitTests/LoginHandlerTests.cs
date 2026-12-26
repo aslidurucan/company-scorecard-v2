@@ -4,6 +4,7 @@ using Scorecard.Application.Common;
 using Scorecard.Application.Identity;
 using Scorecard.Application.Identity.Contracts;
 using Scorecard.Domain.Audit;
+using Scorecard.Domain.Common;
 using Scorecard.Domain.Identity;
 using Shouldly;
 
@@ -244,5 +245,9 @@ public class LoginHandlerTests
     private sealed class ImmediateUnitOfWork : IUnitOfWork
     {
         public Task ExecuteInTransactionAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken) => work(cancellationToken);
+
+        public Task<Result<T>> ExecuteWithRetryAsync<T>(Func<CancellationToken, Task<Result<T>>> work, CancellationToken cancellationToken) => work(cancellationToken);
+
+        public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }
