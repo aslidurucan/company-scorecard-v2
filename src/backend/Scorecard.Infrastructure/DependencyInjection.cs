@@ -5,13 +5,17 @@ using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Scorecard.Application.Audit.Contracts;
 using Scorecard.Application.Common;
+using Scorecard.Application.Customers.Contracts;
 using Scorecard.Application.Identity;
 using Scorecard.Application.Identity.Contracts;
+using Scorecard.Application.Quotes;
 using Scorecard.Domain.Identity;
 using Scorecard.Infrastructure.Audit;
+using Scorecard.Infrastructure.Customers;
 using Scorecard.Infrastructure.Health;
 using Scorecard.Infrastructure.Identity;
 using Scorecard.Infrastructure.Persistence;
+using Scorecard.Infrastructure.Quotes;
 using StackExchange.Redis;
 
 namespace Scorecard.Infrastructure;
@@ -63,6 +67,14 @@ public static class DependencyInjection
         services.AddSingleton<ILoginThrottle, RedisLoginThrottle>();
         services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
         services.AddScoped<DevelopmentSeeder>();
+
+        // Teklif Hattı (spec 0004).
+        services.AddSingleton<OrganizationCalendar>();
+        services.AddScoped<IOrganizationMembers, OrganizationMembers>();
+        services.AddScoped<ICustomerCatalog, CustomerCatalog>();
+        services.AddScoped<IQuoteStore, QuoteStore>();
+        services.AddScoped<QuoteInputReader>();
+        services.AddScoped<IBusinessEventLog, BusinessEventLog>();
 
         return services;
     }

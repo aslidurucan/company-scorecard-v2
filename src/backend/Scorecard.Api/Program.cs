@@ -9,6 +9,8 @@ using Microsoft.IdentityModel.Tokens;
 using Scorecard.Api;
 using Scorecard.Api.Access;
 using Scorecard.Api.Auth;
+using Scorecard.Api.Customers;
+using Scorecard.Api.Quotes;
 using Scorecard.Api.Users;
 using Scorecard.Application.Common;
 using Scorecard.Application.Scorecard;
@@ -33,6 +35,7 @@ builder.Services.AddMediator(options =>
     options.PipelineBehaviors = [typeof(AuthorizationBehavior<,>)]; // every request: role check first (spec 0003, ADR-0004)
 });
 builder.Services.AddProblemDetails();
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false); // an unreadable body is a plain 400 everywhere
 builder.Services.AddExceptionHandler<DependencyUnavailableHandler>();
 builder.Services.AddExceptionHandler<AccessProblemHandler>(); // 403 / 404 and their access events (spec 0003)
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -133,6 +136,8 @@ app.MapAuthEndpoints();
 app.MapGet("/api/scorecard", async (IMediator mediator, CancellationToken cancellationToken) =>
     Results.Ok(await mediator.Send(new GetScorecardQuery(), cancellationToken)));
 app.MapUserEndpoints();
+app.MapQuoteEndpoints();
+app.MapCustomerEndpoints();
 
 await app.RunAsync();
 return 0;
