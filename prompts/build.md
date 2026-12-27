@@ -17,6 +17,12 @@ Role: Developer. Execute the APPROVED plan specs/plans/<NNNN>-plan.md, step by s
   red test → R-02 · flaky test → R-03 · you created a regression → R-04 · ambiguity or a
   docs–code conflict → R-10 · the session's context is drifting on a long build → R-09.
 
+Screens (spec 0007) — when the work changed one, before the handoff to REVIEW try the changed flows
+in a real browser: each error response the spec lists for the flow (could not save, conflict, not
+found, no permission), and once with the keyboard only; note where the focus is after every
+response. Fix what is wrong inside BUILD; the handoff gets one line: flows tried, what was found.
+It is a working check, never evidence: REVIEW and VERIFY run unchanged. No changed screen: skip this step.
+
 Iterate with ./scripts/check --fast; writing one test, run that test alone (docs/testing.md,
 Two speeds, rule 7). Before every push, run --fast plus the full-only tests of the touched area
 with the test tool's filter (rule 8); when CI runs full on the pushed commit, do not run full
@@ -27,7 +33,8 @@ as amended (its Amendments); if scripts/check.conf changed in this work, ./scrip
 ./scripts/residue --fast are clean (docs/testing.md, Resource hygiene 2) — you run them, never
 the human; RESIDUE FOUND → name the leaking step and propose the fix.
 The full green may be CI's run of the pushed commit (SHA = HEAD): hand off with its link while
-it runs — REVIEW may start; TRIAGE waits for it to be green, and a red run returns to BUILD.
+it runs — start REVIEW at once, beside it, and report both in one message (workflows/segments.md,
+Joined waits); TRIAGE waits for it to be green, and a red run is said at once and returns to BUILD.
 Return: changed files + check output. Do not self-review; that comes next, independently.
 Run check, ci, selftest, doctor and residue through ./scripts/brief <script> [args]: it runs the
 script unchanged and shows the step results, every warning and failure, and the verdict; the full
@@ -36,7 +43,9 @@ only where the shown error is not enough. Record the verdict lines in the plan's
 (full, …) @<sha> or the CI run link; RESIDUE … @<sha> when it ran): review and VERIFY work from
 files and cite them instead of re-running.
 
-§fixes — For triaged review findings: fix ONLY findings marked real, smallest change per finding,
+§fixes — For triaged review findings: fix ONLY findings marked real, smallest change per finding
+(a real finding on a screen: look for the same kind of fault in every screen this work changed and
+fix it with that finding; one outside the approved scope is not fixed, it goes to the human at triage),
 one commit per finding referencing it and the round: [plan <NNNN>/fix-<k>], k = this fix round
 (1, 2, 3). A fourth round is not started: R-06 first. --fast green after each finding's commit;
 full green before the fix diff goes on — back to review, or to VERIFY when the round holds only
