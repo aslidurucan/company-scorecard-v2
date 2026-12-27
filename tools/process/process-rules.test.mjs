@@ -1,7 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -62,4 +64,116 @@ test('AC-6 okuma cümleleri listeyle çelişmez', () => {
   }
   const agent = read('.claude/agents/reviewer.md').replace(/\s+/g, ' ')
   for (const f of /Read that file, (.*?), and follow/.exec(agent)[1].match(/[\w/-]+\.md/g)) assert.ok(list.REVIEW.includes(f), f)
+})
+
+// --- AC-5: devir. Kararı gerçek gate yazar, sonraki adımı gerçek status dosyalardan söyler. ---
+function workspace(t, approvals) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'devir-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const put = (f, text) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text) }
+  const run = (cmd, ...args) => {
+    const r = spawnSync(cmd, args, { cwd: dir, encoding: 'utf8' })
+    return { rc: r.status, out: r.stdout + r.stderr }
+  }
+  const git = (...a) => { const r = run('git', '-c', 'user.name=Deneme', '-c', 'user.email=deneme@example.invalid', ...a); assert.equal(r.rc, 0, r.out); return r.out.trim() }
+  const commit = (m) => { git('add', '-A'); git('commit', '-qm', m) }
+  const next = () => JSON.parse(run('sh', 'scripts/status', '--json').out).rows.find((r) => r.spec === '0101')
+  const gate = (...a) => { const r = run('sh', 'scripts/gate', ...a); assert.equal(r.rc, 0, r.out) }
+  const edit = (f, from, to) => { const s = fs.readFileSync(path.join(dir, f), 'utf8'); assert.ok(s.includes(from), from); put(f, s.replace(from, () => to)) }
+  for (const s of ['status', 'gate', 'doctor']) put(`scripts/${s}`, fs.readFileSync(path.join(ROOT, 'scripts', s), 'utf8'))
+  for (const s of ['status', 'gate', 'doctor']) fs.chmodSync(path.join(dir, 'scripts', s), 0o755)
+  put('AGENTS.md', `# AGENTS.md\n\n**Mode: lite**\n**Approvals: ${approvals}**\n`)
+  put('specs/backlog.md', '# Backlog\n')
+  put('app.txt', 'v1\n')
+  put('specs/active/0101-demo.md', ['# Spec 0101 — demo', '', '- Status: Draft', '- Mode: lite', '- Plan: `specs/plans/0101-plan.md`', '- Self-critique: done', '',
+    '## Intent', 'Demo.', '', '## Requirements', '1. Çalışır.', '', '## Constraints & out of scope', '- Sensitive area: none', '', '## Acceptance criteria', '- [ ] AC-1 — çalışır', ''].join('\n'))
+  git('init', '-q')
+  git('config', 'user.name', 'Deneme')
+  git('config', 'user.email', 'deneme@example.invalid')
+  commit('spec')
+  const plan = () => {
+    put('specs/plans/0101-plan.md', ['# Plan 0101 — demo', '', '- Spec: `specs/active/0101-demo.md`', '- Status: Awaiting approval', '- Approved by / on: —', '',
+      '## Files to change or add', '- app.txt', '', '## Ordered steps', '1. app.txt', '', '## Plan check', '', '## Build evidence', '', '## Amendments', '', '## Triage', ''].join('\n'))
+    commit('plan')
+  }
+  const build = () => {
+    edit('specs/active/0101-demo.md', 'Status: Approved', 'Status: In progress')
+    put('app.txt', 'v2\n')
+    commit('feat: x [plan 0101/1]')
+    edit('specs/plans/0101-plan.md', '## Build evidence\n', `## Build evidence\nCHECK GREEN (full, 1 steps, 1 s) @${git('rev-parse', '--short', 'HEAD')}\n`)
+    commit('kanıt')
+  }
+  return { put, commit, next, gate, plan, build }
+}
+
+test('AC-5 her insan kapısından sonra status, yalnız dosyalardan doğru adımı söyler', (t) => {
+  const w = workspace(t, 'human')
+  assert.equal(w.next().stage, 'ANALYZE')
+  w.gate('approve-spec', '0101')
+  assert.equal(w.next().stage, 'PLAN')
+  w.plan()
+  w.gate('approve-plan', '0101')
+  assert.equal(w.next().stage, 'BUILD')
+  w.build()
+  assert.equal(w.next().stage, 'REVIEW')
+  w.gate('triage', '0101', '--review', '--finding', 'M-1 app.txt:1 yanlış değer', 'real', 'fix-1')
+  assert.equal(w.next().stage, 'FIX ROUND')
+  w.put('app.txt', 'v3\n')
+  w.commit('fix: m-1 [plan 0101/fix-1]')
+  assert.equal(w.next().stage, 'REVIEW')
+  w.gate('triage', '0101', '--review')
+  assert.equal(w.next().stage, 'VERIFY')
+})
+
+test('AC-5 auto kapısı insan beklemez, devir istemez', (t) => {
+  const w = workspace(t, 'auto')
+  w.gate('approve-spec', '0101')
+  w.plan()
+  w.gate('triage', '0101', '--plan', '--auto')
+  w.gate('approve-plan', '0101', '--auto')
+  assert.equal(w.next().stage, 'BUILD')
+  assert.match(flat('workflows/segments.md'), /A gate that `auto` decides makes no stop and no handoff/)
+})
+
+// --- Kural metinleri ---
+const flat = (f) => read(f).replace(/\s+/g, ' ')
+const COPIES = ['.claude/commands/new-feature.md', 'adapters/claude-code/.claude/commands/new-feature.md', 'adapters/codex/skills/new-feature/SKILL.md',
+  'adapters/cursor/commands/new-feature.md', 'adapters/github-copilot/prompts/new-feature.prompt.md']
+
+test('AC-5 devir kuralı segments.md ve beş /new-feature kopyasında', () => {
+  const s = flat('workflows/segments.md')
+  for (const x of ['`/new-feature NNNN` (folder: <path>, branch: <branch>)', 'The human may say to go on here; then go on.',
+    'with a four-digit number never opens a spec', '`git worktree list`']) assert.ok(s.includes(x), x)
+  for (const f of COPIES) {
+    assert.match(flat(f), /hand over to a new session with the one command `[/$]new-feature NNNN` and stop, unless the human says to go on here/, f)
+    assert.match(flat(f), /a four-digit number never opens a new spec/, f)
+  }
+})
+
+test('AC-7 tasarruf adım atlatmaz; sekiz değişmez kural yerinde', () => {
+  assert.match(flat('workflows/segments.md'), /Saving tokens is never a reason to skip a step, a gate, a review, a test or a full check\./)
+  const rules = section(read('AGENTS.md'), 'Invariant rules (these survive bootstrap — never delete or weaken them)')
+  assert.equal(rules.match(/^\d\. \*\*/gm).length, 8)
+})
+
+test('AC-9 iki şablonda maliyet satırı var, ship adımı onu ister, karşılaştırma backlog\'da', () => {
+  for (const f of ['specs/TEMPLATE.md', 'specs/TEMPLATE-mini.md']) assert.match(read(f), /^\| Weighted token cost \(`\.\/scripts\/tokens NNNN`\) \| \|$/m, f)
+  assert.match(flat('workflows/feature-development.md'), /fill the scorecard, its weighted token cost included/)
+  assert.match(read('specs/backlog.md'), /^- (~~)?\*\*B-19\*\*.*docs\/token-cost\.md/m)
+})
+
+test('AC-11 BUILD kuralı: deneme, aynı tür, ekran yoksa istenmez, kanıt değildir', () => {
+  const b = flat('prompts/build.md')
+  for (const x of ['No changed screen: skip this step', 'in a real browser', 'could not save, conflict, not found, no permission', 'with the keyboard only',
+    'where the focus is after every response', 'never evidence: REVIEW and VERIFY run unchanged', 'the same kind of fault in every screen this work changed',
+    'outside the approved scope is not fixed']) assert.ok(b.includes(x), x)
+  assert.match(flat('workflows/feature-development.md'), /changed screens tried in a real browser/)
+})
+
+test('AC-12 bekleme kuralı metinde', () => {
+  const s = flat('workflows/segments.md')
+  for (const x of ['is reported once', 'one message with every result, none dropped in the summary, and one decision', 'a red CI run, a Critical finding, something only the human can do',
+    'TRIAGE still waits for CI\'s full green']) assert.ok(s.includes(x), x)
+  assert.match(flat('prompts/review.md'), /A Critical finding is not held until the report is complete/)
+  assert.equal(flat('workflows/feature-development.md').split('Joined waits').length - 1, 2)
 })

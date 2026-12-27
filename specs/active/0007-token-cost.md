@@ -85,3 +85,4 @@ none — no user interface
 | Review findings: real / noise / deferred | |
 | Regressions introduced | |
 | Bugs escaped to production | |
+| Weighted token cost (`./scripts/tokens NNNN`) | |
