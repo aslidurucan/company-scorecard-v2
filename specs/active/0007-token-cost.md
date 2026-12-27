@@ -48,7 +48,7 @@ Bilinçli olarak yapılmayanlar: uygulama değişmez, daha ucuz model ya da dü�
 none — no user interface
 
 ## Constraints & out of scope
-- Sensitive area: yok. Uygulama kodu, veri ve yetkiler değişmez.
+- Sensitive area: none. Uygulama kodu, veri ve yetkiler değişmez.
 - Uygulama sırası: BUILD, spec 0006 ship edildikten sonra başlar.
 - Araç zinciri kuralı geçerlidir: makinede Docker dışında yeni bir kurulum gerekmez.
 - Süreç dosyaları ANEW'den gelir. Yapılan değişiklikler `/upgrade` sırasında ayırt edilebilir ve korunabilir olmalıdır.
