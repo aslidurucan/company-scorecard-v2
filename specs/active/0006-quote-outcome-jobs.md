@@ -1,6 +1,6 @@
 # Spec 0006 — Teklif sonuçlandırma ve İş
 
-- Status: Approved
+- Status: In progress
 - Mode: lite
 - Plan: `specs/plans/0006-plan.md`
 - Self-critique: done
