@@ -6,6 +6,7 @@ using Scorecard.Application.Common;
 using Scorecard.Domain.Common;
 using Scorecard.Domain.Customers;
 using Scorecard.Domain.Identity;
+using Scorecard.Domain.Jobs;
 using Scorecard.Domain.Quotes;
 using Scorecard.Infrastructure.Audit;
 using Scorecard.Infrastructure.Identity;
@@ -30,6 +31,8 @@ public sealed class ScorecardDbContext(
     private const string CustomerTitleIndex = "ux_customers_organization_id_normalized_title";
     private const string QuoteNumberIndex = "ux_quotes_organization_id_year_sequence";
     private const string RevisionNumberIndex = "ux_quote_revisions_quote_id_number";
+    private const string JobNumberIndex = "ux_jobs_organization_id_sequence";
+    private const string JobQuoteIndex = "ux_jobs_quote_id";
 
     public DbSet<Organization> Organizations => Set<Organization>();
 
@@ -46,6 +49,10 @@ public sealed class ScorecardDbContext(
     public DbSet<Quote> Quotes => Set<Quote>();
 
     public DbSet<QuoteRevision> QuoteRevisions => Set<QuoteRevision>();
+
+    public DbSet<Job> Jobs => Set<Job>();
+
+    public DbSet<RevenueLine> RevenueLines => Set<RevenueLine>();
 
     /// <summary>Read by the query filters on every query (a parameter, not a constant): no context → it throws.</summary>
     internal Guid CurrentOrganizationId => tenant.OrganizationId;
@@ -96,12 +103,12 @@ public sealed class ScorecardDbContext(
                 ChangeTracker.Clear();
                 return Error.Conflict;
             }
-            catch (DbUpdateException exception) when (ViolatedIndex(exception) == RevisionNumberIndex)
+            catch (DbUpdateException exception) when (ViolatedIndex(exception) is RevisionNumberIndex or JobQuoteIndex)
             {
                 ChangeTracker.Clear();
                 return Error.Conflict;
             }
-            catch (DbUpdateException exception) when (attempt < MaxAttempts && ViolatedIndex(exception) is QuoteNumberIndex or CustomerTitleIndex)
+            catch (DbUpdateException exception) when (attempt < MaxAttempts && ViolatedIndex(exception) is QuoteNumberIndex or CustomerTitleIndex or JobNumberIndex)
             {
                 // Another request took the number or the title first; its row is committed and visible now.
             }
@@ -191,7 +198,12 @@ public sealed class ScorecardDbContext(
 
         modelBuilder.Entity<Quote>(entity =>
         {
-            entity.ToTable("quotes");
+            // BR-2 and BR-4 under the application: a final state always has its time, a loss always its reason.
+            entity.ToTable("quotes", table =>
+            {
+                table.HasCheckConstraint("ck_quotes_closed_at", "(closed_at IS NOT NULL) = (status IN ('KAZANILDI', 'KAYBEDILDI', 'VAZGECILDI'))");
+                table.HasCheckConstraint("ck_quotes_loss_reason", "(loss_reason IS NOT NULL) = (status = 'KAYBEDILDI')");
+            });
             entity.HasKey(q => q.Id);
             entity.Property(q => q.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(q => q.OrganizationId).HasColumnName("organization_id");
@@ -205,6 +217,11 @@ public sealed class ScorecardDbContext(
             entity.Property(q => q.CurrentRevision).HasColumnName("current_revision");
             entity.Property(q => q.OpenedAt).HasColumnName("opened_at");
             entity.Property(q => q.Version).HasColumnName("version").IsConcurrencyToken();
+            entity.Property(q => q.ClosedAt).HasColumnName("closed_at");
+            entity.Property(q => q.LossReason).HasColumnName("loss_reason")
+                .HasConversion(reason => reason!.Value.Code(), code => ParseLossReason(code));
+            entity.Property(q => q.ClosingNote).HasColumnName("closing_note");
+            entity.HasIndex(q => new { q.OrganizationId, q.ClosedAt }).HasDatabaseName("ix_quotes_organization_id_closed_at");
             entity.Ignore(q => q.Number);
             entity.HasIndex(q => new { q.OrganizationId, q.Year, q.Sequence }).IsUnique().HasDatabaseName(QuoteNumberIndex);
             entity.HasIndex(q => q.OwnerId).HasDatabaseName("ix_quotes_owner_id");
@@ -229,6 +246,55 @@ public sealed class ScorecardDbContext(
             entity.HasIndex(r => new { r.QuoteId, r.Number }).IsUnique().HasDatabaseName(RevisionNumberIndex);
             entity.HasOne<Organization>().WithMany().HasForeignKey(r => r.OrganizationId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Quote>().WithMany().HasForeignKey(r => r.QuoteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Job>(entity =>
+        {
+            entity.ToTable("jobs", table => table.HasCheckConstraint("ck_jobs_contract_amount_positive", "contract_amount > 0"));
+            entity.HasKey(j => j.Id);
+            entity.Property(j => j.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(j => j.OrganizationId).HasColumnName("organization_id");
+            entity.Property(j => j.Sequence).HasColumnName("sequence");
+            entity.Property(j => j.QuoteId).HasColumnName("quote_id");
+            entity.Property(j => j.CustomerId).HasColumnName("customer_id");
+            entity.Property(j => j.OwnerId).HasColumnName("owner_id");
+            entity.Property(j => j.Title).HasColumnName("title").IsRequired();
+            entity.Property(j => j.ContractAmountValue).HasColumnName("contract_amount").HasPrecision(18, 2);
+            entity.Property(j => j.Distribution).HasColumnName("distribution").IsRequired()
+                .HasConversion(distribution => distribution.Code(), code => ParseDistribution(code));
+            entity.Property(j => j.Status).HasColumnName("status").IsRequired()
+                .HasConversion(status => status.Code(), code => ParseJobStatus(code));
+            entity.Property(j => j.OpenedAt).HasColumnName("opened_at");
+            entity.Ignore(j => j.Number);
+            entity.Ignore(j => j.ContractAmount);
+            entity.HasIndex(j => new { j.OrganizationId, j.Sequence }).IsUnique().HasDatabaseName(JobNumberIndex);
+            entity.HasIndex(j => j.QuoteId).IsUnique().HasDatabaseName(JobQuoteIndex); // BR-6: at most one job per quote
+            entity.HasOne<Organization>().WithMany().HasForeignKey(j => j.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Quote>().WithMany().HasForeignKey(j => j.QuoteId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Customer>().WithMany().HasForeignKey(j => j.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(j => j.OwnerId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<RevenueLine>(entity =>
+        {
+            entity.ToTable("revenue_lines", table =>
+            {
+                table.HasCheckConstraint("ck_revenue_lines_amount_positive", "amount > 0");
+                table.HasCheckConstraint("ck_revenue_lines_period_first_day", "EXTRACT(DAY FROM period) = 1");
+            });
+            entity.HasKey(l => l.Id);
+            entity.Property(l => l.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(l => l.OrganizationId).HasColumnName("organization_id");
+            entity.Property(l => l.JobId).HasColumnName("job_id");
+            entity.Property(l => l.Period).HasColumnName("period").HasColumnType("date")
+                .HasConversion(period => period.FirstDay, day => Period.Of(day));
+            entity.Property(l => l.AmountValue).HasColumnName("amount").HasPrecision(18, 2);
+            entity.Property(l => l.Status).HasColumnName("status").IsRequired()
+                .HasConversion(status => status.Code(), code => ParseLineStatus(code));
+            entity.Ignore(l => l.Amount);
+            entity.HasIndex(l => l.JobId).HasDatabaseName("ix_revenue_lines_job_id");
+            entity.HasOne<Organization>().WithMany().HasForeignKey(l => l.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Job>().WithMany().HasForeignKey(l => l.JobId).OnDelete(DeleteBehavior.Restrict);
         });
 
         ApplyTenantBoundary(modelBuilder);
@@ -293,6 +359,18 @@ public sealed class ScorecardDbContext(
 
     private static QuoteStatus ParseStatus(string code) =>
         QuoteStatuses.TryParse(code, out var status) ? status : throw new InvalidOperationException("Unknown status code in quotes.status.");
+
+    private static LossReason ParseLossReason(string code) =>
+        LossReasons.TryParse(code, out var reason) ? reason : throw new InvalidOperationException("Unknown reason code in quotes.loss_reason.");
+
+    private static Distribution ParseDistribution(string code) =>
+        JobCodes.TryParse(code, out Distribution distribution) ? distribution : throw new InvalidOperationException("Unknown code in jobs.distribution.");
+
+    private static JobStatus ParseJobStatus(string code) =>
+        JobCodes.TryParse(code, out JobStatus status) ? status : throw new InvalidOperationException("Unknown status code in jobs.status.");
+
+    private static RevenueLineStatus ParseLineStatus(string code) =>
+        JobCodes.TryParse(code, out RevenueLineStatus status) ? status : throw new InvalidOperationException("Unknown status code in revenue_lines.status.");
 
     private static Role ParseRole(string code) =>
         Roles.TryParse(code, out var role) ? role : throw new InvalidOperationException("Unknown role code in users.role.");
