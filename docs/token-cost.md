@@ -88,6 +88,7 @@ Yalnız metni değişen kurallar; listede olmayan her kural yerinde ve aynıdır
 | QA çıktıyı konuşmada gösterir, dosya yazmaz | `prompts/verify.md` | aynı yer | check ve ci, brief ile gösterilir |
 | CI koşarken REVIEW başlayabilir; TRIAGE yeşili bekler; kırmızı BUILD'e döner | `prompts/build.md` | aynı yer; `workflows/segments.md`, Joined waits | "başlayabilir" → zincirde "birlikte başlar"; tek segment yine devirde durur; bekleme ve dönüş aynen; inceleme başladıktan sonraki BUILD commit'leri de triage'dan önce incelenir |
 | Yalnız gerçek bulgu, bulgu başına en küçük değişiklik | `prompts/build.md`, §fixes | aynı yer | ek: aynı hata türü değişen ekranlarda aranır |
+| Düzeltme diff'i, tam yeşilden sonra incelemeye ya da VERIFY'a gider | `prompts/build.md`, §fixes | aynı yer; `workflows/segments.md`, Joined waits | zincirde yeniden inceleme CI ile birlikte başlar, TRIAGE yeşili bekler; doğrudan VERIFY'a giden tur yeşili bekler |
 | BUILD, REVIEW, TRIAGE ve SHIP adımları | `workflows/feature-development.md`, 5, 6, 7, 10 | aynı satırlar | yalnız ekleme |
 | Kapı başına tek karar; onayla devam | `/new-feature`, beş kopya | aynı yer | ek: karar yazılınca yeni oturuma devir |
 

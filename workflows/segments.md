@@ -46,7 +46,7 @@ the review report. The next role starts a **new session** and reads them.
 | **VERIFY** | QA | 9 | *Soft:* triage is complete — the plan's `## Triage` has every finding as real (fixed), noise (rationale written), defer (entry in `specs/backlog.md`), or investigate. A one-pass review ("The chainer") writes its table before triage instead; triage confirms it. | `prompts/verify.md` | — | nothing (no production code) | criterion ↔ evidence table · the round recorded by whoever triages — a clean VERIFY too: `./scripts/gate triage NNNN --verify` with no finding (SHIP reads it) · `Next: SHIP — human (DoD, tick the proven criteria, move spec to specs/done/ with Status: Shipped in the pull or merge request (no host: on the branch, ./scripts/ci --base <default branch> green before the merge), merge; an unprovable criterion is moved out, never waived — R-08)` |
 
 **Joined waits** (spec 0007). Work that the same decision waits for starts together — after BUILD's
-push, CI's full run and the independent review — and is reported once: when all of it is in, one
+push or a fix round's push, CI's full run and the independent review — and is reported once: when all of it is in, one
 message with every result, none dropped in the summary, and one decision. Said at once, never held
 back: a red CI run, a Critical finding, something only the human can do. TRIAGE still waits for CI's
 full green. A review covers the commit it read: every BUILD commit pushed after the review started

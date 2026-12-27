@@ -178,5 +178,14 @@ test('AC-12 bekleme kuralı metinde', () => {
   assert.match(flat('prompts/review.md'), /the next round reviews that part in full with the fix diff, and VERIFY does not start before it is done/)
   assert.match(flat('workflows/feature-development.md'), /in full, whatever a review cut short by a Critical finding left unreviewed/)
   assert.ok(s.includes('a segment run alone stops at its handoff'))
+  // M-3: inceleme başladıktan sonra gelen kod da bağımsız incelenir.
+  assert.ok(s.includes("every BUILD commit pushed after the review started goes to the independent reviewer before TRIAGE, its result in the same one message"))
+  assert.match(flat('prompts/review.md'), /name the reviewed commit \(SHA\)/)
+  // L-7: yarıda kesilen incelemenin kalanı, belge istisnasından önce gelir.
+  assert.match(flat('workflows/feature-development.md'), /unless a review cut short left a part unreviewed: that part is reviewed first/)
+  assert.ok(s.includes('unless a review cut short left a part unreviewed'))
+  // L-8: yeniden inceleme de CI ile birlikte başlar; doğrudan VERIFY'a giden tur tam yeşili bekler.
+  assert.ok(s.includes("after BUILD's push or a fix round's push"))
+  assert.match(flat('prompts/build.md'), /A re-review starts beside CI's full run of the pushed fix; a round that goes straight to VERIFY waits for the full green/)
   assert.equal(flat('workflows/feature-development.md').split('Joined waits').length - 1, 2)
 })

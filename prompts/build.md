@@ -49,9 +49,9 @@ files and cite them instead of re-running.
 fix it with that finding; one outside the approved scope is not fixed, it goes to the human at triage),
 one commit per finding referencing it and the round: [plan <NNNN>/fix-<k>], k = this fix round
 (1, 2, 3). A fourth round is not started: R-06 first. --fast green after each finding's commit;
-full green before the fix diff goes on — back to review, or to VERIFY when the round holds only
-Low/Info findings outside a sensitive area, or touches documentation only in any area
-(workflows/feature-development.md, step 8). Label every fix commit, and commit the fixes after the
+the round needs a full green too. A re-review starts beside CI's full run of the pushed fix; a round
+that goes straight to VERIFY waits for the full green: one that holds only Low/Info findings outside
+a sensitive area, or touches documentation only in any area (workflows/feature-development.md, step 8). Label every fix commit, and commit the fixes after the
 triage record: scripts/status reads the round's fix from the labeled commits and from every change
 after the round was recorded — an unlabeled commit made before both is not seen as the fix.
 Never touch unrelated code.
