@@ -46,6 +46,7 @@ public static class QuoteFields
     public const string ValidUntil = "validUntil";
     public const string Note = "note";
     public const string Owner = "owner";
+    public const string Reason = "reason";
 }
 
 /// <summary>

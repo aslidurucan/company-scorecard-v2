@@ -126,6 +126,8 @@ describe('ScorecardPage', () => {
     await user.tab();
     expect(screen.getByRole('link', { name: 'Teklif Hattı' })).toHaveFocus(); // spec 0004 AC-14: a link now
     await user.tab();
+    expect(screen.getByRole('link', { name: 'İşler ve Gelir' })).toHaveFocus(); // spec 0006 AC-16: a link now
+    await user.tab();
     expect(screen.getByRole('link', { name: 'Ayarlar' })).toHaveFocus(); // spec 0003 Req 7: Sahip's Ayarlar is a link
     await user.tab();
     expect(screen.getByRole('button', { name: 'Çıkış' })).toHaveFocus(); // spec 0002: the top bar

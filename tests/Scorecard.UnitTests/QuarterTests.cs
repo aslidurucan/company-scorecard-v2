@@ -33,6 +33,17 @@ public class QuarterTests
         Quarter.From(instant, Istanbul).Label.ShouldBe("2026 Q3");
     }
 
+    /// <summary>Spec 0006, Req 8: the filter's quarters, going back over the year.</summary>
+    [Fact]
+    public void Previous_GoesBackOverTheYear()
+    {
+        var quarter = new Quarter(2027, 1);
+
+        (quarter.FirstDay, quarter.Code).ShouldBe((new DateOnly(2027, 1, 1), "2027-Q1"));
+        (quarter.Previous().FirstDay, quarter.Previous().Code).ShouldBe((new DateOnly(2026, 10, 1), "2026-Q4"));
+        quarter.Previous().Previous().Code.ShouldBe("2026-Q3");
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(5)]

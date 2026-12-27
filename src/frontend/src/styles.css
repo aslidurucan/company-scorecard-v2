@@ -153,6 +153,10 @@ h1, h2, p { margin: 0; }
 .chip-taslak { background: #e2e8f0; color: #334155; }
 .chip-gonderildi { background: #e0f2fe; color: #075985; }
 .chip-revizyonda { background: #fef3c7; color: #92400e; }
+.chip-kazanildi, .chip-aktif { background: #dcfce7; color: #166534; }
+.chip-kaybedildi { background: #fee2e2; color: var(--error); }
+.chip-vazgecildi { background: #e2e8f0; color: #334155; }
+.chip-bekliyor { background: #e0f2fe; color: #075985; }
 .chip-expired { background: #fef2f2; color: var(--error); }
 .no-match { padding: 32px 20px; font-size: 14px; color: var(--muted-dark); }
 .link-button { min-height: 44px; border: 0; background: none; color: var(--blue); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
@@ -183,3 +187,39 @@ h1, h2, p { margin: 0; }
 .option[aria-selected='true'] { background: #eff6ff; }
 .option-new { color: #1d4ed8; font-weight: 600; }
 .option-new:not(:first-child) { border-top: 1px solid var(--line); }
+
+/* Spec 0006: closing a quote, the revenue plan and the jobs (mockups "Teklif Hattı — sonuçlandırma", "gelir planı", "İşler ve Gelir"). */
+.multiline { white-space: pre-line; }
+.quote-detail > .secondary-button { align-self: flex-start; }
+.outcomes { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.outcomes-title { margin: 0; font-size: 14px; }
+.win-choices { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.warning { padding: 12px 14px; border: 1px solid #fde68a; border-radius: 8px; background: #fffbeb; color: #92400e; font-size: 14px; }
+.choices { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.choices legend { padding: 0 0 8px; font-size: 13px; font-weight: 600; }
+.choice { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 12px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.choice input { margin: 3px 0 0; width: 16px; height: 16px; flex: none; }
+.choice-body { display: block; font-size: 13px; color: var(--muted-dark); }
+.plan-box { flex: 2 1 460px; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+.plan-table { min-width: 420px; }
+.data-table.plan-table caption { font-size: 14px; font-weight: 700; color: var(--text); }
+.data-table.plan-table td.cell-number { font-variant-numeric: tabular-nums; font-weight: 600; }
+.data-table tfoot td { border-bottom: 0; font-weight: 700; }
+.plan-stale { opacity: 0.6; }
+.plan-row td { padding-top: 8px; padding-bottom: 8px; vertical-align: top; white-space: normal; }
+.plan-row .form-field { text-align: left; }
+.plan-row .cell-number .field { text-align: right; }
+.plan-amount { display: flex; gap: 8px; align-items: flex-start; justify-content: flex-end; }
+.plan-amount .form-field { flex: 0 1 200px; }
+.plan-foot { padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.jobs-table { min-width: 720px; }
+.data-table.jobs-table td { padding-top: 8px; padding-bottom: 8px; white-space: normal; overflow-wrap: anywhere; height: 56px; }
+.data-table.jobs-table td.cell-number { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.job-info { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.job-info h2 { font-size: 16px; }
+.inline-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--blue); }
+/* On a phone a row of the plan fits with its "Sil" button; a longer amount scrolls inside the box. */
+.shell-phone .plan-table { min-width: 0; }
+.shell-phone .data-table.plan-table th, .shell-phone .data-table.plan-table td { padding-left: 8px; padding-right: 8px; }
+.shell-phone .plan-row .field { padding: 0 8px; }
+.shell-phone .plan-row select.field { min-width: 130px; }

@@ -47,13 +47,13 @@ public class ForbiddenDependencyTests
     }
 
     /// <summary>
-    /// FD-3 (spec 0004): Quotes, Customers and Identity use only each other's Contracts. Role, Permission and the
+    /// FD-3 (spec 0004, 0006): Quotes, Jobs, Customers and Identity use only each other's Contracts. Role, Permission and the
     /// matrix are the shared access language. Persistence maps every module, so it is not one of them.
     /// </summary>
     [Fact]
     public void Modules_UseOnlyEachOthersContracts()
     {
-        string[] modules = ["Quotes", "Customers", "Identity"];
+        string[] modules = ["Quotes", "Jobs", "Customers", "Identity"];
         string[] shared = ["Role", "Roles", "Permission", "Permissions", "RolePermissions"];
         var crossings = Architecture.Types
             .Where(type => modules.Contains(ModuleOf(type)))
@@ -63,6 +63,8 @@ public class ForbiddenDependencyTests
 
         // Positive control: the rule sees the modules talking through a contract.
         Assert.Contains(crossings, pair => pair.From.Name == "ListQuotesHandler" && pair.To.Name == "ICustomerCatalog");
+        Assert.Contains(crossings, pair => pair.From.Name == "OpenJobOnQuoteWon" && pair.To.Name == "IQuoteWonHandler");
+        Assert.Contains(crossings, pair => pair.From.Name == "WinQuoteHandler" && pair.To.Name == "IRevenuePlanner");
         Assert.Empty(crossings
             .Where(pair => !pair.To.Namespace.FullName.EndsWith(".Contracts", StringComparison.Ordinal) && !shared.Contains(pair.To.Name))
             .Select(pair => $"{pair.From.FullName} → {pair.To.FullName}")

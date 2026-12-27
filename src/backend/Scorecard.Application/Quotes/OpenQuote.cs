@@ -119,7 +119,7 @@ public sealed class QuoteInputReader(ICustomerCatalog customers, IOrganizationMe
 
 /// <summary>
 /// The events of Req 12 in one fixed form, <c>quote=…;from=…;to=…;revision=…</c>; <c>from</c> and <c>to</c> only when
-/// the state changed (plan 0004, A-3).
+/// the state changed (plan 0004, A-3), <c>reason</c> only when the quote was lost (spec 0006, Req 12).
 /// </summary>
 internal static class QuoteEvents
 {
@@ -130,7 +130,7 @@ internal static class QuoteEvents
         Event(BusinessEventType.QuoteDraftEdited, principal, quote, now, string.Empty);
 
     public static BusinessEvent StatusChanged(ICurrentPrincipal principal, Quote quote, QuoteStatus from, DateTimeOffset now) =>
-        Event(BusinessEventType.QuoteStatusChanged, principal, quote, now, Transition(from, quote.Status));
+        Event(BusinessEventType.QuoteStatusChanged, principal, quote, now, Transition(from, quote.Status) + (quote.LossReason is { } reason ? $";reason={reason.Code()}" : string.Empty));
 
     public static BusinessEvent Revised(ICurrentPrincipal principal, Quote quote, QuoteStatus from, DateTimeOffset now) =>
         Event(BusinessEventType.QuoteRevised, principal, quote, now, FormattableString.Invariant($"{Transition(from, quote.Status)};revision={quote.CurrentRevision}"));

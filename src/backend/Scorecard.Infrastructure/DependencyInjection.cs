@@ -8,12 +8,16 @@ using Scorecard.Application.Common;
 using Scorecard.Application.Customers.Contracts;
 using Scorecard.Application.Identity;
 using Scorecard.Application.Identity.Contracts;
+using Scorecard.Application.Jobs;
+using Scorecard.Application.Jobs.Contracts;
 using Scorecard.Application.Quotes;
+using Scorecard.Application.Quotes.Contracts;
 using Scorecard.Domain.Identity;
 using Scorecard.Infrastructure.Audit;
 using Scorecard.Infrastructure.Customers;
 using Scorecard.Infrastructure.Health;
 using Scorecard.Infrastructure.Identity;
+using Scorecard.Infrastructure.Jobs;
 using Scorecard.Infrastructure.Persistence;
 using Scorecard.Infrastructure.Quotes;
 using StackExchange.Redis;
@@ -75,6 +79,14 @@ public static class DependencyInjection
         services.AddScoped<IQuoteStore, QuoteStore>();
         services.AddScoped<QuoteInputReader>();
         services.AddScoped<IBusinessEventLog, BusinessEventLog>();
+
+        // İş ve gelir planı (spec 0006).
+        services.AddScoped<JobStore>();
+        services.AddScoped<IJobStore>(provider => provider.GetRequiredService<JobStore>());
+        services.AddScoped<IJobDirectory>(provider => provider.GetRequiredService<JobStore>());
+        services.AddSingleton<IRevenuePlanner, RevenuePlanner>();
+        services.AddScoped<IQuoteWonHandler, OpenJobOnQuoteWon>();
+        services.AddScoped<IQuoteReferences, QuoteReferences>();
 
         return services;
     }

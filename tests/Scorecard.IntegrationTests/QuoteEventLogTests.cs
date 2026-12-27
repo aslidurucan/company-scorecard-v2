@@ -44,6 +44,36 @@ public class QuoteEventLogTests(ApiFactory factory) : IClassFixture<ApiFactory>,
             "SELECT count(*) FROM event_log e WHERE e::text ILIKE '%gizli%' OR e::text LIKE '%777333%'")).ShouldBe(0);
     }
 
+    /// <summary>Spec 0006, AC-15: every outcome and the job's opening, again without content.</summary>
+    [Fact]
+    public async Task Outcomes_AreRecordedWithIdsStatesAndReasonOnly()
+    {
+        using var client = factory.CreateApiClient();
+        var token = await client.TokenAsync("satis@boreas.test");
+        var form = new QuotesApi.Form { CustomerTitle = "Saklı Müşteri", Title = "Saklı Başlık", Amount = "777444.11", Note = "Saklı Not" };
+        var won = await client.WonAsync(token, form);
+        var sent = await client.SentAsync(token, form);
+        await client.LoseAsync(token, sent.Id, sent.Version, "ZAMANLAMA", "Saklı Not").ReadAsync<QuotesApi.Saved>();
+        var draft = await client.OpenedAsync(token, form);
+        await client.AbandonAsync(token, draft.Id, draft.Version, "Saklı Not").ReadAsync<QuotesApi.Saved>();
+
+        foreach (var (id, expected) in new[]
+                 {
+                     (won.Id, $"QuoteStatusChanged|quote={won.Id};from=GONDERILDI;to=KAZANILDI\nJobOpened|job={won.Job.Id};quote={won.Id}"),
+                     (sent.Id, $"QuoteStatusChanged|quote={sent.Id};from=GONDERILDI;to=KAYBEDILDI;reason=ZAMANLAMA"),
+                     (draft.Id, $"QuoteStatusChanged|quote={draft.Id};from=TASLAK;to=VAZGECILDI"),
+                 })
+        {
+            (await factory.ScalarAsync<string>(
+                "SELECT string_agg(type || '|' || detail, E'\\n' ORDER BY type DESC) FROM event_log WHERE detail LIKE @d AND detail NOT LIKE '%to=GONDERILDI' "
+                + "AND type IN ('QuoteStatusChanged', 'JobOpened') AND ip IS NULL AND occurred_at = @now AND user_id = @user "
+                + "AND organization_id = (SELECT organization_id FROM users WHERE id = @user)",
+                ("d", $"%quote={id}%"), ("now", ApiFactory.Now), ("user", await factory.UserIdAsync("satis@boreas.test")))).ShouldBe(expected);
+        }
+
+        (await factory.ScalarAsync<long>("SELECT count(*) FROM event_log e WHERE e::text ILIKE '%saklı%' OR e::text LIKE '%777444%'")).ShouldBe(0);
+    }
+
     [Fact]
     public async Task EventCannotBeWritten_NothingChanges()
     {
@@ -64,6 +94,8 @@ public class QuoteEventLogTests(ApiFactory factory) : IClassFixture<ApiFactory>,
                          client.EditAsync(token, draft.Id, draft.Version, new QuotesApi.Form { Title = "değişti" }),
                          client.MarkSentAsync(token, draft.Id, draft.Version),
                          client.ReviseAsync(token, sent.Id, sent.Version),
+                         client.LoseAsync(token, sent.Id, sent.Version),
+                         client.AbandonAsync(token, sent.Id, sent.Version),
                      })
             {
                 using var response = await request;

@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { AppLink } from '../AppLink';
-import { HOME_PATH, QUOTES_PATH, USERS_PATH, usePath } from '../navigation';
+import { HOME_PATH, JOBS_PATH, QUOTES_PATH, USERS_PATH, usePath } from '../navigation';
 import { useAuth } from '../auth/AuthProvider';
 import { can, PERMISSIONS, type PermissionCode } from '../auth/permissions';
 import { t } from '../strings.tr';
@@ -27,7 +27,7 @@ interface MenuItem {
 const MENU: MenuItem[] = [
   { label: t.nav.scorecard, permission: PERMISSIONS.scorecardRead, path: HOME_PATH },
   { label: t.nav.quotes, permission: PERMISSIONS.quotesRead, path: QUOTES_PATH, section: QUOTES_PATH },
-  { label: t.nav.jobs, permission: PERMISSIONS.jobsRead },
+  { label: t.nav.jobs, permission: PERMISSIONS.jobsRead, path: JOBS_PATH, section: JOBS_PATH },
   { label: t.nav.expenses, permission: PERMISSIONS.expensesRead },
   { label: t.nav.targets, permission: PERMISSIONS.targetsWrite },
   { label: t.nav.settings, permission: PERMISSIONS.usersRead, path: USERS_PATH, section: '/ayarlar' },

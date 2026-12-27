@@ -31,6 +31,13 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
         ["PUT /api/quotes/{id}/draft"] = new[] { 200, 200, 403, 403 },
         ["POST /api/quotes/{id}/send"] = new[] { 200, 200, 403, 403 },
         ["POST /api/quotes/{id}/revisions"] = new[] { 200, 200, 403, 403 },
+        // Spec 0006, AC-11: closing a quote is writing it; İş is read by all but Görüntüleyici.
+        ["POST /api/quotes/{id}/win"] = new[] { 200, 200, 403, 403 },
+        ["POST /api/quotes/{id}/win/preview"] = new[] { 200, 200, 403, 403 },
+        ["POST /api/quotes/{id}/lose"] = new[] { 200, 200, 403, 403 },
+        ["POST /api/quotes/{id}/abandon"] = new[] { 200, 200, 403, 403 },
+        ["GET /api/jobs"] = new[] { 200, 200, 200, 403 },
+        ["GET /api/jobs/{id}"] = new[] { 200, 200, 200, 403 },
         ["GET /api/customers"] = new[] { 200, 200, 403, 403 },
         ["POST /api/auth/login"] = Anonymous,
         ["POST /api/auth/refresh"] = Anonymous,
@@ -55,6 +62,7 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
         var ownUser = await factory.UserIdAsync("goruntuleyici@boreas.test");
         using var client = factory.CreateApiClient();
         var satis = await client.TokenAsync("satis@boreas.test");
+        var job = (await client.WonAsync(satis)).Job.Id;
         var actual = new List<string>();
         var expected = new List<string>();
         foreach (var (role, index) in Roles.Select((role, index) => (role, index)))
@@ -64,7 +72,7 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
             {
                 using var response = endpoint.Contains("/api/quotes", StringComparison.Ordinal)
                     ? await SendQuoteRequestAsync(client, endpoint, token, satis)
-                    : await client.GetAsync(endpoint.Split(' ')[1].Replace("{id}", ownUser.ToString(), StringComparison.Ordinal), token);
+                    : await client.GetAsync(endpoint.Split(' ')[1].Replace("{id}", (endpoint.Contains("/api/jobs", StringComparison.Ordinal) ? job : ownUser).ToString(), StringComparison.Ordinal), token);
                 actual.Add($"{role} {endpoint} → {(int)response.StatusCode}");
                 expected.Add($"{role} {endpoint} → {((int[])Expected[endpoint])[index]}");
             }
@@ -80,8 +88,15 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
     private static async Task<HttpResponseMessage> SendQuoteRequestAsync(HttpClient client, string endpoint, string token, string satis)
     {
         var (method, path) = (new HttpMethod(endpoint.Split(' ')[0]), endpoint.Split(' ')[1]);
-        var quote = path.EndsWith("/revisions", StringComparison.Ordinal) ? await client.SentAsync(satis) : await client.OpenedAsync(satis);
-        object? body = method == HttpMethod.Get ? null : new QuotesApi.Form { Version = quote.Version, Note = "not" };
+        var needsSent = new[] { "/revisions", "/win", "/win/preview", "/lose" }.Any(end => path.EndsWith(end, StringComparison.Ordinal));
+        var quote = needsSent ? await client.SentAsync(satis) : await client.OpenedAsync(satis);
+        object? body = path switch
+        {
+            _ when method == HttpMethod.Get => null,
+            _ when path.Contains("/win", StringComparison.Ordinal) => new JobsApi.Plan { Version = quote.Version },
+            _ when path.EndsWith("/lose", StringComparison.Ordinal) => new { version = quote.Version, reason = "FIYAT" },
+            _ => new QuotesApi.Form { Version = quote.Version, Note = "not" },
+        };
         return await client.SendJsonAsync(method, path.Replace("{id}", quote.Id.ToString(), StringComparison.Ordinal), body, token);
     }
 
