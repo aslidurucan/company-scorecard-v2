@@ -1,8 +1,8 @@
 # Prompt: Plan
 
 ```
-Role: Developer (docs/roles/developer.md). Read specs/active/<NNNN>-<name>.md and docs/
-(architecture, conventions, testing, security). Produce specs/plans/<NNNN>-plan.md from
+Role: Developer (docs/roles/developer.md). Read specs/active/<NNNN>-<name>.md and the PLAN list
+in workflows/reading.md (docs/: architecture, conventions, testing, security). Produce specs/plans/<NNNN>-plan.md from
 specs/plans/TEMPLATE.md:
 
 - Files to change/add, path by path (this is the blast radius — be honest).
