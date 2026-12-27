@@ -41,7 +41,7 @@ test('AC-6 listedeki her dosya ve bölüm var, hiçbir segment büyümedi', () =
   for (const s of SEGMENTS) assert.ok(doc.includes(`| ${s} | ${BEFORE[s]} | ${after[s]} |`), `boyut tablosu eski: ${JSON.stringify(after)}`)
   // "Gerekince" satırlarının andığı bölümler de gerçektir.
   for (const m of doc.matchAll(/`([\w/.-]+\.md)` § ([^§`]+?)(?= §|;| \(|\.\n| ve §)/g)) {
-    assert.ok(section(read(m[1]), m[2].trim() === 'Forbidden dependencies' ? 'Forbidden dependencies (make them testable)' : m[2].trim()), `${m[1]} § ${m[2]}`)
+    assert.ok(read(m[1]).includes(`\n## ${m[2].trim()}`), `${m[1]} § ${m[2]}`)
   }
 })
 
