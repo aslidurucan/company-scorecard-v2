@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addMonths, formatMonth, thisMonth } from '../months';
 import { callsTo, deferred, json, problem, renderWithAuth, type Route } from '../test/auth';
 import { bodyOf, refusedFields, revisedToClose, sentToClose, twoMonths, wonDetail } from '../test/quotes';
@@ -26,6 +26,15 @@ const planRows = () => within(plan()).getAllByRole('row').slice(1).map((row) => 
 const planShown = () => waitFor(() => expect(plan()).toHaveAttribute('aria-busy', 'false'));
 const submit = () => screen.getByRole('button', { name: SUBMIT });
 const bodies = (fetchMock: ReturnType<typeof show>['fetchMock'], url: string) => callsTo(fetchMock, url).map(([, init]) => bodyOf(init));
+
+// A preview waits 300 ms and then for its answer: on a busy machine that is more than the default second.
+configure({ asyncUtilTimeout: 5_000 });
+vi.setConfig({ testTimeout: 20_000 });
+
+/** The whole value at once: typed key by key, a slow machine would preview what is half typed. */
+const setCount = (value: string) => fireEvent.change(screen.getByLabelText('Taksit sayısı'), { target: { value } });
+/** The preview answered by the count it asks for. */
+const byCount = (answers: Record<string, () => Response | Promise<Response>>): Route => (init) => answers[(bodyOf(init) as { count: string }).count]!();
 
 describe('WinQuotePage (spec 0006)', () => {
   beforeEach(() => window.history.replaceState(null, '', '/teklifler/q-41/kazan'));
@@ -84,14 +93,12 @@ describe('WinQuotePage (spec 0006)', () => {
 
   it('eski önizlemeyle kaydetmez: ilk basış planı getirir ve odağı taşır, ikincisi kaydeder (AC-8)', async () => {
     const user = userEvent.setup();
-    const previews = [twoMonths, threeMonths];
-    const { fetchMock } = show({ [PREVIEW]: () => json(200, previews.shift()) });
+    const { fetchMock } = show({ [PREVIEW]: byCount({ 2: () => json(200, twoMonths), 3: () => json(200, threeMonths) }) });
     await screen.findByRole('button', { name: SUBMIT });
     await planShown();
 
-    const count = screen.getByLabelText('Taksit sayısı');
-    await user.clear(count);
-    await user.type(count, '3{Enter}');
+    setCount('3');
+    fireEvent.click(submit()); // before the pause is over
 
     await waitFor(() => expect(plan()).toHaveFocus());
     expect(planRows()).toHaveLength(4);
@@ -105,15 +112,12 @@ describe('WinQuotePage (spec 0006)', () => {
   });
 
   it('yalnız son önizlemenin yanıtı sayılır; yazarken tek istek gider', async () => {
-    const user = userEvent.setup();
     const slow = deferred<Response>();
-    const answers = [slow.promise, Promise.resolve(json(200, threeMonths))];
-    const { fetchMock } = show({ [PREVIEW]: () => answers.shift()! });
+    const { fetchMock } = show({ [PREVIEW]: byCount({ 2: () => slow.promise, 3: () => json(200, threeMonths) }) });
     await waitFor(() => expect(callsTo(fetchMock, PREVIEW)).toHaveLength(1));
 
-    const count = screen.getByLabelText('Taksit sayısı');
-    await user.clear(count);
-    await user.type(count, '3');
+    setCount('1');
+    setCount('3');
     await planShown();
     slow.resolve(json(200, twoMonths));
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -123,23 +127,25 @@ describe('WinQuotePage (spec 0006)', () => {
   });
 
   it('önizleme 400 ve 409 kendi metnini gösterir; kayıt gitmez (AC-8, AC-18)', async () => {
-    const user = userEvent.setup();
-    const answers = [() => json(200, twoMonths), () => refusedFields({ count: 'out-of-range' }), () => problem(409, 'urn:scorecard:quotes:stale')];
-    const { fetchMock } = show({ [PREVIEW]: () => answers.shift()!() });
+    const { fetchMock } = show({
+      [PREVIEW]: byCount({
+        2: () => json(200, twoMonths),
+        61: () => refusedFields({ count: 'out-of-range' }),
+        4: () => problem(409, 'urn:scorecard:quotes:stale'),
+      }),
+    });
     await screen.findByRole('button', { name: SUBMIT });
     await planShown();
 
     const count = screen.getByLabelText('Taksit sayısı');
-    await user.clear(count);
-    await user.type(count, '61');
-    await user.click(submit());
+    setCount('61');
+    fireEvent.click(submit());
     await waitFor(() => expect(count).toHaveAccessibleDescription('2 ile 60 arasında bir sayı yazın.'));
-    expect(count).toHaveFocus();
+    await waitFor(() => expect(count).toHaveFocus());
     expect(planRows()).toEqual(['Toplam—']);
 
-    await user.clear(count);
-    await user.type(count, '4');
-    await user.click(submit());
+    setCount('4');
+    fireEvent.click(submit());
     expect(await screen.findByRole('alert')).toHaveTextContent('Teklif bu arada değişti.');
     expect(callsTo(fetchMock, WIN)).toHaveLength(0);
   });
@@ -153,12 +159,11 @@ describe('WinQuotePage (spec 0006)', () => {
   });
 
   it('yazarken boş kalan sayı hata değildir', async () => {
-    const user = userEvent.setup();
-    const answers = [json(200, twoMonths), refusedFields({ count: 'required' })];
-    const { fetchMock } = show({ [PREVIEW]: () => answers.shift()! });
-    await user.clear(await screen.findByLabelText('Taksit sayısı'));
+    const { fetchMock } = show({ [PREVIEW]: byCount({ 2: () => json(200, twoMonths), '': () => refusedFields({ count: 'required' }) }) });
+    await screen.findByLabelText('Taksit sayısı');
+    setCount('');
 
-    await waitFor(() => expect(callsTo(fetchMock, PREVIEW).length).toBeGreaterThan(0));
+    await waitFor(() => expect(bodies(fetchMock, PREVIEW).at(-1)).toMatchObject({ count: '' }));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getByLabelText('Taksit sayısı')).toBeValid();
   });

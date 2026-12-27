@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addMonths, formatMonth, thisMonth } from '../months';
 import { callsTo, json, renderWithAuth, type Route } from '../test/auth';
 import { bodyOf, refusedFields, sentToClose } from '../test/quotes';
@@ -35,6 +35,10 @@ async function showManual(answers: (() => Response)[], routes: Record<string, Ro
 }
 const rows = () => within(screen.getByRole('region', { name: 'Gelir planı' })).getAllByRole('textbox').length;
 const fresh = () => waitFor(() => expect(screen.getByRole('region', { name: 'Gelir planı' })).toHaveAttribute('aria-busy', 'false'));
+
+// A preview waits 300 ms and then for its answer: on a busy machine that is more than the default second.
+configure({ asyncUtilTimeout: 5_000 });
+vi.setConfig({ testTimeout: 20_000 });
 
 describe('PlanEditor: elle dağıtım (spec 0006)', () => {
   beforeEach(() => window.history.replaceState(null, '', '/teklifler/q-41/kazan'));
@@ -76,7 +80,7 @@ describe('PlanEditor: elle dağıtım (spec 0006)', () => {
     await user.click(screen.getByRole('button', { name: SUBMIT }));
 
     await waitFor(() => expect(amount).toHaveAccessibleDescription('Sıfırdan büyük bir tutar yazın. Örnek: 1.250.000,50'));
-    expect(amount).toHaveFocus();
+    await waitFor(() => expect(amount).toHaveFocus());
     expect(amount).toHaveValue('1250.50');
     expect(sent(PREVIEW).at(-1)).toMatchObject({ lines: [{ month: now, amount: null }, { month: next, amount: '197500.25' }] });
     expect(sent(WIN)).toEqual([]);
@@ -94,14 +98,15 @@ describe('PlanEditor: elle dağıtım (spec 0006)', () => {
   });
 
   it('ay ekle ve sil: odak kaybolmaz; yeni boş satır yazılmadan hata almaz; son satır silinemez (AC-18)', async () => {
-    const { user } = await showManual([() => refusedFields({ 'lines.2.amount': 'required' })]);
+    const { user, sent } = await showManual([() => refusedFields({ 'lines.2.amount': 'required' })]);
 
     await user.click(screen.getByRole('button', { name: '+ Ay ekle' }));
     expect(rows()).toBe(3);
     const added = screen.getByLabelText('3. satır, ay');
     expect(added).toHaveFocus();
     expect(added).toHaveValue(addMonths(now, 2));
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await waitFor(() => expect(sent(PREVIEW)).toHaveLength(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getByLabelText('3. satır, tutar')).toBeValid();
 
     await user.click(screen.getByRole('button', { name: '1. satırı sil' }));

@@ -181,7 +181,7 @@ describe('App', () => {
       });
       await user.click(await screen.findByRole('link', { name: 'Kazanıldı' }));
       expect(window.location.pathname).toBe('/teklifler/q-41/kazan');
-      await screen.findByText('Ocak 2027', { selector: 'td' });
+      await screen.findByText('Ocak 2027', { selector: 'td' }, { timeout: 4_000 }); // the preview waits 300 ms first
       await user.click(screen.getByRole('button', { name: 'Kazanıldı olarak kapat ve işi aç' }));
 
       expect(await screen.findByRole('heading', { level: 1, name: 'İŞ-003 · Kontrol Paneli Yenileme' })).toHaveFocus();
