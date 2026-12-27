@@ -37,7 +37,7 @@ anahtarlarını düşürür.
 | | *Spec 0002 yerleşimi:* Domain `Identity/` (Email, Role, Session, LoginThrottlePolicy) · Application `Identity/` (Login, Refresh, Logout; portlar `Ports.cs`) · Infrastructure `Identity/` (parola, JWT, oturum deposu, Redis throttle, hazır veri) ve `Persistence/` · Api `Auth/` (uçlar, `sid` kontrolü). Kurumlar arası e-posta araması yalnız bu modüldedir. *Spec 0003 yerleşimi:* Domain `Common/ITenantOwned`, `Identity/Permission`, `Identity/RolePermissions` (matrisin tek kaynağı) · Application `Common/Access.cs` (öznitelikler, istisnalar), `Common/AuthorizationBehavior`, `Common/ITenantContext`, `Identity/Users.cs` · Infrastructure `Identity/TenantContext`, `Identity/TenantSystemScope` (scoped; yalnız yazma korumasını gevşetir), `Persistence/ScorecardDbContext` (filtre ve `SaveChanges` koruması) · Api `Access/AccessProblemHandler`, `Users/UserEndpoints`. | Session, RefreshToken; Redis `auth:` anahtarları |
 | Customers | Hafif müşteri kartı. *Spec 0004 yerleşimi:* Domain `Customers/Customer` (unvan normalleştirme tek yerde) · Application `Customers/Contracts/ICustomerCatalog`, `Customers/SearchCustomers` · Infrastructure `Customers/CustomerCatalog` · Api `Customers/CustomerEndpoints`. | Customer |
 | Quotes | Teklif yaşam döngüsü ve revizyon zinciri; public bağlantı token'ı üretimi. *Spec 0004 yerleşimi:* Domain `Quotes/` (geçişler, revizyon, tutar sınırları) · Application `Quotes/` (dört komut, üç sorgu; `QuoteAccess` görünürlük, `Ports.cs`) · Infrastructure `Quotes/QuoteStore` · Api `Quotes/QuoteEndpoints`. Müşteri, kullanıcı ve olay kaydına yalnız `ICustomerCatalog`, `IOrganizationMembers` ve `IBusinessEventLog` kontratlarıyla ulaşır. | Quote, QuoteRevision, PublicQuoteLink |
-| Jobs & Revenue | İş, dağıtım şablonu, gelir planı satırları, tahsilat | Job, RevenueLine |
+| Jobs & Revenue | İş, dağıtım şablonu, gelir planı satırları, tahsilat. *Spec 0006 yerleşimi:* Domain `Jobs/` (`RevenuePlan` BR-9'un tek yeri, `Job`, `RevenueLine`) · Application `Jobs/` (iki sorgu, `RevenuePlanner`, `OpenJobOnQuoteWon`; kontratlar `IRevenuePlanner`, `IJobDirectory`) · Infrastructure `Jobs/JobStore` · Api `Jobs/JobEndpoints`. Teklife yalnız `IQuoteReferences` ile ulaşır. | Job, RevenueLine |
 | Expenses | Gider ve tekrar kuralları | Expense, gider kategorileri |
 | Targets | Ay hedefleri ve sürüm tarihçesi | Target, TargetHistory |
 | Scorecard | Karne sorguları ve projeksiyon (yalnız okur) | Hiçbir veri; önbellek girdileri |
@@ -50,6 +50,7 @@ anahtarlarını düşürür.
   kontrat arayüzü) ile yapılır; süreç içi ve senkrondur.
 - Zincir geçişleri (teklif KAZANILDI → İş ve gelir satırları) süreç içi **domain event** ile ve **aynı
   veritabanı işleminde** akar; ya hepsi yazılır ya hiçbiri. v1'de outbox, kuyruk ya da mesaj aracısı yoktur.
+  - *Spec 0006 ile etkin:* `WinQuote`, `QuoteWon` verisini `Quotes/Contracts/IQuoteWonHandler`'a verir; işi Jobs modülü açar, kaydı komutun iş birimi yapar. Mediator bildirimi kullanılmaz: yetki adımından geçmez ve işleyicisi yoksa sessizce kaybolur.
 - EventLog kaydı, durumu değiştiren işlemle aynı veritabanı işleminde yazılır.
 - Önyüz yalnız Api'yi çağırır. Public onay sayfası yalnız PublicQuote uçlarını çağırır.
 - Dış servisler (e-posta, OIDC sağlayıcıları) yalnız Infrastructure üzerinden ve arayüz arkasından çağrılır;
@@ -62,8 +63,8 @@ Mimari testleri (ArchUnitNET, `tests/Scorecard.ArchitectureTests`, fast profil) 
 2. **Application**, Infrastructure, Api ve PublicQuote'a bağlanmaz.
 3. Bir modül başka modülün iç tiplerine (`*.Internal`, entity'ler, DbSet'ler, tablolar) erişmez; yalnız
    public kontratını kullanır.
-   - *Spec 0004 ile etkin* (`ForbiddenDependencyTests.Modules_UseOnlyEachOthersContracts`): Quotes, Customers ve Identity
-     birbirinin yalnız `Contracts` tiplerini kullanır; `Role`, `Permission` ve matris ortak dildir.
+   - *Spec 0004 ile etkin* (`ForbiddenDependencyTests.Modules_UseOnlyEachOthersContracts`): Quotes, Customers, Identity ve
+     Jobs (spec 0006) birbirinin yalnız `Contracts` tiplerini kullanır; `Role`, `Permission` ve matris ortak dildir.
 4. **Scorecard** modülü hiçbir komut çağırmaz ve hiçbir veri yazmaz.
 5. **PublicQuote** yalnız Quotes'un iki public kontratını (teklifi görüntüleme, onaylama) kullanır; iç
    API'nin JWT kimlik doğrulama şemasına ve Api projesine referans vermez.
