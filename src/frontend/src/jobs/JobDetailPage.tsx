@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppLink } from '../AppLink';
 import { useAuth } from '../auth/AuthProvider';
 import { formatMonth } from '../months';
-import { JOBS_PATH, quotePath, takeAfterSave } from '../navigation';
+import { JOBS_PATH, quotePath, takeFocusLost } from '../navigation';
 import { formatAmount, formatDay } from '../quotes/amount';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
@@ -72,7 +72,7 @@ export function JobDetailPage({ id }: { id: string }) {
 
   // Opened by winning a quote: the focus goes to the job, unless the user has already moved it elsewhere.
   useEffect(() => {
-    if (state.kind === 'ready' && takeAfterSave() && document.activeElement === document.body) headingRef.current?.focus();
+    if (state.kind === 'ready' && takeFocusLost() && document.activeElement === document.body) headingRef.current?.focus();
   }, [state.kind]);
 
   if (state.kind === 'forbidden') {

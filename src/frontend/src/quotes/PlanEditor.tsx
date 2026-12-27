@@ -13,7 +13,7 @@ const MAX_ROWS = 60;
 
 /** The plan as typed: what the other distributions hold stays when the user looks at another one. */
 export interface PlanDraft {
-  /** The month to offer first; fixed while the page is open. */
+  /** The month to offer first, by the server's clock (Req 10). */
   thisMonth: string;
   distribution: Distribution;
   firstMonth: string;
@@ -29,6 +29,17 @@ export const newPlan = (thisMonth: string): PlanDraft => ({
   count: '2',
   rows: [],
 });
+
+/** The quote was read again: a month that has passed since moves up to this one. */
+export function fromMonth(draft: PlanDraft, thisMonth: string): PlanDraft {
+  const upTo = (month: string) => (month < thisMonth ? thisMonth : month);
+  return {
+    ...draft,
+    thisMonth,
+    firstMonth: upTo(draft.firstMonth),
+    rows: draft.rows.map((row) => ({ ...row, month: upTo(row.month) })),
+  };
+}
 
 /** What the server is asked: only the fields the distribution uses; an amount that cannot be read goes as null. */
 export function toPlanInput(draft: PlanDraft): PlanInput {
@@ -139,6 +150,8 @@ interface PlanTableProps {
   preview: PlanPreview | null;
   /** The plan shown answers what is chosen now. */
   fresh: boolean;
+  /** Its answer is still awaited. */
+  waiting: boolean;
   contractAmount: string;
   errors: Errors;
   /** Said beside the plan: what to do with it. */
@@ -151,7 +164,7 @@ interface PlanTableProps {
 }
 
 /** The plan to be saved, line by line: the server's own, or the user's rows with the server's total (Req 4, 5, 13). */
-export function PlanTable({ draft, preview, fresh, contractAmount, errors, notice, boxRef, mismatchRef, onChange }: PlanTableProps) {
+export function PlanTable({ draft, preview, fresh, waiting, contractAmount, errors, notice, boxRef, mismatchRef, onChange }: PlanTableProps) {
   const manual = draft.distribution === 'ELLE';
   const bodyRef = useRef<HTMLTableSectionElement>(null);
   /** The row whose month gets the focus after rows were added or removed. */
@@ -182,7 +195,7 @@ export function PlanTable({ draft, preview, fresh, contractAmount, errors, notic
   };
 
   return (
-    <section ref={boxRef} tabIndex={-1} aria-label={t.win.plan} aria-busy={!fresh} className="plan-box">
+    <section ref={boxRef} tabIndex={-1} aria-label={t.win.plan} aria-busy={waiting} className="plan-box">
       <table className="data-table plan-table">
         <caption>{t.win.plan}</caption>
         <thead>

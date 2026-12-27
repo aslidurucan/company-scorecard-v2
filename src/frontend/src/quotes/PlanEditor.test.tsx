@@ -1,7 +1,7 @@
 import { configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addMonths, formatMonth, thisMonth } from '../months';
+import { addMonths, formatMonth } from '../months';
 import { callsTo, json, renderWithAuth, type Route } from '../test/auth';
 import { bodyOf, refusedFields, sentToClose } from '../test/quotes';
 import type { PlanPreview } from './quotesApi';
@@ -10,7 +10,7 @@ import { WinQuotePage } from './WinQuotePage';
 const PREVIEW = '/api/quotes/q-41/win/preview';
 const WIN = '/api/quotes/q-41/win';
 const SUBMIT = 'Kazanıldı olarak kapat ve işi aç';
-const now = thisMonth();
+const now = sentToClose.thisMonth;
 const next = addMonths(now, 1);
 
 const planOf = (amounts: string[], rest: Partial<PlanPreview> = {}): PlanPreview => ({

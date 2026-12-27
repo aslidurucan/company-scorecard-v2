@@ -109,6 +109,8 @@ export interface QuoteDetail {
   lossReason: LossReason | null;
   closingNote: string | null;
   job: JobRef | null;
+  /** "2026-12", by the server's clock: the first month a plan may start in. */
+  thisMonth: string;
 }
 
 export interface Customer {
@@ -193,7 +195,7 @@ const isRevision = (value: unknown): value is QuoteRevision =>
 
 const isDetail = (body: unknown): body is QuoteDetail =>
   isBody(body) &&
-  texts(body, 'id', 'number', 'title', 'customerId', 'customer', 'ownerId', 'owner') &&
+  texts(body, 'id', 'number', 'title', 'customerId', 'customer', 'ownerId', 'owner', 'thisMonth') &&
   isStatus(body.status) &&
   isNumber(body.ageDays) &&
   isNumber(body.version) &&

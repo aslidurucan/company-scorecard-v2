@@ -2,14 +2,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Errors, SaveAnswer } from '../api';
 import { AppLink } from '../AppLink';
 import { useAuth } from '../auth/AuthProvider';
-import { thisMonth } from '../months';
-import { AFTER_SAVE, jobPath, navigate, quotePath, QUOTES_PATH } from '../navigation';
+import { FOCUS_LOST, jobPath, navigate, quotePath, QUOTES_PATH, takeFocusLost } from '../navigation';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
 import { t } from '../strings.tr';
 import { formatAmount, formatDay } from './amount';
 import { ConflictAlert, useFocusOnError, useSave } from './formParts';
-import { DistributionFields, newPlan, PlanTable, toPlanInput, withoutEmptyFields, type PlanDraft } from './PlanEditor';
+import { DistributionFields, fromMonth, newPlan, PlanTable, toPlanInput, withoutEmptyFields, type PlanDraft } from './PlanEditor';
 import { fetchQuote, previewWin, winQuote, type JobRef, type PlanPreview, type QuoteDetail } from './quotesApi';
 
 type WinAnswer = SaveAnswer<{ id: string; job: JobRef }>;
@@ -46,6 +45,8 @@ function WinForm({ quote, plan, rereading, onPlanChange, onAnswer }: WinFormProp
   const [pressErrors, setPressErrors] = useState(NO_ERRORS);
   /** The last preview could not be fetched: after a pause in typing, or for a press. */
   const [previewFailed, setPreviewFailed] = useState<'typing' | 'press' | null>(null);
+  /** The request that was answered without a plan: nothing is on its way any more. */
+  const [refusedRequest, setRefusedRequest] = useState<string | null>(null);
   /** A press found an old plan on the screen and brought the current one instead of saving (plan 0006, Risks 5). */
   const [askedToCheck, setAskedToCheck] = useState(false);
   const form = useFocusOnError(pressErrors);
@@ -54,27 +55,30 @@ function WinForm({ quote, plan, rereading, onPlanChange, onAnswer }: WinFormProp
   const latestRef = useRef(0); // only the newest preview's answer counts
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const input = toPlanInput(plan);
+  const request = JSON.stringify([quote.version, input]); // what the plan on the screen has to answer
+  const fresh = shown?.request === request;
+
   const refuse = (refused: Errors) => {
+    setRefusedRequest(request);
     setErrors(refused);
     setPressErrors(refused);
     setShown(null);
   };
   const { pending, failed, run } = useSave((answer: WinAnswer) => {
-    if (answer.kind === 'ok') navigate(jobPath(answer.data.job.id), AFTER_SAVE);
+    if (answer.kind === 'ok') navigate(jobPath(answer.data.job.id), FOCUS_LOST);
     else if (answer.kind === 'invalid') refuse(answer.errors);
     else onAnswer(answer);
   });
 
-  const input = toPlanInput(plan);
-  const request = JSON.stringify([quote.version, input]); // what the plan on the screen has to answer
-  const fresh = shown?.request === request;
-
   const preview = (byPress: boolean) => {
     const mine = ++latestRef.current;
     setPreviewFailed(null);
+    setRefusedRequest(null);
     previewWin(client, quote.id, quote.version, input).then(
       (answer) => {
         if (latestRef.current !== mine) return;
+        if (answer.kind !== 'ok') setRefusedRequest(request);
         if (answer.kind === 'ok') {
           setShown({ request, preview: answer.data });
           setErrors(NO_ERRORS);
@@ -87,7 +91,11 @@ function WinForm({ quote, plan, rereading, onPlanChange, onAnswer }: WinFormProp
           setShown(null);
         }
       },
-      () => latestRef.current === mine && setPreviewFailed(byPress ? 'press' : 'typing'),
+      () => {
+        if (latestRef.current !== mine) return;
+        setRefusedRequest(request);
+        setPreviewFailed(byPress ? 'press' : 'typing');
+      },
     );
   };
   const previewRef = useRef(preview);
@@ -144,7 +152,7 @@ function WinForm({ quote, plan, rereading, onPlanChange, onAnswer }: WinFormProp
           <button type="submit" className="primary-button" disabled={pending || rereading}>
             {pending ? t.quotes.saving : t.win.submit}
           </button>
-          <AppLink className="secondary-button" to={quotePath(quote.id)}>
+          <AppLink className="secondary-button" to={quotePath(quote.id)} movesFocus>
             {t.quotes.goBack}
           </AppLink>
         </div>
@@ -153,6 +161,7 @@ function WinForm({ quote, plan, rereading, onPlanChange, onAnswer }: WinFormProp
         draft={plan}
         preview={shown?.preview ?? null}
         fresh={fresh}
+        waiting={!fresh && refusedRequest !== request}
         contractAmount={current.amount}
         errors={errors}
         notice={previewFailed === 'typing' ? t.win.planFailed : askedToCheck && fresh ? t.win.checkPlan : null}
@@ -168,7 +177,7 @@ function WinForm({ quote, plan, rereading, onPlanChange, onAnswer }: WinFormProp
 export function WinQuotePage({ id }: { id: string }) {
   const { client } = useAuth();
   const [state, setState] = useState<State>({ kind: 'loading' });
-  const [plan, setPlan] = useState(() => newPlan(thisMonth()));
+  const [plan, setPlan] = useState<PlanDraft | null>(null);
   const [conflict, setConflict] = useState(false);
   const [rereading, setRereading] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -180,7 +189,11 @@ export function WinQuotePage({ id }: { id: string }) {
         if (!active) return;
         setRereading(false);
         if (answer.kind !== 'ok') setState(answer);
-        else setState(answer.data.outcomes.includes('win') ? { kind: 'ready', quote: answer.data } : { kind: 'not-possible' });
+        else {
+          const { thisMonth, outcomes } = answer.data;
+          setPlan((current) => (current ? fromMonth(current, thisMonth) : newPlan(thisMonth)));
+          setState(outcomes.includes('win') ? { kind: 'ready', quote: answer.data } : { kind: 'not-possible' });
+        }
       },
       () => {
         if (!active) return;
@@ -194,6 +207,11 @@ export function WinQuotePage({ id }: { id: string }) {
   }, [client, id]);
 
   useEffect(() => load(), [load]);
+
+  // Opened by "Kazanıldı", which went away with its page.
+  useEffect(() => {
+    if (takeFocusLost()) headingRef.current?.focus();
+  }, []);
 
   const reload = () => {
     setConflict(false);
@@ -269,13 +287,13 @@ export function WinQuotePage({ id }: { id: string }) {
       {state.kind === 'not-possible' && (
         <section role="alert" className="notice-box">
           <h2>{t.win.notPossible}</h2>
-          <AppLink className="secondary-button" to={quotePath(id)}>
+          <AppLink className="secondary-button" to={quotePath(id)} movesFocus>
             {t.win.openQuote}
           </AppLink>
         </section>
       )}
       {conflict && state.kind === 'ready' && <ConflictAlert onReload={reload} />}
-      {quote && <WinForm quote={quote} plan={plan} rereading={rereading} onPlanChange={setPlan} onAnswer={onAnswer} />}
+      {quote && plan && <WinForm quote={quote} plan={plan} rereading={rereading} onPlanChange={setPlan} onAnswer={onAnswer} />}
     </AppShell>
   );
 }

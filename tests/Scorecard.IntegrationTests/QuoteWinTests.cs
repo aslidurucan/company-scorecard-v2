@@ -203,10 +203,12 @@ public class QuoteWinTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
         var token = await client.TokenAsync("satis@boreas.test");
         var quote = await client.SentAsync(token);
 
+        (await client.DetailAsync(token, quote.Id)).ThisMonth.ShouldBe("2026-12");
         await client.PreviewAsync(token, quote.Id, quote.Version, new Plan { FirstMonth = "2026-12" }).ReadAsync<JobsApi.Preview>();
         (await client.PreviewAsync(token, quote.Id, quote.Version, new Plan { FirstMonth = "2029-01" }).ReadAsync<QuotesApi.Refused>(HttpStatusCode.BadRequest))
             .Errors.ShouldBe(new Dictionary<string, string> { ["firstMonth"] = "out-of-range" });
         factory.Clock.Advance(TimeSpan.FromSeconds(1));
+        (await client.DetailAsync(token, quote.Id)).ThisMonth.ShouldBe("2027-01");
         (await client.WinAsync(token, quote.Id, quote.Version, new Plan { FirstMonth = "2026-12" }).ReadAsync<QuotesApi.Refused>(HttpStatusCode.BadRequest))
             .Errors.ShouldBe(new Dictionary<string, string> { ["firstMonth"] = "past" });
         await client.WinAsync(token, quote.Id, quote.Version, new Plan { FirstMonth = "2029-01" }).ReadAsync<JobsApi.Won>();

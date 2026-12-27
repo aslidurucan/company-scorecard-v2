@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AppLink } from '../AppLink';
 import { useAuth } from '../auth/AuthProvider';
 import type { AuthClient } from '../auth/authClient';
-import { AFTER_SAVE, navigate, quotePath, QUOTES_PATH, redirect } from '../navigation';
+import { FOCUS_LOST, navigate, quotePath, QUOTES_PATH, redirect } from '../navigation';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
 import { t } from '../strings.tr';
@@ -206,7 +206,7 @@ export function QuoteFormPage({ id }: { id: string | null }) {
             <QuoteForm
               {...state.data}
               onAnswer={(answer) => {
-                if (answer.kind === 'ok') navigate(quotePath(answer.data.id), AFTER_SAVE);
+                if (answer.kind === 'ok') navigate(quotePath(answer.data.id), FOCUS_LOST);
                 else if (answer.kind === 'conflict') setConflict(true);
                 else setState(answer);
               }}

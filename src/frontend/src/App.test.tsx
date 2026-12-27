@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
@@ -165,6 +165,22 @@ describe('App', () => {
       renderWithAuth(<App />, { routes: { '/api/jobs/j-3': () => json(200, panelDetail) } });
 
       expect(await screen.findByRole('heading', { level: 1, name: 'İŞ-003 · Kontrol Paneli Yenileme' })).toBeInTheDocument();
+    });
+
+    it('klavyeyle kazanma sayfasına gidip dönünce odak kaybolmaz (AC-18)', async () => {
+      window.history.replaceState(null, '', '/teklifler/q-41');
+      const user = userEvent.setup();
+      renderWithAuth(<App />, {
+        routes: { ...quoteRoutes(), '/api/quotes/q-41': () => json(200, sentToClose), '/api/quotes/q-41/win/preview': () => json(200, twoMonths) },
+      });
+      (await screen.findByRole('link', { name: 'Kazanıldı' })).focus();
+      await user.keyboard('{Enter}');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Teklif kazanıldı: işi aç' })).toHaveFocus();
+
+      (await screen.findByRole('link', { name: 'Geri dön' })).focus();
+      await user.keyboard('{Enter}');
+      const title = await screen.findByRole('heading', { level: 2, name: sentToClose.title });
+      await waitFor(() => expect(title).toHaveFocus());
     });
 
     it('teklif → Kazanıldı → plan → açılan iş; odak işin başlığında (AC-3)', async () => {

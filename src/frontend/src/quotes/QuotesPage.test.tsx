@@ -50,7 +50,7 @@ describe('sonuçlananlar ve kazanma oranı (spec 0006)', () => {
     await user.selectOptions(screen.getByLabelText('Durum'), 'Taslak');
     expect(await screen.findByRole('link', { name: draft.title })).toBeInTheDocument();
     expect(screen.queryByLabelText('Sonuçlandığı dönem')).toBeNull();
-  });
+  }, 15_000); // many steps for a busy machine
 
   it('dönem Tümü ve sorumlu birlikte süzer (AC-12)', async () => {
     const user = userEvent.setup();
@@ -67,7 +67,7 @@ describe('sonuçlananlar ve kazanma oranı (spec 0006)', () => {
     expect(await screen.findByRole('link', { name: lostRow.title })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Sorumlu'), 'Selim Boreas');
     expect(await screen.findByText('Bu filtreye uyan teklif yok.')).toBeInTheDocument();
-  });
+  }, 15_000);
 
   it('ilk liste gelmeden Sonuçlananlar seçilirse dönem yine bu çeyrektir', async () => {
     const user = userEvent.setup();

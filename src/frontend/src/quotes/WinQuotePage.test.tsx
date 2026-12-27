@@ -1,7 +1,6 @@
 import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addMonths, formatMonth, thisMonth } from '../months';
 import { callsTo, deferred, json, problem, renderWithAuth, type Route } from '../test/auth';
 import { bodyOf, refusedFields, revisedToClose, sentToClose, twoMonths, wonDetail } from '../test/quotes';
 import { WinQuotePage } from './WinQuotePage';
@@ -9,6 +8,8 @@ import { WinQuotePage } from './WinQuotePage';
 const QUOTE = '/api/quotes/q-41';
 const PREVIEW = '/api/quotes/q-41/win/preview';
 const WIN = '/api/quotes/q-41/win';
+/** The server's month, whatever the computer's clock says (Req 10). */
+const NOW = sentToClose.thisMonth;
 const SUBMIT = 'Kazanıldı olarak kapat ve işi aç';
 const FAILED = 'İş açılamadı. Seçimleriniz duruyor; birazdan tekrar deneyin.';
 const threeMonths = {
@@ -47,11 +48,43 @@ describe('WinQuotePage (spec 0006)', () => {
     expect(planRows()).toEqual(['Aralık 2026₺197.500,25', 'Ocak 2027₺197.500,25', 'Toplam₺395.000,50']);
     expect(screen.getByRole('radio', { name: /Eşit taksit/ })).toBeChecked();
     expect(screen.getByLabelText('Taksit sayısı')).toHaveValue('2');
-    expect(screen.getByLabelText('İlk ay')).toHaveValue(thisMonth());
-    expect(within(screen.getByLabelText('İlk ay')).getAllByRole('option').at(-1)).toHaveTextContent(formatMonth(addMonths(thisMonth(), 24)));
+    expect(screen.getByLabelText('İlk ay')).toHaveValue(NOW);
+    expect(within(screen.getByLabelText('İlk ay')).getAllByRole('option').at(-1)).toHaveTextContent('Aralık 2028');
     expect(screen.getByText('Yuvarlama farkı son taksite eklenir.')).toBeInTheDocument();
     expect(screen.getByText('₺395.000,50 (KDV hariç)')).toBeInTheDocument();
-    expect(bodies(fetchMock, PREVIEW)).toEqual([{ version: 6, distribution: 'ESIT_TAKSIT', firstMonth: thisMonth(), count: '2', lines: null }]);
+    expect(bodies(fetchMock, PREVIEW)).toEqual([{ version: 6, distribution: 'ESIT_TAKSIT', firstMonth: NOW, count: '2', lines: null }]);
+  });
+
+  it('ay sunucudan gelir; yeniden yükleyince geçmiş ay ilerler (Req 10)', async () => {
+    const user = userEvent.setup();
+    const reads = [{ ...sentToClose, thisMonth: '2031-05' }, { ...sentToClose, thisMonth: '2031-06', version: 8 }];
+    show({ [QUOTE]: () => json(200, reads.shift()), [WIN]: () => problem(409, 'urn:scorecard:quotes:stale') });
+
+    expect(await screen.findByLabelText('İlk ay')).toHaveDisplayValue('Mayıs 2031');
+    expect(within(screen.getByLabelText('İlk ay')).getAllByRole('option')).toHaveLength(25);
+    await planShown();
+    await user.click(submit());
+    await user.click(await screen.findByRole('button', { name: 'Güncel hali yükle' }));
+
+    await waitFor(() => expect(screen.getByLabelText('İlk ay')).toHaveDisplayValue('Haziran 2031'));
+    expect(within(screen.getByLabelText('İlk ay')).queryByRole('option', { name: 'Mayıs 2031' })).toBeNull();
+  });
+
+  it.each([
+    ['400', () => refusedFields({ count: 'out-of-range' }), '2 ile 60 arasında bir sayı yazın.'],
+    ['503', () => problem(503, 'urn:scorecard:unavailable'), 'Plan hesaplanamadı. Birazdan tekrar deneyin.'],
+  ])('önizleme %s: plan artık beklenmiyor, bölge meşgul değil (AC-18)', async (_, answer, message) => {
+    const slow = deferred<Response>();
+    show({ [PREVIEW]: () => slow.promise });
+    await screen.findByRole('button', { name: SUBMIT });
+    expect(plan()).toHaveAttribute('aria-busy', 'true');
+
+    slow.resolve(answer());
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(plan()).toHaveAttribute('aria-busy', 'false');
+
+    setCount('5');
+    expect(plan()).toHaveAttribute('aria-busy', 'true');
   });
 
   it('kaydet: ekrandaki plan gider, iş ayrıntısına gider; çift tıklama tek istek (AC-3, AC-4, AC-8)', async () => {
@@ -85,7 +118,7 @@ describe('WinQuotePage (spec 0006)', () => {
     const { fetchMock } = show();
     await user.click(await screen.findByRole('radio', { name: /Tek seferlik/ }));
 
-    await waitFor(() => expect(bodies(fetchMock, PREVIEW)).toEqual([{ version: 6, distribution: 'TEK_SEFERLIK', firstMonth: thisMonth(), count: null, lines: null }]));
+    await waitFor(() => expect(bodies(fetchMock, PREVIEW)).toEqual([{ version: 6, distribution: 'TEK_SEFERLIK', firstMonth: NOW, count: null, lines: null }]));
     expect(screen.getByLabelText('Ay')).toBeInTheDocument();
     expect(screen.queryByLabelText('Taksit sayısı')).toBeNull();
     expect(screen.queryByText('Yuvarlama farkı son taksite eklenir.')).toBeNull();

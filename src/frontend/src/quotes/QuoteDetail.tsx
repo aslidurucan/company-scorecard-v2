@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppLink } from '../AppLink';
 import { useAuth } from '../auth/AuthProvider';
-import { editQuotePath, jobPath, takeAfterSave, winQuotePath } from '../navigation';
+import { editQuotePath, jobPath, takeFocusLost, winQuotePath } from '../navigation';
 import { t } from '../strings.tr';
 import { formatAmount, formatDay } from './amount';
 import { ConflictAlert, useSave } from './formParts';
@@ -46,9 +46,9 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
 
   useEffect(() => load(), [load]);
 
-  // Opened by saving the form: the focus goes to the quote, unless the user has already moved it elsewhere.
+  // Opened by saving the form or by "Geri dön": the focus goes to the quote, unless the user has already moved it elsewhere.
   useEffect(() => {
-    if (state.kind === 'ready' && takeAfterSave() && document.activeElement === document.body) headingRef.current?.focus();
+    if (state.kind === 'ready' && takeFocusLost() && document.activeElement === document.body) headingRef.current?.focus();
   }, [state.kind]);
 
   const reload = () => {
@@ -214,7 +214,7 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
             <h3 className="outcomes-title">{t.quotes.closeTitle}</h3>
             <div className="button-row">
               {canWin && (
-                <AppLink className="primary-link" to={winQuotePath(quote.id)}>
+                <AppLink className="primary-link" to={winQuotePath(quote.id)} movesFocus>
                   {t.quotes.statusNames.KAZANILDI}
                 </AppLink>
               )}

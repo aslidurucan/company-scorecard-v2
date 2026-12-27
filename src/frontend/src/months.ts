@@ -16,10 +16,3 @@ export function addMonths(period: string, months: number): string {
 }
 
 export const monthsFrom = (first: string, count: number): string[] => Array.from({ length: count }, (_, i) => addMonths(first, i));
-
-/** The month to offer first, in the organization's calendar. Only an offer: the server decides by its own clock (Req 10). */
-export function thisMonth(now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit' }).formatToParts(now);
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}`;
-}

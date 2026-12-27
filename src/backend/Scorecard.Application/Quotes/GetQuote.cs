@@ -22,6 +22,7 @@ public sealed record GetQuoteQuery(string Id) : IQuery<QuoteDetailDto>, ITargets
 /// <param name="ClosedOn">The day it was closed, in the organization's calendar; null while it is open.</param>
 /// <param name="LossReason">For a lost quote: FIYAT, RAKIP, ZAMANLAMA or DIGER.</param>
 /// <param name="Job">The job a won quote opened.</param>
+/// <param name="ThisMonth">"2026-12": the first month a revenue plan may start in, by the server's clock (spec 0006, Req 10).</param>
 public sealed record QuoteDetailDto(
     Guid Id,
     string Number,
@@ -40,7 +41,8 @@ public sealed record QuoteDetailDto(
     DateOnly? ClosedOn,
     string? LossReason,
     string? ClosingNote,
-    JobRef? Job);
+    JobRef? Job,
+    string ThisMonth);
 
 /// <param name="Date">The day it was added, in the organization's calendar.</param>
 public sealed record QuoteRevisionDto(int Number, string Amount, DateOnly ValidUntil, string? Note, DateOnly Date);
@@ -88,7 +90,8 @@ public sealed class GetQuoteHandler(
             QuoteDays.ClosedOn(quote),
             quote.LossReason?.Code(),
             quote.ClosingNote,
-            job);
+            job,
+            calendar.ThisMonth.ToString());
     }
 
     private static IReadOnlyList<string> ActionsOf(Quote quote)

@@ -24,18 +24,18 @@ export function usePath(): string {
   return useSyncExternalStore(subscribeToHistory, currentPath);
 }
 
-/** The history entry of a page opened by saving a form: the button that had the focus is gone. */
-export const AFTER_SAVE = 'after-save';
+/** The history entry of a page opened by a button or link that is gone with its page: the new page takes the focus. */
+export const FOCUS_LOST = 'focus-lost';
 
-/** True once for a page opened by a save; a reload or the back button does not repeat it. */
-export function takeAfterSave(): boolean {
-  if (window.history.state !== AFTER_SAVE) return false;
+/** True once for a page opened that way; a reload or the back button does not repeat it. */
+export function takeFocusLost(): boolean {
+  if (window.history.state !== FOCUS_LOST) return false;
   window.history.replaceState(null, '');
   return true;
 }
 
 /** A new history entry, no full page load. */
-export function navigate(path: string, state: typeof AFTER_SAVE | null = null): void {
+export function navigate(path: string, state: typeof FOCUS_LOST | null = null): void {
   if (window.location.pathname === path) return;
   window.history.pushState(state, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));

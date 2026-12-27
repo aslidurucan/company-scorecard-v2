@@ -39,7 +39,7 @@ export const vegaDetail: QuoteDetail = {
     { number: 1, amount: '420000.00', validUntil: '2026-12-21', note: 'Kapsamdan saha eğitimi çıktı', date: '2026-11-21' },
     { number: 0, amount: '450000.00', validUntil: '2026-12-12', note: null, date: '2026-11-12' },
   ],
-  outcomes: [], closedOn: null, lossReason: null, closingNote: null, job: null,
+  outcomes: [], closedOn: null, lossReason: null, closingNote: null, job: null, thisMonth: '2026-12',
 };
 export const sentDetail: QuoteDetail = { ...vegaDetail, status: 'GONDERILDI', version: 6, actions: ['revise'] };
 export const draftDetail: QuoteDetail = {
@@ -47,7 +47,7 @@ export const draftDetail: QuoteDetail = {
   ownerId: 'u-derya', owner: 'Derya Akın', status: 'TASLAK', ageDays: 0, expired: false, version: 3,
   actions: ['edit', 'send'],
   revisions: [{ number: 0, amount: '260000.00', validUntil: '2026-12-31', note: 'İki saha', date: '2026-12-20' }],
-  outcomes: [], closedOn: null, lossReason: null, closingNote: null, job: null,
+  outcomes: [], closedOn: null, lossReason: null, closingNote: null, job: null, thisMonth: '2026-12',
 };
 /** Closing a quote (spec 0006): what the server offers in each open state, and a closed one of each kind. */
 export const draftToClose: QuoteDetail = { ...draftDetail, outcomes: ['abandon'] };

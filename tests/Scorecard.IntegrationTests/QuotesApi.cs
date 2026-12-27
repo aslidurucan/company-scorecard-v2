@@ -23,7 +23,7 @@ public static class QuotesApi
     public sealed record Detail(
         Guid Id, string Number, string Title, Guid CustomerId, string Customer, Guid OwnerId, string Owner, string Status, int AgeDays,
         bool Expired, int Version, IReadOnlyList<string> Actions, IReadOnlyList<Revision> Revisions,
-        IReadOnlyList<string> Outcomes, DateOnly? ClosedOn, string? LossReason, string? ClosingNote, JobsApi.JobRef? Job);
+        IReadOnlyList<string> Outcomes, DateOnly? ClosedOn, string? LossReason, string? ClosingNote, JobsApi.JobRef? Job, string ThisMonth);
 
     public sealed record Owner(Guid Id, string Name);
 
