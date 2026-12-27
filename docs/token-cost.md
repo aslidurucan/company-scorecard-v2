@@ -67,3 +67,34 @@ Maliyetin payları: girdi %0 · yazma %49 · okuma %25 · çıktı %26
 **Karşılaştırmada spec 0006 kullanılır.** Sıradaki spec (B-16, tahsilat ve iş yönetimi) onun devamıdır: aynı modül,
 hem alan kuralı hem ekran içerir, para hesabı vardır. 0004 ilk teklif modülünü kurduğu için kapsamı farklıdır.
 Hedef: en az %40 düşüş, yani ağırlıklı maliyet 6.239.077 ya da altı; kalite ölçüleri kötüleşmeden.
+
+## Eski kural → yeni yer (spec 0007, AC-7)
+Yalnız metni değişen kurallar; listede olmayan her kural yerinde ve aynıdır. `AGENTS.md` hiç değişmedi.
+
+| Eski kural | Eski yer | Yeni yer | Fark |
+|---|---|---|---|
+| Analist `AGENTS.md`, `docs/domain.md`, mimari sınırları ve spec şablonunu okur | `docs/roles/analyst.md` | `workflows/reading.md` ANALYZE | aynı dosyalar, bölümleriyle |
+| Geliştirici spec'i, planı, check çıktısını, `AGENTS.md`'yi ve bütün `docs/`'u okur | `docs/roles/developer.md` | aynı yer + `workflows/reading.md` PLAN, BUILD | "bütün `docs/`" yerine liste; gerisi gerekince |
+| Plan `docs/` altından architecture, conventions, testing, security'ye dayanır | `prompts/plan.md` | aynı yer + PLAN listesi | dördü de listede; testing bölümleriyle |
+| İnceleyici conventions, security, architecture okur; üreticinin oturumunu okumaz | `docs/roles/reviewer.md` | aynı yer + REVIEW listesi | architecture bölümleriyle; yasak aynen |
+| QA'nın okudukları; üreticinin sohbetini okumaz | `docs/roles/qa.md` | aynı yer + VERIFY listesi | ekleme |
+| Check çıktısı konuşmada gösterilir, dosyaya kaydedilmez | `prompts/build.md` | aynı yer; `docs/testing.md`, Evidence policy 2 | gösterilen: `scripts/brief` sonucu. Tam çıktı `.git` altında, depoya giremez, kanıt değildir |
+| Karar satırları plana SHA ile yazılır | `prompts/build.md` | aynı yer | aynı |
+| Commit'i yalnız check'in kendi çıkış kodu geçirir; çıktı sonra gösterilir | `docs/git.md`, Commits | aynı yer | örnek komut `./scripts/brief check && …`; çıkış kodu check'inkidir |
+| İnceleyici check koşabilir, hiçbir dosya yazamaz | `prompts/review.md` | aynı yer | tek istisna: brief'in `.git` altındaki çıktı dosyası |
+| QA çıktıyı konuşmada gösterir, dosya yazmaz | `prompts/verify.md` | aynı yer | check ve ci, brief ile gösterilir |
+| CI koşarken REVIEW başlayabilir; TRIAGE yeşili bekler; kırmızı BUILD'e döner | `prompts/build.md` | aynı yer; `workflows/segments.md`, Joined waits | "başlayabilir" → "birlikte başlar"; bekleme ve dönüş aynen |
+| Yalnız gerçek bulgu, bulgu başına en küçük değişiklik | `prompts/build.md`, §fixes | aynı yer | ek: aynı hata türü değişen ekranlarda aranır |
+| BUILD, REVIEW, TRIAGE ve SHIP adımları | `workflows/feature-development.md`, 5, 6, 7, 10 | aynı satırlar | yalnız ekleme |
+| Kapı başına tek karar; onayla devam | `/new-feature`, beş kopya | aynı yer | ek: karar yazılınca yeni oturuma devir |
+
+## ANEW'den ayrılan dosyalar
+`/upgrade` bunları `merge` diye listeler; spec 0007'nin eklemeleri korunur.
+- `workflows/`: `segments.md`, `feature-development.md`, `README.md`
+- `prompts/`: `build.md`, `plan.md`, `review.md`, `verify.md`
+- `docs/`: `roles/` altında dört kart, `testing.md`, `git.md`, `commands.md`
+- `specs/TEMPLATE.md`, `specs/TEMPLATE-mini.md`
+- `/new-feature`: `.claude/commands/` ve `adapters/` altında dört kopya
+
+Yalnız projeye ait, ANEW'de karşılığı yok: `scripts/tokens`, `scripts/brief`, `tools/process/`,
+`workflows/reading.md`, bu dosya ve `scripts/check.conf` içindeki `process-tools` adımı.
