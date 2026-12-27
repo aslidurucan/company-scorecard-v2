@@ -60,8 +60,8 @@ Step 10 (ship) belongs to the human; step 7 (triage) is a **[GATE: approvals]** 
 under `Approvals: human`, in a sensitive area, or for a round with a Critical finding); step 8 (fix rounds) is the Developer applying
 triage with `prompts/build.md §fixes`, followed by REVIEW again on the fix diff when the round
 holds a Medium or higher finding (in a sensitive area: every round); a Low/Info-only round, and
-in any area a round that touches documentation only, goes on to VERIFY (`feature-development.md`,
-step 8, which says what counts as documentation; `scripts/status` reads the round's fix and shows
+in any area a round that touches documentation only, goes on to VERIFY — unless a review cut short
+left a part unreviewed — (`feature-development.md`, step 8, which says what counts as documentation; `scripts/status` reads the round's fix and shows
 the stage).
 
 ## The chainer

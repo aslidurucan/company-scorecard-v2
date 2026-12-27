@@ -83,7 +83,7 @@ Yalnız metni değişen kurallar; listede olmayan her kural yerinde ve aynıdır
 | Karar satırları plana SHA ile yazılır | `prompts/build.md` | aynı yer | aynı |
 | Commit'i yalnız check'in kendi çıkış kodu geçirir; çıktı sonra gösterilir | `docs/git.md`, Commits | aynı yer | örnek komut `./scripts/brief check && …`; çıkış kodu check'inkidir |
 | İnceleyici check koşabilir, hiçbir dosya yazamaz | `prompts/review.md` | aynı yer | aynı; check'i kısa çıktıyla koşması önerilir |
-| İnceleme rapor tamamlanınca biter; düzeltmeden sonra yalnız düzeltme diff'i incelenir | `prompts/review.md`; `workflows/feature-development.md`, 8 | aynı yer | Critical hemen bildirilir; bu yüzden incelenmeyen bölüm sonraki turda tam incelenir, bitmeden VERIFY başlamaz |
+| İnceleme rapor tamamlanınca biter; düzeltmeden sonra yalnız düzeltme diff'i incelenir | `prompts/review.md`; `workflows/feature-development.md`, 8 | aynı yer | Critical hemen bildirilir; bu yüzden incelenmeyen bölüm sonraki turda tam incelenir, bitmeden VERIFY başlamaz; yalnız belge değiştiren tur da buna uyar |
 | Lite'ta `/new-feature` işi tek oturumda taşıyabilir | `docs/roles/README.md`, Session rules 1 ve 6 | aynı yer; `workflows/segments.md`, The chainer | insan kapısından sonra devir; insan isterse aynı oturum |
 | QA çıktıyı konuşmada gösterir, dosya yazmaz | `prompts/verify.md` | aynı yer | check ve ci, brief ile gösterilir |
 | CI koşarken REVIEW başlayabilir; TRIAGE yeşili bekler; kırmızı BUILD'e döner | `prompts/build.md` | aynı yer; `workflows/segments.md`, Joined waits | "başlayabilir" → zincirde "birlikte başlar"; tek segment yine devirde durur; bekleme ve dönüş aynen; inceleme başladıktan sonraki BUILD commit'leri de triage'dan önce incelenir |
