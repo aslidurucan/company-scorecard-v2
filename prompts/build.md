@@ -29,8 +29,10 @@ the human; RESIDUE FOUND → name the leaking step and propose the fix.
 The full green may be CI's run of the pushed commit (SHA = HEAD): hand off with its link while
 it runs — REVIEW may start; TRIAGE waits for it to be green, and a red run returns to BUILD.
 Return: changed files + check output. Do not self-review; that comes next, independently.
-Show check output in the conversation and reference it; never save it to a file. Record the
-verdict lines in the plan's ## Build evidence — one pointer line each with its SHA (CHECK GREEN
+Run check, ci, selftest, doctor and residue through ./scripts/brief <script> [args]: it runs the
+script unchanged and shows the step results, every warning and failure, and the verdict; the full
+output stays in the file it names under .git, never in the workspace. A red run: read that file
+only where the shown error is not enough. Record the verdict lines in the plan's ## Build evidence — one pointer line each with its SHA (CHECK GREEN
 (full, …) @<sha> or the CI run link; RESIDUE … @<sha> when it ran): review and VERIFY work from
 files and cite them instead of re-running.
 

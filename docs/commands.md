@@ -386,6 +386,20 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Common mistake:** editing a script and the selftest together to make it pass — a red selftest
   means the script now differs from its documentation.
 
+### `scripts/brief`
+- **What it does:** runs `check`, `ci`, `selftest`, `doctor` or `residue` unchanged and shows its
+  result instead of its whole output: step results, every WARN and FAIL, doctor's profile lines, the
+  verdict; for a red check step also the last 60 lines of its output. Project script, not part of
+  ANEW (spec 0007).
+- **When to use it:** whenever the output would land in a conversation. CI runs the scripts themselves.
+- **Reads / writes:** what the script does, plus the full output in `.git/…/anew-logs/` (the last 20
+  are kept; never committed). The last line names the file.
+- **Stops at:** the script's own exit code and verdict line, unchanged.
+- **Lite / Strict:** no difference.
+- **Refusal:** an unknown script name prints the usage (exit 2). An output format it does not
+  recognise is shown whole.
+- **Common mistake:** reading the whole output file after a green run — that is the cost it avoids.
+
 ### `scripts/tokens`
 - **What it does:** token usage and weighted cost of one spec (`./scripts/tokens NNNN`) or of every
   spec (`--all`), main sessions and subagents apart. Project script, not part of ANEW (spec 0007).
@@ -735,6 +749,7 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 | `scripts/check` | The verification contract; `--fast` to iterate | `CHECK GREEN` / `CHECK FAILED` | Same | Same |
 | `scripts/residue` | Check leaves nothing running | `RESIDUE CLEAN` / `RESIDUE FOUND` / `RESIDUE NOT MEASURED` | Same | Same |
 | `scripts/selftest` | ANEW's scripts behave as documented (through `ci`: when its input changed) | Pass / fail count | Same | Same |
+| `scripts/brief` | A script's result without its whole output | That script's verdict | Same | Same |
 | `scripts/tokens` | Token usage and weighted cost per spec | The report | Same | Same |
 | `/bootstrap` | Adapt ANEW to the project | Language · interview · report | Sets the mode | Sets the mode |
 | `/new-feature` | Chain the segments | Each of the four gates | Chains | Refuses |

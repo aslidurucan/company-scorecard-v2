@@ -1,0 +1,78 @@
+#!/bin/sh
+# scripts/brief — runs one verification script unchanged and shows its result, not its whole output
+# (spec 0007; docs/token-cost.md). For a conversation; CI runs the scripts themselves.
+# Usage: ./scripts/brief <check|ci|selftest|doctor|residue> [arguments of that script]
+# Shown: step results, every warning and failure, the verdict; for a red check step also the end of
+# its output. The full output goes to a file under .git (never committed), named on the last line.
+# A format it does not recognise is shown whole: nothing is dropped silently.
+# Exit code: the script's own; 2 = usage.
+set -u
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+case "${1:-}" in
+  check|ci|selftest|doctor|residue) name=$1; shift ;;
+  *) echo "usage: scripts/brief <check|ci|selftest|doctor|residue> [arguments]" >&2; exit 2 ;;
+esac
+KEEP=20   # full outputs kept, newest first
+TAIL=60   # lines of a red step's output shown
+
+dir=$(git -C "$ROOT" rev-parse --git-path anew-logs 2>/dev/null) || dir=""
+case "$dir" in
+  "") dir="${TMPDIR:-/tmp}/anew-logs" ;;          # no git: outside the workspace all the same
+  /*|[A-Za-z]:*) ;;
+  *) dir="$ROOT/$dir" ;;
+esac
+log="$dir/$name-$(date +%Y%m%d-%H%M%S)-$$.log"
+if ! mkdir -p "$dir" 2>/dev/null || ! : > "$log"; then
+  echo "brief: cannot write the full output under $dir — running $name directly" >&2
+  exec sh "$ROOT/scripts/$name" "$@"
+fi
+
+sh "$ROOT/scripts/$name" "$@" > "$log" 2>&1
+rc=$?
+
+# One filter per script. ci holds the others' output between its "== ci: <step> ==" lines.
+out=$(awk -v name="$name" -v max="$TAIL" '
+  # The lines a step printed since it started; shown only when the step fails.
+  function tail(  i, from) {
+    from = n > max ? n - max : 0
+    if (n) print "  … last " (n - from) " of " n " output line(s):"
+    for (i = from; i < n; i++) print "  " buf[i % max]
+    n = 0 }
+  function check(l) {
+    if (l ~ /^==> /) { n = 0; return }
+    if (l ~ /^ok    prerequisite: /) { n = 0; print l; return }
+    if (l ~ /^(<== |skip  )/) { print l; return }
+    if (l ~ /^CHECK FAILED /) { tail(); print l; verdict = 1; return }
+    if (l ~ /^(CHECK GREEN |check: )/) { print l; verdict = 1; return }
+    buf[n++ % max] = l }
+  function doctor(l) {
+    if (l ~ /^== result: /) verdict = 1
+    if (l !~ /^(ok    |== ANEW doctor ==)/ || l ~ /^ok    profile /) print l }
+  function selftest(l) {
+    if (l ~ /^== selftest: /) { print l; verdict = 1; return }
+    if (l !~ /^(ok    |== )/) print l }
+  function residue(l) {
+    if (l ~ /^(RESIDUE |residue: )/) { print l; verdict = 1; return }
+    if (l ~ /^(== residue|baseline: |note: |==> run |after run |  survivor  |  not from check  )/) { n = 0; print l; return }
+    check(l); verdict = 0 }
+  { sub(/\r$/, "") }
+  name == "ci" && /^== ci: [a-z]+ ==$/ { mode = $3; n = 0; print; next }
+  name == "ci" && /^ci: / { mode = ""; print; if (/^ci: (green|FAIL)/) done = 1; next }
+  { m = name == "ci" ? mode : name
+    if (m == "check") check($0)
+    else if (m == "doctor") doctor($0)
+    else if (m == "selftest") selftest($0)
+    else if (m == "residue") residue($0)
+    else print }
+  END { exit (name == "ci" ? done : verdict) ? 0 : 3 }
+' "$log")
+if [ $? -eq 0 ]; then printf '%s\n' "$out"
+else
+  echo "brief: no verdict line recognised — the whole output:"
+  cat "$log"
+fi
+echo "brief: $name exit $rc · full output: $log"
+
+# shellcheck disable=SC2012
+ls -t "$dir"/*.log 2>/dev/null | sed "1,${KEEP}d" | while IFS= read -r old; do rm -f "$old"; done
+exit "$rc"
