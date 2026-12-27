@@ -2,8 +2,9 @@
 # scripts/brief — runs one verification script unchanged and shows its result, not its whole output
 # (spec 0007; docs/token-cost.md). For a conversation; CI runs the scripts themselves.
 # Usage: ./scripts/brief <check|ci|selftest|doctor|residue> [arguments of that script]
-# Shown: step results, every warning and failure, the verdict; for a red check step also the end of
-# its output. The full output goes to a file under .git (never committed), named on the last line.
+# Shown: step results, the verdict, doctor's warnings and every failure; for a red check step also the
+# end of its output. A green step's own output, its warnings included, is only in the
+# full output: a file under .git (never committed), named on the last line.
 # A format it does not recognise is shown whole: nothing is dropped silently.
 # Exit code: the script's own; 2 = usage.
 set -u
@@ -38,10 +39,14 @@ out=$(awk -v name="$name" -v max="$TAIL" '
     if (n) print "  … last " (n - from) " of " n " output line(s):"
     for (i = from; i < n; i++) print "  " buf[i % max]
     n = 0 }
+  # Inside a step every line is the step own output, whatever it looks like: held for tail().
   function check(l) {
-    if (l ~ /^==> /) { n = 0; return }
+    if (step != "") {
+      if (index(l, "<== " step) == 1) { step = ""; print l } else buf[n++ % max] = l
+      return }
+    if (l ~ /^==> /) { n = 0; step = substr(l, 5); return }
     if (l ~ /^ok    prerequisite: /) { n = 0; print l; return }
-    if (l ~ /^(<== |skip  )/) { print l; return }
+    if (l ~ /^skip  /) { print l; return }
     if (l ~ /^CHECK FAILED /) { tail(); print l; verdict = 1; return }
     if (l ~ /^(CHECK GREEN |check: )/) { print l; verdict = 1; return }
     buf[n++ % max] = l }
@@ -52,12 +57,13 @@ out=$(awk -v name="$name" -v max="$TAIL" '
     if (l ~ /^== selftest: /) { print l; verdict = 1; return }
     if (l !~ /^(ok    |== )/) print l }
   function residue(l) {
+    if (step != "") { check(l); return }
     if (l ~ /^(RESIDUE |residue: )/) { print l; verdict = 1; return }
     if (l ~ /^(== residue|baseline: |note: |==> run |after run |  survivor  |  not from check  )/) { n = 0; print l; return }
     check(l); verdict = 0 }
   { sub(/\r$/, "") }
-  name == "ci" && /^== ci: [a-z]+ ==$/ { mode = $3; n = 0; print; next }
-  name == "ci" && /^ci: / { mode = ""; print; if (/^ci: (green|FAIL)/) done = 1; next }
+  name == "ci" && step == "" && /^== ci: [a-z]+ ==$/ { mode = $3; n = 0; print; next }
+  name == "ci" && step == "" && /^ci: / { mode = ""; print; if (/^ci: (green|FAIL)/) done = 1; next }
   { m = name == "ci" ? mode : name
     if (m == "check") check($0)
     else if (m == "doctor") doctor($0)

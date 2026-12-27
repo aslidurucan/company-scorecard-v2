@@ -59,6 +59,22 @@ test('AC-8 tek adım kırmızı: başarısız adımın hatası gelir, yeşil ad�
   assert.doesNotMatch(b.out, /satir-41\n|YESIL-ADIM|KOSMAZ/)
 })
 
+test('AC-8 kırmızı adımın çıktısı brief\'in kendi satırlarına benzese de hata gelir', (t) => {
+  // Adımın sahte CHECK satırı doğrudan çıktıda da vardır, bu yüzden same() yerine tek karar satırı aranır.
+  const b = repo(t, { conf: ["one: echo ASIL-HATA; echo '==> alt adim'; echo '<== baska (1 s)'; echo 'skip  x'; echo 'CHECK GREEN (full, 1 steps)'; echo son; exit 1"] }).brief('check')
+  assert.equal(b.rc, 1)
+  assert.match(b.out, /last 6 of 6 output line/)
+  assert.match(b.out, / ASIL-HATA\n/)
+  assert.equal(lines(b.out, /^CHECK /).length, 1)
+})
+
+test('AC-8 residue içinde kırmızı adım: "note:" satırı hatayı düşürmez', (t) => {
+  const out = ['==> run 1/2: ./scripts/check', '==> one', 'ASIL-HATA', 'note: derleyici notu', '<== one (1 s)', 'CHECK FAILED (full) at step: one',
+    'RESIDUE TEST ABORTED (full): check failed in run 1'].join('\n')
+  const b = repo(t, { fake: { residue: { out, rc: 1 } } }).brief('residue')
+  assert.match(b.out, /ASIL-HATA[\s\S]*CHECK FAILED[\s\S]*RESIDUE TEST ABORTED/)
+})
+
 test('AC-8 ön koşul eksik: neden ve ön koşulun çıktısı gelir, adım koşmaz', (t) => {
   const b = same(t, ['requires one: echo docker-kapali; false', 'one: echo KOSMAZ'])
   assert.equal(b.rc, 1)
