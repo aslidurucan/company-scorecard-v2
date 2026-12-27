@@ -181,6 +181,9 @@ export function WinQuotePage({ id }: { id: string }) {
   const [conflict, setConflict] = useState(false);
   const [rereading, setRereading] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  /** The heading of the notice that took the form's place. */
+  const noticeRef = useRef<HTMLHeadingElement>(null);
+  const formShownRef = useRef(false);
 
   const load = useCallback(() => {
     let active = true;
@@ -213,6 +216,13 @@ export function WinQuotePage({ id }: { id: string }) {
     if (takeFocusLost()) headingRef.current?.focus();
   }, []);
 
+  // An answer took the form away, and the focus with it (AC-18); a focus that is elsewhere stays there.
+  useEffect(() => {
+    const formGone = formShownRef.current && state.kind !== 'ready';
+    formShownRef.current = state.kind === 'ready';
+    if (formGone && document.activeElement === document.body) (noticeRef.current ?? headingRef.current)?.focus();
+  }, [state.kind]);
+
   const reload = () => {
     setConflict(false);
     setRereading(true);
@@ -229,7 +239,7 @@ export function WinQuotePage({ id }: { id: string }) {
   if (state.kind === 'forbidden') {
     return (
       <AppShell title={t.quotes.pageTitle}>
-        <ForbiddenNotice />
+        <ForbiddenNotice headingRef={noticeRef} />
       </AppShell>
     );
   }
@@ -280,13 +290,17 @@ export function WinQuotePage({ id }: { id: string }) {
       )}
       {state.kind === 'not-found' && (
         <section className="notice-box">
-          <h2>{t.quotes.notFoundTitle}</h2>
+          <h2 ref={noticeRef} tabIndex={-1}>
+            {t.quotes.notFoundTitle}
+          </h2>
           <p className="notice-body">{t.quotes.notFoundBody}</p>
         </section>
       )}
       {state.kind === 'not-possible' && (
         <section role="alert" className="notice-box">
-          <h2>{t.win.notPossible}</h2>
+          <h2 ref={noticeRef} tabIndex={-1}>
+            {t.win.notPossible}
+          </h2>
           <AppLink className="secondary-button" to={quotePath(id)} movesFocus>
             {t.win.openQuote}
           </AppLink>

@@ -271,15 +271,40 @@ describe('WinQuotePage (spec 0006)', () => {
     expect(screen.queryByRole('button', { name: SUBMIT })).toBeNull();
   });
 
-  it('kayıtta durum uymazsa kazanılamaz ekranı', async () => {
+  it.each([
+    ['durum uymuyor', 409, 'urn:scorecard:quotes:invalid-state', 'Bu teklif kazanıldı olarak kapatılamaz.'],
+    ['bulunamadı', 404, 'x', 'Teklif bulunamadı'],
+    ['yetki yok', 403, 'x', 'Bu sayfayı görme yetkiniz yok'],
+  ])('kayıtta %s: kendi ekranı, odak başlığında (AC-17, AC-18)', async (_, status, type, heading) => {
     const user = userEvent.setup();
-    show({ [WIN]: () => problem(409, 'urn:scorecard:quotes:invalid-state') });
+    show({ [WIN]: () => problem(status, type) });
     await screen.findByRole('button', { name: SUBMIT });
     await planShown();
 
     await user.click(submit());
 
-    expect(await screen.findByText('Bu teklif kazanıldı olarak kapatılamaz.')).toBeInTheDocument();
+    const title = await screen.findByRole('heading', { name: heading });
+    await waitFor(() => expect(title).toHaveFocus());
+  });
+
+  it('yazarken önizleme formu kaldırırsa odak yeni başlığa; menüdeki odak yerinde kalır (AC-18)', async () => {
+    const answers = () => byCount({ 2: () => json(200, twoMonths), 3: () => problem(404, 'x') });
+    const first = show({ [PREVIEW]: answers() });
+    (await screen.findByLabelText('Taksit sayısı')).focus();
+    await planShown();
+    setCount('3');
+    const title = await screen.findByRole('heading', { name: 'Teklif bulunamadı' });
+    await waitFor(() => expect(title).toHaveFocus());
+    first.unmount();
+
+    show({ [PREVIEW]: answers() });
+    await screen.findByLabelText('Taksit sayısı');
+    await planShown();
+    const back = screen.getByRole('link', { name: '← Teklif Hattı' });
+    back.focus();
+    setCount('3');
+    await screen.findByRole('heading', { name: 'Teklif bulunamadı' });
+    expect(back).toHaveFocus();
   });
 
   it.each([
