@@ -221,3 +221,5 @@ h1, h2, p { margin: 0; }
 /* On a phone a row of the plan fits with its "Sil" button; a longer amount scrolls inside the box. */
 .shell-phone .plan-table { min-width: 0; }
 .shell-phone .data-table.plan-table th, .shell-phone .data-table.plan-table td { padding-left: 8px; padding-right: 8px; }
+.shell-phone .plan-row .field { padding: 0 8px; }
+.shell-phone .plan-row select.field { min-width: 130px; }
