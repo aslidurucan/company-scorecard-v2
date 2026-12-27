@@ -42,7 +42,11 @@ out=$(awk -v name="$name" -v max="$TAIL" '
   # Inside a step every line is the step own output, whatever it looks like: held for tail().
   function check(l) {
     if (step != "") {
-      if (index(l, "<== " step) == 1) { step = ""; print l } else buf[n++ % max] = l
+      # The end line may follow output that had no newline of its own.
+      if (match(l, /<== [^ ]+( \([0-9]+ s\))?$/) && index(substr(l, RSTART) " ", "<== " step " ") == 1) {
+        if (RSTART > 1) buf[n++ % max] = substr(l, 1, RSTART - 1)
+        step = ""; print substr(l, RSTART)
+      } else buf[n++ % max] = l
       return }
     if (l ~ /^==> /) { n = 0; step = substr(l, 5); return }
     if (l ~ /^ok    prerequisite: /) { n = 0; print l; return }

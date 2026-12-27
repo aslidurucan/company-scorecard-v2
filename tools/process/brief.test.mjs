@@ -75,6 +75,14 @@ test('AC-8 residue içinde kırmızı adım: "note:" satırı hatayı düşürme
   assert.match(b.out, /ASIL-HATA[\s\S]*CHECK FAILED[\s\S]*RESIDUE TEST ABORTED/)
 })
 
+test('AC-8 satır sonu basmadan biten adım: yeşilde kısa kalır, kırmızıda metni gelir', (t) => {
+  const green = same(t, ['one: echo GURULTU; printf sonsuz', 'two: true'])
+  assert.doesNotMatch(green.out, /GURULTU|no verdict line/)
+  assert.equal(lines(green.out, /^<== (one|two)/).length, 2)
+  const red = same(t, ['one: echo ASIL; printf HATA-SONU; exit 1'])
+  assert.match(red.out, / ASIL\n +HATA-SONU/)
+})
+
 test('AC-8 ön koşul eksik: neden ve ön koşulun çıktısı gelir, adım koşmaz', (t) => {
   const b = same(t, ['requires one: echo docker-kapali; false', 'one: echo KOSMAZ'])
   assert.equal(b.rc, 1)
