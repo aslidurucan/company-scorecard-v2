@@ -16,7 +16,10 @@ command names verbatim, with this meaning:
 **Mode: lite** — chain /analyze → /plan → /build → /review → /verify for: $ARGUMENTS
 Run each exactly as its command defines it, entry checks included — never skip one. Stop at the
 human gates (spec approval, ship; plan approval and triage only where the Approvals rule in AGENTS.md leaves them to the human — under auto, record them with ./scripts/gate … --auto and go on) and continue only on explicit approval —
-one decision per gate message (workflows/segments.md, Contract, Gate).
+one decision per gate message (workflows/segments.md, Contract, Gate). After a human's decision is
+recorded, hand over to a new session with the one command `/new-feature NNNN` and stop, unless the
+human says to go on here; a four-digit number never opens a new spec, even when it is not in
+specs/active/ (workflows/segments.md, "The chainer").
 If a matching spec already exists in specs/active/, report its status and the plan's approval
 line and resume from the next gate — never open a twin spec. For REVIEW, delegate to the
 `reviewer` subagent; bring its findings back for triage before any fixes. When the one-pass

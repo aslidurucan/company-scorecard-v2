@@ -28,6 +28,9 @@ specific gate. In **strict**, each role runs its own segment command in its own 
 4. **Handoff** — finish with a summary that names the artifact, its status, and the line
    `Next: <segment> — <who runs it>`. Then **stop**. Never start the next segment.
 
+What to read at the start is listed per segment in `reading.md`. Saving tokens is never a reason to
+skip a step, a gate, a review, a test or a full check.
+
 Handoffs travel through files and status fields (`docs/roles/README.md`): the spec's `Status`
 (`specs/TEMPLATE.md`), the plan's `Approved by / on` line (`specs/plans/TEMPLATE.md`), the diff,
 the review report. The next role starts a **new session** and reads them.
@@ -41,6 +44,12 @@ the review report. The next role starts a **new session** and reads them.
 | **BUILD** | Developer | 5 | *Hard:* plan's `Approved by / on` holds a name and date (empty, `—`, or comment only = not approved). Else refuse: **"Plan not approved — run PLAN and get the approval recorded first."** *Then:* print doctor's per-profile verdict; if it differs from the plan's Risks (another machine, a changed environment), stop: **"Environment differs from the plan — R-13."** A `check fails on the check.conf errors above` verdict is a conf error, not R-13: fix check.conf first. | `prompts/build.md` | — (deviation → R-07) | spec `Status: In progress` before the first change; if already `In progress`, resume from the plan's next unfinished step | changed files vs. plan list (as amended) + real `./scripts/check` output, its verdict lines in the plan's `## Build evidence` · `Next: INDEPENDENT REVIEW — fresh session / read-only reviewer` |
 | **REVIEW** | Reviewer | 6 | *Soft:* pushed commits on the branch and a spec `In progress` exist. It does not wait for CI's full run — TRIAGE does. Evidence for HEAD in the plan's `## Build evidence` is cited, not re-run. | `prompts/review.md` | — | nothing (read-only) | findings verbatim, no softening · `Next: TRIAGE — auto or human, by the Approvals rule (real / noise / defer / investigate); then Developer fix rounds, then VERIFY` |
 | **VERIFY** | QA | 9 | *Soft:* triage is complete — the plan's `## Triage` has every finding as real (fixed), noise (rationale written), defer (entry in `specs/backlog.md`), or investigate. A one-pass review ("The chainer") writes its table before triage instead; triage confirms it. | `prompts/verify.md` | — | nothing (no production code) | criterion ↔ evidence table · the round recorded by whoever triages — a clean VERIFY too: `./scripts/gate triage NNNN --verify` with no finding (SHIP reads it) · `Next: SHIP — human (DoD, tick the proven criteria, move spec to specs/done/ with Status: Shipped in the pull or merge request (no host: on the branch, ./scripts/ci --base <default branch> green before the merge), merge; an unprovable criterion is moved out, never waived — R-08)` |
+
+**Joined waits** (spec 0007). Work that the same decision waits for starts together — after BUILD's
+push, CI's full run and the independent review — and is reported once: when all of it is in, one
+message with every result, none dropped in the summary, and one decision. Said at once, never held
+back: a red CI run, a Critical finding, something only the human can do. TRIAGE still waits for CI's
+full green.
 
 The CHANGE lane of `change-request.md` runs these same segments with `specs/TEMPLATE-mini.md`
 as the spec (Source mandatory, changed + preserved criteria); entry checks and gates are identical.
@@ -67,6 +76,17 @@ the stage).
   auto` it records those two with `./scripts/gate … --auto` and goes on. Before opening a spec, look for an existing one
   that matches the request; if found, report its status and the plan's approval line and resume
   from the next gate — never a twin spec.
+- **lite, a new session after a human gate** (spec 0007) — at every human gate the chain stops. When
+  the decision is given, record it in the files (`./scripts/gate …`), then hand the work over and
+  stop: say what was decided and give the one command, with the folder and branch to open it in:
+  `/new-feature NNNN` (folder: <path>, branch: <branch>). The new session needs nothing from this
+  conversation: `./scripts/status` and the files name the next step. So a finding is recorded at
+  triage with its place, fault and fix, not only its title. The human may say to go on here; then go
+  on. A gate that `auto` decides makes no stop and no handoff; after ship there is nothing to hand over.
+- **a number is existing work** (spec 0007) — `/new-feature NNNN` with a four-digit number never opens
+  a spec. Not in `specs/active/` here: look in `specs/done/` (shipped — say so), then in the other
+  worktrees (`git worktree list`) and on `feature/NNNN-*` branches, local and remote. Say where it
+  is and which folder or branch to open, and stop. Found nowhere: say that, and stop.
 - **lite, one-pass review** — the chainer may ask **one** independent session or read-only
   subagent for REVIEW and VERIFY together. That session, not the builder, checks the two
   conditions from files and runs a plain review if either fails: the work is outside a sensitive

@@ -444,6 +444,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   area, a Critical finding, R-06) — under `Approvals: auto` it records them with
   `./scripts/gate … --auto` and goes on.
   A matching spec in `specs/active/` is resumed from its next gate, never twinned.
+  After a human's decision it hands over: `/new-feature NNNN` in a new session, with the folder and
+  branch — or goes on in this one if you say so. A four-digit number never opens a spec: work found
+  in `specs/done/`, another worktree or a branch is named, and it stops (spec 0007).
   One-pass review: outside a sensitive area and with no criterion that needs the code broken on
   purpose, a clean `/review` carries `/verify` in the same independent session; the gates stay
   (`workflows/segments.md`, "The chainer").

@@ -41,6 +41,8 @@ code broken on purpose (prompts/verify.md); if either fails, say so and review o
 "clean" verdict, announce the switch to QA and add the prompts/verify.md criterion ↔ evidence
 table to this report (UI screenshots: capture them as prompts/verify.md says, for the SHIP
 gallery). Any finding: stop at the review.
+A Critical finding is not held until the report is complete: report it at once; with no way to
+report midway, end the pass there and say what was left unreviewed.
 Do not invent findings to appear useful — "clean" is a valid verdict. Triage follows:
 real / noise / defer / investigate (the human's, or your recommendation under Approvals: auto).
 Write in the docs language (AGENTS.md, Language); field labels stay English.
