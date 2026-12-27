@@ -1,6 +1,6 @@
 # Spec 0007 — Geliştirme sürecinin token maliyeti
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0007-plan.md`
 - Self-critique: done
