@@ -1,0 +1,53 @@
+#!/bin/sh
+# scripts/tokens — token usage and weighted cost of one spec, or of all (spec 0007; docs/token-cost.md).
+# Usage: ./scripts/tokens <NNNN | --all>
+# Reads this project's Claude Code session records on this machine, for every worktree. The report
+# runs in the Node image with no network and read-only mounts: nothing is sent, nothing is written.
+# Exit 0 = report printed, 1 = no or unreadable records, or an unknown spec, 2 = usage.
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+case "$#:${1:-}" in
+  1:--all|1:[0-9][0-9][0-9][0-9]) ;;
+  *) echo "usage: scripts/tokens <NNNN | --all>" >&2; exit 2 ;;
+esac
+wanted=$1
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) host() { cygpath -m "$1"; } ;;
+  *) host() { printf '%s\n' "$1"; } ;;
+esac
+RECORDS=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects
+slug() { printf '%s' "$1" | sed 's/[^A-Za-z0-9]/-/g'; }
+
+set -- node /tool/token-report.mjs "$wanted"
+mounts=0
+work=$(mktemp -d "${TMPDIR:-/tmp}/tokens.XXXXXX")
+trap 'rm -rf "$work"' EXIT INT TERM
+git -C "$ROOT" worktree list --porcelain | sed -n 's/^worktree //p' > "$work/trees"
+: > "$work/dirs"
+first=1
+while IFS= read -r tree; do
+  set -- "$@" --root "$tree"
+  d="$RECORDS/$(slug "$tree")"
+  [ ! -d "$d" ] || printf '%s\n' "$d" >> "$work/dirs"
+  if [ "$first" -eq 1 ]; then   # removed worktrees: <main folder>-NNNN
+    first=0
+    for g in "$d"-[0-9][0-9][0-9][0-9]; do [ ! -d "$g" ] || printf '%s\n' "$g" >> "$work/dirs"; done
+  fi
+done < "$work/trees"
+sort -u "$work/dirs" > "$work/unique"
+while IFS= read -r d; do
+  mounts=$((mounts + 1))
+  set -- "$@" --dir "/records/$mounts"
+done < "$work/unique"
+if [ "$mounts" -eq 0 ]; then
+  echo "tokens: kayıt yok: bu proje için oturum kaydı klasörü bulunamadı" >&2; exit 1
+fi
+set -- node:24 "$@"
+i=$mounts
+while [ "$i" -gt 0 ]; do
+  d=$(sed -n "${i}p" "$work/unique")
+  set -- -v "$(host "$d"):/records/$i:ro" "$@"
+  i=$((i - 1))
+done
+# Git Bash: the container paths must reach docker unconverted (scripts/dk).
+MSYS_NO_PATHCONV=1 docker run --rm --init --network none -v "$(host "$ROOT/tools/process"):/tool:ro" "$@"

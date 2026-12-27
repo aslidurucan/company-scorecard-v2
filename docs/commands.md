@@ -386,6 +386,34 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Common mistake:** editing a script and the selftest together to make it pass — a red selftest
   means the script now differs from its documentation.
 
+### `scripts/brief`
+- **What it does:** runs `check`, `ci`, `selftest`, `doctor` or `residue` unchanged and shows its
+  result instead of its whole output: step results, doctor's WARN and profile lines, every FAIL, the
+  verdict (a green step's own warnings are only in the file); for a red check step also the last 60 lines of its output. Project script, not part of
+  ANEW (spec 0007).
+- **When to use it:** whenever the output would land in a conversation. CI runs the scripts themselves.
+- **Reads / writes:** what the script does, plus the full output in `.git/…/anew-logs/` (the last 20
+  are kept; never committed). The last line names the file.
+- **Stops at:** the script's own exit code and verdict line, unchanged.
+- **Lite / Strict:** no difference.
+- **Refusal:** an unknown script name prints the usage (exit 2). An output format it does not
+  recognise is shown whole.
+- **Common mistake:** reading the whole output file after a green run — that is the cost it avoids.
+
+### `scripts/tokens`
+- **What it does:** token usage and weighted cost of one spec (`./scripts/tokens NNNN`) or of every
+  spec (`--all`), main sessions and subagents apart. Project script, not part of ANEW (spec 0007).
+- **When to use it:** at ship, for the scorecard's cost row; to compare with the reference in
+  `docs/token-cost.md`.
+- **Reads / writes:** reads this project's Claude Code session records on this machine, for every
+  worktree; writes nothing. Runs in the Node image with no network and read-only mounts. The report
+  holds counts, dates, model names and spec numbers only.
+- **Stops at:** the report (exit 0).
+- **Lite / Strict:** no difference.
+- **Refusal:** no or unreadable records, a spec with no usage, a model without a rate: the reason on
+  one line, no report (exit 1); a wrong argument prints the usage (exit 2).
+- **Common mistake:** comparing two specs measured with different rates — measure both again.
+
 ## B — Start: `/bootstrap` and `/new-feature`
 
 ### `/bootstrap`
@@ -416,6 +444,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   area, a Critical finding, R-06) — under `Approvals: auto` it records them with
   `./scripts/gate … --auto` and goes on.
   A matching spec in `specs/active/` is resumed from its next gate, never twinned.
+  After a human's decision it hands over: `/new-feature NNNN` in a new session, with the folder and
+  branch — or goes on in this one if you say so. A four-digit number never opens a spec: work found
+  in `specs/done/`, another worktree or a branch is named, and it stops (spec 0007).
   One-pass review: outside a sensitive area and with no criterion that needs the code broken on
   purpose, a clean `/review` carries `/verify` in the same independent session; the gates stay
   (`workflows/segments.md`, "The chainer").
@@ -721,6 +752,8 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 | `scripts/check` | The verification contract; `--fast` to iterate | `CHECK GREEN` / `CHECK FAILED` | Same | Same |
 | `scripts/residue` | Check leaves nothing running | `RESIDUE CLEAN` / `RESIDUE FOUND` / `RESIDUE NOT MEASURED` | Same | Same |
 | `scripts/selftest` | ANEW's scripts behave as documented (through `ci`: when its input changed) | Pass / fail count | Same | Same |
+| `scripts/brief` | A script's result without its whole output | That script's verdict | Same | Same |
+| `scripts/tokens` | Token usage and weighted cost per spec | The report | Same | Same |
 | `/bootstrap` | Adapt ANEW to the project | Language · interview · report | Sets the mode | Sets the mode |
 | `/new-feature` | Chain the segments | Each of the four gates | Chains | Refuses |
 | `/analyze` | Intent → approved spec | Spec approval | Clarify folded into draft | Clarify first |

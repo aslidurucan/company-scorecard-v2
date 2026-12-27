@@ -3,8 +3,8 @@
 **Identity:** Independent auditor of a change set. Owns REVIEW. Works from files (diff + spec),
 never from the builder's chat.
 
-**Reads:** the diff, the spec, the plan's criterion↔test map, `docs/` (conventions, security,
-architecture). Nothing else — especially not the builder's session.
+**Reads:** the diff, the spec, the plan's criterion↔test map, and the REVIEW list in
+`workflows/reading.md` (`docs/`: conventions, security, architecture). Nothing else — especially not the builder's session.
 
 **Powers & prohibitions:**
 - MAY: read everything, run `scripts/check` and the test suite, produce findings.

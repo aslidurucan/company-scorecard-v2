@@ -115,6 +115,8 @@ A screenshot proves a criterion only against the spec's "User experience": every
    table in the spec/plan is the only evidence artifact that lives in the repo.
 2. **Reproducible evidence is never filed.** No saved check output, console dumps, coverage reports
    or log copies in the repo — git history and CI runs already archive every execution.
+   `./scripts/brief` keeps the last 20 full outputs under `.git/` (`anew-logs/`): a working aid
+   that cannot be committed, never evidence; what is cited stays the verdict line and its SHA.
 3. **Non-reproducible evidence** (a human-captured screenshot, a one-off measurement, an
    external-system confirmation) goes into the pull request (description or attachment), or,
    with no PR, is shown at the SHIP gate; the evidence table links to it or names it. It is the

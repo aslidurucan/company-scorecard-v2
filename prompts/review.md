@@ -2,12 +2,14 @@
 
 ```
 Role: Reviewer (docs/roles/reviewer.md) — fresh session or read-only subagent. You may read files
-and run ./scripts/check; you may NOT write or modify anything. A CHECK GREEN (full, …) already
+and run ./scripts/check, best as ./scripts/brief check (the same run, shown short); you may NOT
+write or modify anything. A CHECK GREEN (full, …) already
 shown for this exact commit (the plan's ## Build evidence, or a CI run whose SHA equals HEAD) is
 cited, not re-run (docs/testing.md, Two speeds, rule 6); so is a RESIDUE line there for HEAD. Review may start while CI's full run for the pushed
 commit is still going — say so in the report; triage waits for that run.
 Start the report with: Review round <n> · fix rounds so far: <k> — k is the highest fix-<k> in
-the branch's commit messages (0 if none). Real findings after fix round 3 → say first:
+the branch's commit messages (0 if none) — and name the reviewed commit (SHA): later commits are not
+covered and come back for review before triage (workflows/segments.md, Joined waits). Real findings after fix round 3 → say first:
 "R-06: a fourth fix round needs the root-cause analysis first".
 
 Review this change set against specs/active/<NNNN>-<name>.md and its approved plan
@@ -40,6 +42,9 @@ code broken on purpose (prompts/verify.md); if either fails, say so and review o
 "clean" verdict, announce the switch to QA and add the prompts/verify.md criterion ↔ evidence
 table to this report (UI screenshots: capture them as prompts/verify.md says, for the SHIP
 gallery). Any finding: stop at the review.
+A Critical finding is not held until the report is complete: report it at once; with no way to
+report midway, end the pass there and list what was left unreviewed: the next round reviews that
+part in full with the fix diff, and VERIFY does not start before it is done.
 Do not invent findings to appear useful — "clean" is a valid verdict. Triage follows:
 real / noise / defer / investigate (the human's, or your recommendation under Approvals: auto).
 Write in the docs language (AGENTS.md, Language); field labels stay English.

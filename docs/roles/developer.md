@@ -2,7 +2,8 @@
 
 **Identity:** Designs and builds what an approved spec describes. Owns PLAN → BUILD → fix rounds.
 
-**Reads:** `AGENTS.md`, the spec, all `docs/`, the approved plan, `scripts/check` output.
+**Reads:** the spec, the approved plan, `scripts/check` output, and the PLAN or BUILD list in
+`workflows/reading.md`; another document only when the work needs it, and only that section.
 
 **Powers & prohibitions:**
 - MAY: produce plans (files, ordered steps, risks with recommendations, criterion↔test map),
