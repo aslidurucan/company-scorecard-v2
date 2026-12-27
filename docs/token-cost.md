@@ -28,6 +28,7 @@ Kural 3–5, kural 1 ve 2'nin istisnasıdır. Bağlanamayan kullanım ayrı sat�
 - Özetleme gibi yan çağrıların kullanımı kayıtlarda yoktur. 0004'ün tamamını ve 0006'nın çoğunu içeren oturumda Claude Code'un kendi toplamı ölçülenden %8,9 fazladır (2026-12-27).
 - Ship turundan sonraki işler (birleştirme, CI bekleme) bağlanamayan satırına yazılır.
 - Claude Code eski kayıtları siler; ölçüm ship'te yapılıp yazılmalıdır.
+- Komut, kabuk ayrıştırıcısıyla değil desenle okunur: tırnak içinde `|`, `;` ya da yeni satırdan sonra gelen `scripts/gate … NNNN` metni işaret sayılabilir.
 - Kayıt biçimi belgelenmiş bir sözleşme değildir. Beklenen alan yoksa araç hata verir, sıfır yazmaz.
 
 ## Referans — 2026-12-27

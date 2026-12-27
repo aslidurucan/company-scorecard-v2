@@ -92,24 +92,29 @@ function commandOf(text) {
   return { name, spec: /^\s*(\d{4})(?=\s|$)/.exec(args)?.[1] ?? null }
 }
 
-// Heredoc gövdesi komut değil, yazılan metindir: atılır. git commit'e verilen ileti kalır.
-function withoutHeredocs(cmd) {
+// Heredoc gövdesi komut değil, yazılan metindir: atılır. git commit'e verilen ileti kalır; kapanışı
+// olmayan << heredoc sayılmaz (aritmetik, aranan metin).
+function withoutHeredocs(text) {
+  const lines = text.split('\n')
+  const message = /\bcommit\b[^\n]*?\s(?:-F|--file)[=\s]*["']?([^\s"';&|]+)/.exec(text)?.[1]
   const out = []
-  let end = null
-  for (const line of cmd.split('\n')) {
-    if (end) {
-      if ((end.dash ? line.replace(/^\t+/, '') : line).trimEnd() === end.word) end = null
-      else if (end.keep) out.push(line)
-      continue
-    }
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i]
+    while (/\\$/.test(line) && i + 1 < lines.length) line = line.slice(0, -1) + lines[++i]
     out.push(line)
     const m = /(?<!<)<<(-?)\s*(["']?)([A-Za-z_]\w*)\2/.exec(line)
-    if (m) end = { dash: m[1] === '-', word: m[3], keep: /\bgit\b.*\bcommit\b/.test(line) }
+    if (!m) continue
+    const end = lines.findIndex((l, k) => k > i && (m[1] ? l.replace(/^\t+/, '') : l).trimEnd() === m[3])
+    if (end < 0) continue
+    const target = />\s*["']?([^\s"'<>|;&]+)/.exec(line)?.[1]
+    if (/\bgit\b.*\bcommit\b/.test(line)) out.push(...lines.slice(i + 1, end))
+    else if (message && target === message) out.push('git commit ' + lines.slice(i + 1, end).join(' '))
+    i = end
   }
   return out.join('\n')
 }
 // Betik yalnız komut konumundaysa çalıştırılmıştır; tırnak içinde aranan metin değildir.
-const RUN = String.raw`(?:^|[\n;&|(])\s*(?:(?:sh|bash|time|if|then|do|else|!|timeout\s+\S+|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s"'$;&|()]*))\s+)*(?:[^\s"';&|()]*[\\/])?scripts[\\/]`
+const RUN = String.raw`(?:^|[\n;&|(])\s*(?:(?:(?:sh|bash)(?:\s+-[a-z]+)*|env|time|if|then|do|else|!|timeout\s+\S+|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s"'$;&|()]*))\s+)*(?:[^\s"';&|()]*[\\/])?scripts[\\/]`
 const GATE = new RegExp(RUN + String.raw`gate\s+(?:approve-spec|approve-plan|triage|ship)\s+(\d{4})\b`, 'g')
 const SHIP = new RegExp(RUN + String.raw`gate\s+ship\s+(\d{4})\b`)
 const NUMBER = new RegExp(RUN + String.raw`number\s+spec\b`)
