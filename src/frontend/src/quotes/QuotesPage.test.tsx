@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { callsTo, deferred, json, problem, profileOf, renderWithAuth, signedIn, type RoleName, type Route } from '../test/auth';
-import { doruk, draft, listOf, ownersOfSatis, quoteRoutes, rows, vega, vegaDetail } from '../test/quotes';
+import { doruk, draft, listOf, lostRow, ownersOfSatis, quoteRoutes, rows, vega, vegaDetail, wonRow } from '../test/quotes';
 import { QuotesPage } from './QuotesPage';
 
 const as = (role: RoleName, name?: string): Record<string, Route> => ({ '/api/auth/refresh': () => signedIn('access-1', profileOf(role, name)) });
@@ -12,6 +12,108 @@ const cellsOf = (title: string) =>
   within(screen.getByRole('link', { name: title }).closest('tr')!)
     .getAllByRole('cell')
     .map((cell) => cell.textContent);
+
+describe('sonuçlananlar ve kazanma oranı (spec 0006)', () => {
+  const RATE = 'Bu çeyrek: 2 kazanılan · 1 kaybedilen · kazanma oranı %67 (tutar bazında %63)';
+  const open = { total: '1375000.50', count: 3 };
+  const optionsOf = (label: string) => within(screen.getByLabelText(label)).getAllByRole('option').map((option) => option.textContent);
+
+  it('durum seçenekleri; dönem yalnız sonuçlananlarda, bu çeyrekle açılır (AC-12)', async () => {
+    const user = userEvent.setup();
+    show({
+      '/api/quotes?status=SONUCLANAN&period=2026-Q4': () => json(200, listOf([wonRow, lostRow], open)),
+      '/api/quotes?status=KAZANILDI&period=2026-Q3': () => json(200, listOf([], open)),
+      '/api/quotes?status=SONUCLANAN&period=2026-Q3': () => json(200, listOf([], open)),
+      '/api/quotes?status=TASLAK': () => json(200, listOf([draft], open)),
+    });
+    await screen.findByRole('link', { name: draft.title });
+    expect(optionsOf('Durum')).toEqual([
+      'Tüm açık teklifler', 'Taslak', 'Gönderildi', 'Revizyonda', 'Sonuçlananlar', 'Kazanıldı', 'Kaybedildi', 'Vazgeçildi',
+    ]);
+    expect(screen.queryByLabelText('Sonuçlandığı dönem')).toBeNull();
+
+    await user.selectOptions(screen.getByLabelText('Durum'), 'Sonuçlananlar');
+    await screen.findByRole('link', { name: wonRow.title });
+    expect(cellsOf(wonRow.title)).toEqual(['Kontrol Paneli YenilemeTKF-2026-036 · R1 · Derya Akın', 'Liman İşletmesi', '₺285.000', 'KAZANILDI → İŞ-003', '—']);
+    expect(cellsOf(lostRow.title).slice(3)).toEqual(['KAYBEDİLDİ', '—']);
+    expect(screen.getByLabelText('Sonuçlandığı dönem')).toHaveDisplayValue('2026 4. çeyrek');
+    expect(optionsOf('Sonuçlandığı dönem')).toEqual([
+      '2026 4. çeyrek', '2026 3. çeyrek', '2026 2. çeyrek', '2026 1. çeyrek', '2025 4. çeyrek', '2025 3. çeyrek', '2025 2. çeyrek', '2025 1. çeyrek', 'Tümü',
+    ]);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Açık teklifler — ₺1.375.000,50');
+
+    await user.selectOptions(screen.getByLabelText('Sonuçlandığı dönem'), '2026 3. çeyrek');
+    expect(await screen.findByText('Bu filtreye uyan teklif yok.')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Durum'), 'Kazanıldı');
+    expect(screen.getByLabelText('Sonuçlandığı dönem')).toHaveDisplayValue('2026 3. çeyrek');
+
+    await user.selectOptions(screen.getByLabelText('Durum'), 'Taslak');
+    expect(await screen.findByRole('link', { name: draft.title })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Sonuçlandığı dönem')).toBeNull();
+  });
+
+  it('dönem Tümü ve sorumlu birlikte süzer (AC-12)', async () => {
+    const user = userEvent.setup();
+    show({
+      '/api/quotes?status=KAYBEDILDI&period=2026-Q4': () => json(200, listOf([], open)),
+      '/api/quotes?status=KAYBEDILDI': () => json(200, listOf([lostRow], open)),
+      '/api/quotes?status=KAYBEDILDI&owner=u-selim': () => json(200, listOf([], open)),
+    });
+    await screen.findByRole('link', { name: draft.title });
+
+    await user.selectOptions(screen.getByLabelText('Durum'), 'Kaybedildi');
+    await screen.findByText('Bu filtreye uyan teklif yok.');
+    await user.selectOptions(screen.getByLabelText('Sonuçlandığı dönem'), 'Tümü');
+    expect(await screen.findByRole('link', { name: lostRow.title })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Sorumlu'), 'Selim Boreas');
+    expect(await screen.findByText('Bu filtreye uyan teklif yok.')).toBeInTheDocument();
+  });
+
+  it('ilk liste gelmeden Sonuçlananlar seçilirse dönem yine bu çeyrektir', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = show({ '/api/quotes?status=SONUCLANAN&period=2026-Q4': () => json(200, listOf([wonRow], open)) });
+
+    await user.selectOptions(await screen.findByLabelText('Durum'), 'Sonuçlananlar');
+
+    expect(await screen.findByRole('link', { name: wonRow.title })).toBeInTheDocument();
+    expect(screen.getByLabelText('Sonuçlandığı dönem')).toHaveDisplayValue('2026 4. çeyrek');
+    expect(callsTo(fetchMock, '/api/quotes?status=SONUCLANAN')).toHaveLength(0);
+  });
+
+  it('açık teklif yok: Sonuçlananları göster; filtreler durur (AC-17)', async () => {
+    const user = userEvent.setup();
+    show({
+      '/api/quotes': () => json(200, listOf([], { total: '0.00', hasAny: true })),
+      '/api/quotes?status=SONUCLANAN&period=2026-Q4': () => json(200, listOf([wonRow], { total: '0.00', count: 0, hasAny: true })),
+    });
+
+    expect(await screen.findByText('Açık teklif yok.')).toBeInTheDocument();
+    expect(screen.queryByText('Henüz teklif yok')).toBeNull();
+    expect(screen.getByLabelText('Durum')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Sonuçlananları göster' }));
+    expect(await screen.findByRole('link', { name: wonRow.title })).toBeInTheDocument();
+    expect(screen.getByLabelText('Durum')).toHaveDisplayValue('Sonuçlananlar');
+  });
+
+  it('kazanma oranı sunucudan gelir, filtre değiştirmez (AC-13)', async () => {
+    const user = userEvent.setup();
+    show({ '/api/quotes?status=TASLAK': () => json(200, listOf([draft], open)) });
+
+    expect(await screen.findByText(RATE)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Durum'), 'Taslak');
+    await screen.findByRole('table', { name: '1 teklif' });
+    expect(screen.getByText(RATE)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['oran yoksa —', { won: 0, lost: 0, byCount: null, byAmount: null }, 'Bu çeyrek: 0 kazanılan · 0 kaybedilen · kazanma oranı — (tutar bazında —)'],
+    ['yalnız kayıp varken %0', { won: 0, lost: 1, byCount: 0, byAmount: 0 }, 'Bu çeyrek: 0 kazanılan · 1 kaybedilen · kazanma oranı %0 (tutar bazında %0)'],
+  ])('%s (AC-13)', async (_, rate, text) => {
+    show({ '/api/quotes': () => json(200, listOf(rows, { rate })) });
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+});
 
 describe('QuotesPage (spec 0004)', () => {
   it('liste: toplam, sayı, satır alanları ve sıra (AC-10, AC-14)', async () => {
@@ -64,7 +166,7 @@ describe('QuotesPage (spec 0004)', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Açık teklifler — ₺1.375.000,50');
 
     await user.selectOptions(screen.getByLabelText('Sorumlu'), 'Selim Boreas');
-    expect(await screen.findByText('Bu filtreye uyan açık teklif yok.')).toBeInTheDocument();
+    expect(await screen.findByText('Bu filtreye uyan teklif yok.')).toBeInTheDocument();
     expect(screen.getByText('3 açık teklif · Tüm tutarlar KDV hariç')).toBeInTheDocument();
     expect(screen.queryByText('Henüz teklif yok')).toBeNull();
 

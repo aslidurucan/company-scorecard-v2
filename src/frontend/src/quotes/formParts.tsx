@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { t } from '../strings.tr';
-import type { FieldErrors, QuoteField, SaveAnswer } from './quotesApi';
+import type { Errors } from '../api';
+import type { FieldErrors, QuoteField } from './quotesApi';
 
 /** The text beside a refused field: what to do, not what went wrong (spec 0004, Req 1). */
 export function errorText(errors: FieldErrors, field: QuoteField): string | undefined {
@@ -13,16 +14,18 @@ export function errorText(errors: FieldErrors, field: QuoteField): string | unde
 interface FieldProps {
   label: string;
   error?: string;
+  /** The label is only read out: the table's own header shows it. */
+  hiddenLabel?: boolean;
   children: (control: { id: string; 'aria-invalid': true | undefined; 'aria-describedby': string | undefined }) => ReactNode;
 }
 
 /** Label, control and the error tied to it. */
-export function Field({ label, error, children }: FieldProps) {
+export function Field({ label, error, hiddenLabel = false, children }: FieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
   return (
     <div className="form-field">
-      <label htmlFor={id} className="form-label">
+      <label htmlFor={id} className={hiddenLabel ? 'visually-hidden' : 'form-label'}>
         {label}
       </label>
       {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? errorId : undefined })}
@@ -38,13 +41,14 @@ export function Field({ label, error, children }: FieldProps) {
 interface TextFieldProps extends Omit<ComponentProps<'input'>, 'onChange' | 'value'> {
   label: string;
   error?: string;
+  hiddenLabel?: boolean;
   value: string;
   onChange: (value: string) => void;
 }
 
-export function TextField({ label, error, onChange, ...input }: TextFieldProps) {
+export function TextField({ label, error, hiddenLabel, onChange, ...input }: TextFieldProps) {
   return (
-    <Field label={label} error={error}>
+    <Field label={label} error={error} hiddenLabel={hiddenLabel}>
       {(control) => <input {...input} {...control} className="field" onChange={(event) => onChange(event.target.value)} />}
     </Field>
   );
@@ -69,7 +73,7 @@ export function NoteField({ label, error, rows, value, onChange }: NoteFieldProp
 }
 
 /** A ref for the form: when the server refuses fields, focus goes to the first of them (AC-15). */
-export function useFocusOnError(errors: FieldErrors) {
+export function useFocusOnError(errors: Errors) {
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (Object.keys(errors).length > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -82,7 +86,7 @@ export function useFocusOnError(errors: FieldErrors) {
  * has re-rendered as disabled. After the user left the screen the answer is no longer shown there, but
  * `onSaved` still runs, so the list learns of the change.
  */
-export function useSave(onAnswer: (answer: SaveAnswer) => void, onSaved?: () => void) {
+export function useSave<A extends { kind: string }>(onAnswer: (answer: A) => void, onSaved?: () => void) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const busyRef = useRef(false);
@@ -96,7 +100,7 @@ export function useSave(onAnswer: (answer: SaveAnswer) => void, onSaved?: () => 
   }, []);
 
   const run = useCallback(
-    async (send: () => Promise<SaveAnswer>) => {
+    async (send: () => Promise<A>) => {
       if (busyRef.current) return;
       busyRef.current = true;
       setPending(true);

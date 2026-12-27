@@ -4,14 +4,29 @@ import { useAuth } from '../auth/AuthProvider';
 import type { AuthClient } from '../auth/authClient';
 import { can, PERMISSIONS } from '../auth/permissions';
 import { NEW_QUOTE_PATH, quotePath } from '../navigation';
+import { formatQuarter } from '../months';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
 import { t } from '../strings.tr';
 import { formatAmount } from './amount';
-import { fetchOwners, fetchQuotes, type Answer, type Owner, type QuoteFilter, type QuoteList, type QuoteRow } from './quotesApi';
+import {
+  ALL_CLOSED,
+  CLOSED_STATUSES,
+  fetchOwners,
+  fetchQuotes,
+  isClosedView,
+  OPEN_STATUSES,
+  type Answer,
+  type Owner,
+  type QuoteFilter,
+  type QuoteList,
+  type QuoteRow,
+} from './quotesApi';
 import { QuoteDetail } from './QuoteDetail';
 
 interface Loaded {
+  /** What the list answers: as asked, with the quarter named. */
+  filter: QuoteFilter;
   list: QuoteList;
   owners: Owner[];
 }
@@ -19,12 +34,17 @@ interface Loaded {
 /** loading: the rows wait for an answer; the heading keeps the total it had. */
 type Phase = 'loading' | 'ready' | 'error' | 'forbidden';
 
-const NO_FILTER: QuoteFilter = { status: '', owner: '' };
-const STATUSES = ['TASLAK', 'GONDERILDI', 'REVIZYONDA'] as const;
+const NO_FILTER: QuoteFilter = { status: '', owner: '', period: '' };
 const SKELETON_ROWS = 4;
 
 /** The first page, then more until the rows already on screen are there again. */
-async function read(client: AuthClient, filter: QuoteFilter, atLeast: number): Promise<Answer<Loaded>> {
+async function read(client: AuthClient, wanted: QuoteFilter, atLeast: number): Promise<Answer<Loaded>> {
+  let filter = wanted;
+  if (filter.period === null) {
+    const any = await fetchQuotes(client, NO_FILTER);
+    if (any.kind !== 'ok') return any;
+    filter = { ...filter, period: any.data.quarters[0] ?? '' };
+  }
   const [first, owners] = await Promise.all([fetchQuotes(client, filter), fetchOwners(client)]);
   if (first.kind !== 'ok') return first;
   if (owners.kind !== 'ok') return owners;
@@ -35,13 +55,13 @@ async function read(client: AuthClient, filter: QuoteFilter, atLeast: number): P
     list.items = [...list.items, ...page.data.items];
     list.next = page.data.next;
   }
-  return { kind: 'ok', data: { list, owners: owners.data.filter } };
+  return { kind: 'ok', data: { filter, list, owners: owners.data.filter } };
 }
 
 function StatusChips({ row }: { row: QuoteRow }) {
   return (
     <span className="chips">
-      <span className={`chip chip-${row.status.toLowerCase()}`}>{t.quotes.statusChips[row.status]}</span>
+      <span className={`chip chip-${row.status.toLowerCase()}`}>{t.quotes.chip(row.status, row.job?.number)}</span>
       {row.expired && <span className="chip chip-expired">{t.quotes.expired}</span>}
     </span>
   );
@@ -90,7 +110,7 @@ function QuotesTable({ rows, caption, selectedId, showOwner }: QuotesTableProps)
                 <td>
                   <StatusChips row={row} />
                 </td>
-                <td className="cell-number">{t.quotes.age(row.ageDays)}</td>
+                <td className="cell-number">{row.closedOn ? t.quotes.noValue : t.quotes.age(row.ageDays)}</td>
               </tr>
             ))
           : Array.from({ length: SKELETON_ROWS }, (_, index) => (
@@ -125,7 +145,10 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
       read(client, wanted, atLeast).then(
         (answer) => {
           if (requestRef.current.latest !== mine) return;
-          if (answer.kind === 'ok') setLoaded(answer.data);
+          if (answer.kind === 'ok') {
+            setLoaded(answer.data);
+            setFilter(answer.data.filter);
+          }
           setPhase(answer.kind === 'ok' ? 'ready' : answer.kind === 'forbidden' ? 'forbidden' : 'error');
         },
         () => requestRef.current.latest === mine && setPhase('error'),
@@ -147,6 +170,12 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
     setPhase('loading');
     setMore('idle');
     load(wanted, 0);
+  };
+
+  /** Closed quotes open on this quarter, unless a period is already chosen; open ones have no period. */
+  const showStatus = (status: string) => {
+    const period = isClosedView(filter.status) ? filter.period : (loaded?.list.quarters[0] ?? null);
+    show({ ...filter, status, period: isClosedView(status) ? period : '' });
   };
 
   const showMore = () => {
@@ -186,7 +215,9 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
   const list = phase === 'error' ? undefined : loaded?.list;
   const owners = loaded?.owners ?? [];
   const rows = phase === 'ready' && list ? list.items : null;
-  const empty = phase === 'ready' && list?.count === 0;
+  const empty = phase === 'ready' && list?.hasAny === false;
+  const closedView = isClosedView(filter.status);
+  const noneOpen = !closedView && list?.count === 0;
   const filtered = filter.status !== '' || filter.owner !== '';
   const detail = selectedId !== null && <QuoteDetail key={selectedId} id={selectedId} onChanged={refresh} />;
 
@@ -196,6 +227,7 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
         <div className="page-heading">
           <h1>{list ? t.quotes.headingWithTotal(formatAmount(list.total)) : t.quotes.heading}</h1>
           <p className="muted">{list ? t.quotes.summary(list.count) : t.quotes.vatNote}</p>
+          {list && <p className="muted">{t.quotes.winRate(list.rate)}</p>}
         </div>
         {canWrite && (
           <AppLink className="primary-link" to={NEW_QUOTE_PATH}>
@@ -222,15 +254,34 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
         <div className="filters">
           <label className="form-field">
             <span className="form-label">{t.quotes.filters.status}</span>
-            <select className="field" value={filter.status} onChange={(event) => show({ ...filter, status: event.target.value })}>
+            <select className="field" value={filter.status} onChange={(event) => showStatus(event.target.value)}>
               <option value="">{t.quotes.filters.allStatuses}</option>
-              {STATUSES.map((status) => (
+              {OPEN_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {t.quotes.statusNames[status]}
+                </option>
+              ))}
+              <option value={ALL_CLOSED}>{t.quotes.filters.allClosed}</option>
+              {CLOSED_STATUSES.map((status) => (
                 <option key={status} value={status}>
                   {t.quotes.statusNames[status]}
                 </option>
               ))}
             </select>
           </label>
+          {closedView && filter.period !== null && (
+            <label className="form-field">
+              <span className="form-label">{t.quotes.filters.period}</span>
+              <select className="field" value={filter.period} onChange={(event) => show({ ...filter, period: event.target.value })}>
+                {loaded?.list.quarters.map((quarter) => (
+                  <option key={quarter} value={quarter}>
+                    {formatQuarter(quarter)}
+                  </option>
+                ))}
+                <option value="">{t.quotes.filters.allPeriods}</option>
+              </select>
+            </label>
+          )}
           {owners.length > 0 && (
             <label className="form-field">
               <span className="form-label">{t.quotes.filters.owner}</span>
@@ -257,7 +308,14 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
                     {t.quotes.loading}
                   </p>
                 )}
-                {rows?.length === 0 && filtered ? (
+                {rows?.length === 0 && noneOpen ? (
+                  <p className="no-match">
+                    {t.quotes.noneOpen}{' '}
+                    <button type="button" className="link-button" onClick={() => showStatus(ALL_CLOSED)}>
+                      {t.quotes.showClosed}
+                    </button>
+                  </p>
+                ) : rows?.length === 0 && filtered ? (
                   <p className="no-match">
                     {t.quotes.noMatch}{' '}
                     <button type="button" className="link-button" onClick={() => show(NO_FILTER)}>

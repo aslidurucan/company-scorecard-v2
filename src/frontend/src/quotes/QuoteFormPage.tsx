@@ -50,7 +50,7 @@ function QuoteForm({ draft, owners, onAnswer }: QuoteFormProps) {
   const [ownerId, setOwnerId] = useState(draft?.ownerId ?? owners[0]?.id ?? null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const form = useFocusOnError(errors);
-  const { pending, failed, run } = useSave((answer) =>
+  const { pending, failed, run } = useSave((answer: SaveAnswer) =>
     answer.kind === 'invalid' ? setErrors(answer.errors) : onAnswer(answer),
   );
 

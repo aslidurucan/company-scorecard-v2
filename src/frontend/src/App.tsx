@@ -2,9 +2,12 @@ import { useLayoutEffect } from 'react';
 import { useAuth } from './auth/AuthProvider';
 import { LoginPage } from './auth/LoginPage';
 import { can, PERMISSIONS } from './auth/permissions';
-import { HOME_PATH, LOGIN_PATH, NEW_QUOTE_PATH, QUOTES_PATH, redirect, USERS_PATH, usePath } from './navigation';
+import { JobDetailPage } from './jobs/JobDetailPage';
+import { JobsPage } from './jobs/JobsPage';
+import { HOME_PATH, JOBS_PATH, LOGIN_PATH, NEW_QUOTE_PATH, QUOTES_PATH, redirect, USERS_PATH, usePath } from './navigation';
 import { QuoteFormPage } from './quotes/QuoteFormPage';
 import { QuotesPage } from './quotes/QuotesPage';
+import { WinQuotePage } from './quotes/WinQuotePage';
 import { ScorecardPage } from './scorecard/ScorecardPage';
 import { t } from './strings.tr';
 import { ForbiddenPage } from './shell/ForbiddenPage';
@@ -17,6 +20,9 @@ type Route =
   | { kind: 'user'; id: string }
   | { kind: 'quotes'; id: string | null }
   | { kind: 'quote-form'; id: string | null }
+  | { kind: 'quote-win'; id: string }
+  | { kind: 'jobs' }
+  | { kind: 'job'; id: string }
   | { kind: 'unknown' };
 
 function match(path: string): Route {
@@ -32,6 +38,12 @@ function match(path: string): Route {
     const [id = '', action, ...rest] = path.slice(QUOTES_PATH.length + 1).split('/');
     if (id && action === undefined) return { kind: 'quotes', id: decode(id) };
     if (id && action === 'duzenle' && rest.length === 0) return { kind: 'quote-form', id: decode(id) };
+    if (id && action === 'kazan' && rest.length === 0) return { kind: 'quote-win', id: decode(id) };
+  }
+  if (path === JOBS_PATH) return { kind: 'jobs' };
+  if (path.startsWith(JOBS_PATH + '/')) {
+    const id = path.slice(JOBS_PATH.length + 1);
+    if (id.length > 0 && !id.includes('/')) return { kind: 'job', id: decode(id) };
   }
   return { kind: 'unknown' };
 }
@@ -81,6 +93,20 @@ export function App() {
         <QuoteFormPage key={route.id} id={route.id} />
       ) : (
         <ForbiddenPage title={t.quotes.pageTitle} />
+      );
+    case 'quote-win':
+      return can(profile, PERMISSIONS.quotesWrite) ? (
+        <WinQuotePage key={route.id} id={route.id} />
+      ) : (
+        <ForbiddenPage title={t.quotes.pageTitle} />
+      );
+    case 'jobs':
+      return can(profile, PERMISSIONS.jobsRead) ? <JobsPage /> : <ForbiddenPage title={t.jobs.pageTitle} />;
+    case 'job':
+      return can(profile, PERMISSIONS.jobsRead) ? (
+        <JobDetailPage key={route.id} id={route.id} />
+      ) : (
+        <ForbiddenPage title={t.jobs.pageTitle} />
       );
     default:
       return can(profile, PERMISSIONS.scorecardRead) ? <ScorecardPage /> : <ForbiddenPage title={t.scorecard.title} />;
