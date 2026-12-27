@@ -386,6 +386,20 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Common mistake:** editing a script and the selftest together to make it pass — a red selftest
   means the script now differs from its documentation.
 
+### `scripts/tokens`
+- **What it does:** token usage and weighted cost of one spec (`./scripts/tokens NNNN`) or of every
+  spec (`--all`), main sessions and subagents apart. Project script, not part of ANEW (spec 0007).
+- **When to use it:** at ship, for the scorecard's cost row; to compare with the reference in
+  `docs/token-cost.md`.
+- **Reads / writes:** reads this project's Claude Code session records on this machine, for every
+  worktree; writes nothing. Runs in the Node image with no network and read-only mounts. The report
+  holds counts, dates, model names and spec numbers only.
+- **Stops at:** the report (exit 0).
+- **Lite / Strict:** no difference.
+- **Refusal:** no or unreadable records, a spec with no usage, a model without a rate: the reason on
+  one line, no report (exit 1); a wrong argument prints the usage (exit 2).
+- **Common mistake:** comparing two specs measured with different rates — measure both again.
+
 ## B — Start: `/bootstrap` and `/new-feature`
 
 ### `/bootstrap`
@@ -721,6 +735,7 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 | `scripts/check` | The verification contract; `--fast` to iterate | `CHECK GREEN` / `CHECK FAILED` | Same | Same |
 | `scripts/residue` | Check leaves nothing running | `RESIDUE CLEAN` / `RESIDUE FOUND` / `RESIDUE NOT MEASURED` | Same | Same |
 | `scripts/selftest` | ANEW's scripts behave as documented (through `ci`: when its input changed) | Pass / fail count | Same | Same |
+| `scripts/tokens` | Token usage and weighted cost per spec | The report | Same | Same |
 | `/bootstrap` | Adapt ANEW to the project | Language · interview · report | Sets the mode | Sets the mode |
 | `/new-feature` | Chain the segments | Each of the four gates | Chains | Refuses |
 | `/analyze` | Intent → approved spec | Spec approval | Clarify folded into draft | Clarify first |
