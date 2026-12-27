@@ -92,19 +92,42 @@ function commandOf(text) {
   return { name, spec: /^\s*(\d{4})(?=\s|$)/.exec(args)?.[1] ?? null }
 }
 
+// Heredoc gövdesi komut değil, yazılan metindir: atılır. git commit'e verilen ileti kalır.
+function withoutHeredocs(cmd) {
+  const out = []
+  let end = null
+  for (const line of cmd.split('\n')) {
+    if (end) {
+      if ((end.dash ? line.replace(/^\t+/, '') : line).trimEnd() === end.word) end = null
+      else if (end.keep) out.push(line)
+      continue
+    }
+    out.push(line)
+    const m = /(?<!<)<<(-?)\s*(["']?)([A-Za-z_]\w*)\2/.exec(line)
+    if (m) end = { dash: m[1] === '-', word: m[3], keep: /\bgit\b.*\bcommit\b/.test(line) }
+  }
+  return out.join('\n')
+}
+// Betik yalnız komut konumundaysa çalıştırılmıştır; tırnak içinde aranan metin değildir.
+const RUN = String.raw`(?:^|[\n;&|(])\s*(?:(?:sh|bash|time|if|then|do|else|!|timeout\s+\S+|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s"'$;&|()]*))\s+)*(?:[^\s"';&|()]*[\\/])?scripts[\\/]`
+const GATE = new RegExp(RUN + String.raw`gate\s+(?:approve-spec|approve-plan|triage|ship)\s+(\d{4})\b`, 'g')
+const SHIP = new RegExp(RUN + String.raw`gate\s+ship\s+(\d{4})\b`)
+const NUMBER = new RegExp(RUN + String.raw`number\s+spec\b`)
+
 export function toolSignals(tool) {
   const input = tool.input ?? {}
   const specs = []
   let ship = null
+  let number = false
   if (/^(Edit|Write|MultiEdit)$/.test(tool.name)) {
     const m = /specs[\\/](?:active|plans)[\\/](\d{4})-/.exec(input.file_path ?? '')
     if (m) specs.push(m[1])
   }
   if (/^(Bash|PowerShell)$/.test(tool.name)) {
-    const cmd = String(input.command ?? '')
+    const cmd = withoutHeredocs(String(input.command ?? ''))
     const found = []
     const add = (re) => { for (const m of cmd.matchAll(re)) found.push([m.index, m[1]]) }
-    add(/scripts[\\/]gate\s+(?:approve-spec|approve-plan|triage|ship)\s+(\d{4})\b/g)
+    add(GATE)
     if (/\bgit\b[^\n]*\bcommit\b/.test(cmd)) {
       add(/\[plan (\d{4})\/[^\]\n]+\]/g)
       add(/\s--\s[^\n;&|]*?specs\/(?:active|plans)\/(\d{4})-/g)
@@ -112,9 +135,10 @@ export function toolSignals(tool) {
     add(/>\s*["']?[^\s"'<>|;&]*specs\/(?:active|plans)\/(\d{4})-/g)
     add(/\bsed\s+-i[^\n]*?\sspecs\/(?:active|plans)\/(\d{4})-/g)
     specs.push(...found.sort((a, b) => a[0] - b[0]).map((x) => x[1]))
-    ship = /scripts[\\/]gate\s+ship\s+(\d{4})\b/.exec(cmd)?.[1] ?? null
+    ship = SHIP.exec(cmd)?.[1] ?? null
+    number = NUMBER.test(cmd)
   }
-  return { specs, ship, number: /scripts[\\/]number\s+spec\b/.test(String(input.command ?? '')) }
+  return { specs, ship, number }
 }
 
 // Ana oturum: olaylar zaman sırasında yürünür, her yanıta spec (ya da null) yazılır.

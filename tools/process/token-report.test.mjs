@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { measure, weigh } from './token-report.mjs'
+import { measure, toolSignals, weigh } from './token-report.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const TOOL = path.join(HERE, 'token-report.mjs')
@@ -87,6 +87,24 @@ test('AC-2 işaretler: gate, commit, spec dosyasına yazma, dal geçişi; yalnı
     human(0, 'spec 0102 nasıldı?'),
     reply(1, 'a', 'main', bash('cat specs/done/0102-b.md specs/plans/0102-plan.md; git log --grep "[plan 0102/1]"')), reply(2, 'b'),
   ]), { none: 2 })
+})
+
+test('AC-2 başka dosyaya yazılan ya da aranan metindeki numara işaret değildir', () => {
+  const signals = (cmd) => { const s = toolSignals(bash(cmd)); return [s.specs, s.ship, s.number] }
+  const none = [[], null, false]
+  assert.deepEqual(signals("cat > notes.md <<'E'\n./scripts/gate ship 0102\ngit commit -m '[plan 0102/1]'\ncat > specs/active/0102-b.md\n./scripts/number spec\nE\necho bitti"), none)
+  assert.deepEqual(signals('cat <<-E >> x.md\n\t./scripts/gate ship 0102\n\tE'), none)
+  assert.deepEqual(signals("grep -rn 'scripts/gate triage 0102' docs"), none)
+  assert.deepEqual(signals("grep -rn 'scripts/number spec' docs"), none)
+  // Komutun kendisi işaret olmayı sürdürür: yazma hedefi, sonraki komut, heredoc'la verilen commit iletisi.
+  assert.deepEqual(signals("cat > specs/plans/0102-plan.md <<'E'\n./scripts/gate ship 0103\nE"), [['0102'], null, false])
+  assert.deepEqual(signals("cat > x <<'E'\nmetin\nE\ncd ../w && ./scripts/gate ship 0102"), [['0102'], '0102', false])
+  assert.deepEqual(signals("git commit -m \"$(cat <<'E'\nfeat: x [plan 0102/1]\nE\n)\""), [['0102'], null, false])
+  assert.deepEqual(signals('if ! sh C:/w/scripts/gate triage 0102 --review; then :; fi'), [['0102'], null, false])
+  assert.deepEqual(signals('timeout 60 ./scripts/gate triage 0102 --review'), [['0102'], null, false])
+  assert.deepEqual(signals('A=1 B="x y" ./scripts/gate ship 0102'), [['0102'], '0102', false])
+  assert.deepEqual(signals('N=$(timeout 40 ./scripts/number spec)'), [[], null, true])
+  assert.deepEqual(signals('n=$(./scripts/number spec)'), [[], null, true])
 })
 
 test('AC-2 kural 2: önceki işaret farklıysa turun ilk işaretine kadarki yanıtlar bağlanamaz', (t) => {
