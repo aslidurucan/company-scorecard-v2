@@ -100,6 +100,14 @@ public class QuoteOutcomeTests
         Snapshot(quote).ShouldBe(before);
     }
 
+    /// <summary>The state is refused before the fields, as everywhere (plan 0006).</summary>
+    [Fact]
+    public void WrongState_IsSaidBeforeBadFields()
+    {
+        InStatus(QuoteStatus.Taslak).Lose(null, new string('n', 501), Now).Error!.Kind.ShouldBe(ErrorKind.InvalidState);
+        InStatus(QuoteStatus.Kazanildi).Abandon(new string('n', 501), Now).Error!.Kind.ShouldBe(ErrorKind.InvalidState);
+    }
+
     [Fact]
     public void Abandon_NeedsNoNote_ButLimitsIt()
     {

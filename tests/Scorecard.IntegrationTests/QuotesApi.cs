@@ -10,15 +10,20 @@ public static class QuotesApi
     public sealed record Saved(Guid Id, string Number, int Version);
 
     public sealed record Row(
-        Guid Id, string Number, int Revision, string Title, string Customer, string Amount, string Status, int AgeDays, bool Expired, string Owner);
+        Guid Id, string Number, int Revision, string Title, string Customer, string Amount, string Status, int AgeDays, bool Expired, string Owner,
+        DateOnly? ClosedOn, JobsApi.JobRef? Job);
 
-    public sealed record Listed(string Total, int Count, int Matching, IReadOnlyList<Row> Items, string? Next);
+    public sealed record Rate(int Won, int Lost, int? ByCount, int? ByAmount);
+
+    public sealed record Listed(
+        string Total, int Count, int Matching, IReadOnlyList<Row> Items, string? Next, bool HasAny, Rate Rate, IReadOnlyList<string> Quarters);
 
     public sealed record Revision(int Number, string Amount, DateOnly ValidUntil, string? Note, DateOnly Date);
 
     public sealed record Detail(
         Guid Id, string Number, string Title, Guid CustomerId, string Customer, Guid OwnerId, string Owner, string Status, int AgeDays,
-        bool Expired, int Version, IReadOnlyList<string> Actions, IReadOnlyList<Revision> Revisions);
+        bool Expired, int Version, IReadOnlyList<string> Actions, IReadOnlyList<Revision> Revisions,
+        IReadOnlyList<string> Outcomes, DateOnly? ClosedOn, string? LossReason, string? ClosingNote, JobsApi.JobRef? Job);
 
     public sealed record Owner(Guid Id, string Name);
 

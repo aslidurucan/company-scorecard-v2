@@ -50,7 +50,7 @@ public class QuoteConcurrencyTests(ApiFactory factory) : IClassFixture<ApiFactor
         var before = await client.DetailAsync(token, quote.Id);
         var eventsBefore = await EventsAsync(quote.Id);
 
-        var responses = await RaceAsync(
+        var responses = await factory.RaceAsync(
             quote.Id,
             () => RunAsync(client, token, first, quote.Id, quote.Version),
             () => RunAsync(client, token, second, quote.Id, quote.Version));
@@ -62,29 +62,6 @@ public class QuoteConcurrencyTests(ApiFactory factory) : IClassFixture<ApiFactor
         after.Version.ShouldBe(before.Version + 1);
         (after.Revisions.Count - before.Revisions.Count).ShouldBeInRange(0, 1);
         (await EventsAsync(quote.Id)).ShouldBe(eventsBefore + 1);
-    }
-
-    private async Task<HttpResponseMessage[]> RaceAsync(Guid quoteId, params Func<Task<HttpResponseMessage>>[] requests)
-    {
-        var ct = TestContext.Current.CancellationToken;
-        await using var connection = new Npgsql.NpgsqlConnection(factory.PostgresConnectionString);
-        await connection.OpenAsync(ct);
-        await using var hold = await connection.BeginTransactionAsync(ct);
-        await using (var command = new Npgsql.NpgsqlCommand("SELECT 1 FROM quotes WHERE id = @id FOR UPDATE", connection, hold))
-        {
-            command.Parameters.AddWithValue("id", quoteId);
-            await command.ExecuteScalarAsync(ct);
-        }
-
-        var running = requests.Select(request => request()).ToArray();
-        for (var tries = 0; await factory.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'") < requests.Length; tries++)
-        {
-            tries.ShouldBeLessThan(200, "both requests should be waiting for the quote's row");
-            await Task.Delay(25, ct);
-        }
-
-        await hold.RollbackAsync(ct);
-        return await Task.WhenAll(running);
     }
 
     private static Task<HttpResponseMessage> RunAsync(HttpClient client, string token, string operation, Guid id, int version) => operation switch

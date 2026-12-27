@@ -1,19 +1,20 @@
 using Mediator;
 using Scorecard.Api.Access;
+using Scorecard.Application.Jobs.Contracts;
 using Scorecard.Application.Quotes;
 
 namespace Scorecard.Api.Quotes;
 
 /// <summary>
-/// Teklif Hattı (spec 0004). Need a session (fallback policy); the role check is the pipeline's. Ids have no route
+/// Teklif Hattı (spec 0004) and its outcomes (spec 0006). Need a session (fallback policy); the role check is the pipeline's. Ids have no route
 /// constraint and fields arrive as text, so a malformed one is answered by the handler, after the role check.
 /// </summary>
 public static class QuoteEndpoints
 {
     public static IEndpointRouteBuilder MapQuoteEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/quotes", async (string? status, string? owner, string? before, IMediator mediator, CancellationToken ct) =>
-            (await mediator.Send(new ListQuotesQuery(status, owner, before), ct)).ToResponse(Results.Ok));
+        app.MapGet("/api/quotes", async (string? status, string? period, string? owner, string? before, IMediator mediator, CancellationToken ct) =>
+            (await mediator.Send(new ListQuotesQuery(status, period, owner, before), ct)).ToResponse(Results.Ok));
         app.MapGet("/api/quotes/owners", async (IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new ListQuoteOwnersQuery(), ct)));
         app.MapGet("/api/quotes/{id}", async (string id, IMediator mediator, CancellationToken ct) =>
@@ -26,6 +27,14 @@ public static class QuoteEndpoints
             (await mediator.Send(new SendQuoteCommand(id, body.Version), ct)).ToResponse(Results.Ok));
         app.MapPost("/api/quotes/{id}/revisions", async (string id, RevisionRequest body, IMediator mediator, CancellationToken ct) =>
             (await mediator.Send(new AddRevisionCommand(id, body.Version, body.Amount, body.ValidUntil, body.Note), ct)).ToResponse(Results.Ok));
+        app.MapPost("/api/quotes/{id}/win/preview", async (string id, WinRequest body, IMediator mediator, CancellationToken ct) =>
+            (await mediator.Send(new PreviewWinQuery(id, body.Version, body.ToPlan()), ct)).ToResponse(Results.Ok));
+        app.MapPost("/api/quotes/{id}/win", async (string id, WinRequest body, IMediator mediator, CancellationToken ct) =>
+            (await mediator.Send(new WinQuoteCommand(id, body.Version, body.ToPlan()), ct)).ToResponse(Results.Ok));
+        app.MapPost("/api/quotes/{id}/lose", async (string id, LoseRequest body, IMediator mediator, CancellationToken ct) =>
+            (await mediator.Send(new LoseQuoteCommand(id, body.Version, body.Reason, body.Note), ct)).ToResponse(Results.Ok));
+        app.MapPost("/api/quotes/{id}/abandon", async (string id, AbandonRequest body, IMediator mediator, CancellationToken ct) =>
+            (await mediator.Send(new AbandonQuoteCommand(id, body.Version, body.Note), ct)).ToResponse(Results.Ok));
         return app;
     }
 
@@ -39,4 +48,13 @@ public static class QuoteEndpoints
     public sealed record VersionRequest(int? Version);
 
     public sealed record RevisionRequest(int? Version, string? Amount, string? ValidUntil, string? Note);
+
+    public sealed record WinRequest(int? Version, string? Distribution, string? FirstMonth, string? Count, IReadOnlyList<PlanRow?>? Lines)
+    {
+        public PlanInput ToPlan() => new(Distribution, FirstMonth, Count, Lines);
+    }
+
+    public sealed record LoseRequest(int? Version, string? Reason, string? Note);
+
+    public sealed record AbandonRequest(int? Version, string? Note);
 }
