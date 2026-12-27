@@ -10,6 +10,7 @@ namespace Scorecard.Domain.Quotes;
 public sealed class Quote : ITenantOwned
 {
     public const int TitleMaxLength = 200;
+    public const int ClosingNoteMaxLength = 500;
 
     private Quote()
     {
@@ -41,6 +42,15 @@ public sealed class Quote : ITenantOwned
 
     public int Version { get; private set; }
 
+    /// <summary>Set once, with one of the three final states.</summary>
+    public DateTimeOffset? ClosedAt { get; private set; }
+
+    /// <summary>For a lost quote, always and only (BR-4).</summary>
+    public LossReason? LossReason { get; private set; }
+
+    /// <summary>Optional, for a lost or an abandoned quote.</summary>
+    public string? ClosingNote { get; private set; }
+
     /// <summary>BR-1: three digits, four after 999.</summary>
     public string Number => NumberOf(Year, Sequence);
 
@@ -67,6 +77,15 @@ public sealed class Quote : ITenantOwned
     public bool CanSend => Status is QuoteStatus.Taslak or QuoteStatus.Revizyonda;
 
     public bool CanRevise => Status is QuoteStatus.Gonderildi or QuoteStatus.Revizyonda;
+
+    /// <summary>The contract amount is the one sent to the customer, so a quote under revision is sent first (spec 0006, Req 1).</summary>
+    public bool CanWin => Status == QuoteStatus.Gonderildi;
+
+    public bool CanLose => Status is QuoteStatus.Gonderildi or QuoteStatus.Revizyonda;
+
+    public bool CanAbandon => !IsClosed;
+
+    public bool IsClosed => ClosedAt is not null;
 
     /// <summary>Req 6: only a draft's fields change; the revision stays R0.</summary>
     public Result<Quote> EditDraft(Guid customerId, Guid ownerId, string title)
@@ -113,6 +132,61 @@ public sealed class Quote : ITenantOwned
 
         CurrentRevision++;
         Status = QuoteStatus.Revizyonda;
+        Version++;
+        return this;
+    }
+
+    /// <summary>GÖNDERİLDİ → KAZANILDI. An expired quote can be won too; the caller opens its job (BR-6).</summary>
+    public Result<Quote> Win(DateTimeOffset now) => CanWin ? Close(QuoteStatus.Kazanildi, now) : Error.InvalidState;
+
+    /// <summary>GÖNDERİLDİ or REVİZYONDA → KAYBEDİLDİ, never without a reason (BR-4).</summary>
+    public Result<Quote> Lose(string? reason, string? note, DateTimeOffset now)
+    {
+        if (!CanLose)
+        {
+            return Error.InvalidState;
+        }
+
+        var errors = new FieldErrors();
+        if (!LossReasons.TryParse(reason, out var code))
+        {
+            errors.Add(QuoteFields.Reason, string.IsNullOrWhiteSpace(reason) ? FieldReason.Required : FieldReason.Invalid);
+        }
+
+        var text = errors.Text(QuoteFields.Note, note, ClosingNoteMaxLength, required: false);
+        if (errors.Any)
+        {
+            return errors.ToError();
+        }
+
+        LossReason = code;
+        ClosingNote = text;
+        return Close(QuoteStatus.Kaybedildi, now);
+    }
+
+    /// <summary>Any open state → VAZGEÇİLDİ.</summary>
+    public Result<Quote> Abandon(string? note, DateTimeOffset now)
+    {
+        if (!CanAbandon)
+        {
+            return Error.InvalidState;
+        }
+
+        var errors = new FieldErrors();
+        var text = errors.Text(QuoteFields.Note, note, ClosingNoteMaxLength, required: false);
+        if (errors.Any)
+        {
+            return errors.ToError();
+        }
+
+        ClosingNote = text;
+        return Close(QuoteStatus.Vazgecildi, now);
+    }
+
+    private Quote Close(QuoteStatus status, DateTimeOffset now)
+    {
+        Status = status;
+        ClosedAt = now;
         Version++;
         return this;
     }

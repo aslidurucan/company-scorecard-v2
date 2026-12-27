@@ -1,21 +1,32 @@
 namespace Scorecard.Domain.Quotes;
 
-/// <summary>The open states of BR-2; the three final ones come with the spec that closes quotes.</summary>
+/// <summary>The states of BR-2: three open ones, then three final ones that nothing leaves.</summary>
 public enum QuoteStatus
 {
     Taslak,
     Gonderildi,
     Revizyonda,
+    Kazanildi,
+    Kaybedildi,
+    Vazgecildi,
 }
 
 public static class QuoteStatuses
 {
+    /// <summary>The open pipeline.</summary>
+    public static IReadOnlyList<QuoteStatus> Open { get; } = [QuoteStatus.Taslak, QuoteStatus.Gonderildi, QuoteStatus.Revizyonda];
+
+    public static IReadOnlyList<QuoteStatus> Closed { get; } = [QuoteStatus.Kazanildi, QuoteStatus.Kaybedildi, QuoteStatus.Vazgecildi];
+
     /// <summary>The ASCII code stored in the database and carried by the API.</summary>
     public static string Code(this QuoteStatus status) => status switch
     {
         QuoteStatus.Taslak => "TASLAK",
         QuoteStatus.Gonderildi => "GONDERILDI",
         QuoteStatus.Revizyonda => "REVIZYONDA",
+        QuoteStatus.Kazanildi => "KAZANILDI",
+        QuoteStatus.Kaybedildi => "KAYBEDILDI",
+        QuoteStatus.Vazgecildi => "VAZGECILDI",
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
     };
 

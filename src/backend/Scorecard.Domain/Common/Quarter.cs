@@ -23,6 +23,13 @@ public readonly record struct Quarter
     public static Quarter From(DateTimeOffset instant, TimeZoneInfo zone) =>
         From(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, zone).DateTime));
 
+    public DateOnly FirstDay => new(Year, ((Number - 1) * 3) + 1, 1);
+
+    public Quarter Previous() => Number == 1 ? new(Year - 1, 4) : new(Year, Number - 1);
+
+    /// <summary>"2026-Q4" — the text the API carries.</summary>
+    public string Code => FormattableString.Invariant($"{Year:0000}-Q{Number}");
+
     /// <summary>"2026 Q4" — the label the scorecard header shows.</summary>
     public string Label => $"{Year} Q{Number}";
 
