@@ -175,5 +175,8 @@ test('AC-12 bekleme kuralı metinde', () => {
   for (const x of ['is reported once', 'one message with every result, none dropped in the summary, and one decision', 'a red CI run, a Critical finding, something only the human can do',
     'TRIAGE still waits for CI\'s full green']) assert.ok(s.includes(x), x)
   assert.match(flat('prompts/review.md'), /A Critical finding is not held until the report is complete/)
+  assert.match(flat('prompts/review.md'), /the next round reviews that part in full with the fix diff, and VERIFY does not start before it is done/)
+  assert.match(flat('workflows/feature-development.md'), /in full, whatever a review cut short by a Critical finding left unreviewed/)
+  assert.ok(s.includes('a segment run alone stops at its handoff'))
   assert.equal(flat('workflows/feature-development.md').split('Joined waits').length - 1, 2)
 })

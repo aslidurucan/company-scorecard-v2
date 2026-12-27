@@ -388,8 +388,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 
 ### `scripts/brief`
 - **What it does:** runs `check`, `ci`, `selftest`, `doctor` or `residue` unchanged and shows its
-  result instead of its whole output: step results, every WARN and FAIL, doctor's profile lines, the
-  verdict; for a red check step also the last 60 lines of its output. Project script, not part of
+  result instead of its whole output: step results, doctor's WARN and profile lines, every FAIL, the
+  verdict (a green step's own warnings are only in the file); for a red check step also the last 60 lines of its output. Project script, not part of
   ANEW (spec 0007).
 - **When to use it:** whenever the output would land in a conversation. CI runs the scripts themselves.
 - **Reads / writes:** what the script does, plus the full output in `.git/…/anew-logs/` (the last 20

@@ -20,7 +20,8 @@ Start only after my confirmation.
 ## Session rules
 
 1. Every new spec/feature → a fresh session (strict: one per role; lite: `/new-feature` may carry
-   the feature through one session, independent review excepted). Context lives in files, not in
+   the feature on between human gates, independent review excepted; after a human gate it hands over
+   to a new session unless the human says to go on — `workflows/segments.md`, The chainer). Context lives in files, not in
    chat history.
 2. Every review → a clean Reviewer/QA session. Never review inside the builder's session — the
    auditor who has read the builder's "here's why I did it" starts convinced.
@@ -30,7 +31,7 @@ Start only after my confirmation.
    new session and reads the files: the spec's `Status`, the plan's `Approved by / on` line, the
    diff, the review report. Segment commands end with a handoff summary and stop.
 6. In **strict** mode, role separation is mandatory. In **lite** mode, the independent review
-   session/subagent is still required; the rest may collapse into one session. Reviewer and QA
+   session/subagent is still required; the rest may share a session between two human gates (rule 1). Reviewer and QA
    may share that independent session after a clean review (one-pass review,
    `workflows/segments.md`) — both audit, neither produces.
 

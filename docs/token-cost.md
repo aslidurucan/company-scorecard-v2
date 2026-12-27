@@ -81,9 +81,11 @@ Yalnız metni değişen kurallar; listede olmayan her kural yerinde ve aynıdır
 | Check çıktısı konuşmada gösterilir, dosyaya kaydedilmez | `prompts/build.md` | aynı yer; `docs/testing.md`, Evidence policy 2 | gösterilen: `scripts/brief` sonucu. Tam çıktı `.git` altında, depoya giremez, kanıt değildir |
 | Karar satırları plana SHA ile yazılır | `prompts/build.md` | aynı yer | aynı |
 | Commit'i yalnız check'in kendi çıkış kodu geçirir; çıktı sonra gösterilir | `docs/git.md`, Commits | aynı yer | örnek komut `./scripts/brief check && …`; çıkış kodu check'inkidir |
-| İnceleyici check koşabilir, hiçbir dosya yazamaz | `prompts/review.md` | aynı yer | tek istisna: brief'in `.git` altındaki çıktı dosyası |
+| İnceleyici check koşabilir, hiçbir dosya yazamaz | `prompts/review.md` | aynı yer | aynı; check'i kısa çıktıyla koşması önerilir |
+| İnceleme rapor tamamlanınca biter; düzeltmeden sonra yalnız düzeltme diff'i incelenir | `prompts/review.md`; `workflows/feature-development.md`, 8 | aynı yer | Critical hemen bildirilir; bu yüzden incelenmeyen bölüm sonraki turda tam incelenir, bitmeden VERIFY başlamaz |
+| Lite'ta `/new-feature` işi tek oturumda taşıyabilir | `docs/roles/README.md`, Session rules 1 ve 6 | aynı yer; `workflows/segments.md`, The chainer | insan kapısından sonra devir; insan isterse aynı oturum |
 | QA çıktıyı konuşmada gösterir, dosya yazmaz | `prompts/verify.md` | aynı yer | check ve ci, brief ile gösterilir |
-| CI koşarken REVIEW başlayabilir; TRIAGE yeşili bekler; kırmızı BUILD'e döner | `prompts/build.md` | aynı yer; `workflows/segments.md`, Joined waits | "başlayabilir" → "birlikte başlar"; bekleme ve dönüş aynen |
+| CI koşarken REVIEW başlayabilir; TRIAGE yeşili bekler; kırmızı BUILD'e döner | `prompts/build.md` | aynı yer; `workflows/segments.md`, Joined waits | "başlayabilir" → zincirde "birlikte başlar"; tek segment yine devirde durur; bekleme ve dönüş aynen |
 | Yalnız gerçek bulgu, bulgu başına en küçük değişiklik | `prompts/build.md`, §fixes | aynı yer | ek: aynı hata türü değişen ekranlarda aranır |
 | BUILD, REVIEW, TRIAGE ve SHIP adımları | `workflows/feature-development.md`, 5, 6, 7, 10 | aynı satırlar | yalnız ekleme |
 | Kapı başına tek karar; onayla devam | `/new-feature`, beş kopya | aynı yer | ek: karar yazılınca yeni oturuma devir |
@@ -92,7 +94,7 @@ Yalnız metni değişen kurallar; listede olmayan her kural yerinde ve aynıdır
 `/upgrade` bunları `merge` diye listeler; spec 0007'nin eklemeleri korunur.
 - `workflows/`: `segments.md`, `feature-development.md`, `README.md`
 - `prompts/`: `build.md`, `plan.md`, `review.md`, `verify.md`
-- `docs/`: `roles/` altında dört kart, `testing.md`, `git.md`, `commands.md`
+- `docs/`: `roles/` altında dört kart ve `README.md`, `testing.md`, `git.md`, `commands.md`
 - `specs/TEMPLATE.md`, `specs/TEMPLATE-mini.md`
 - `/new-feature`: `.claude/commands/` ve `adapters/` altında dört kopya
 

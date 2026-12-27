@@ -33,11 +33,11 @@ as amended (its Amendments); if scripts/check.conf changed in this work, ./scrip
 ./scripts/residue --fast are clean (docs/testing.md, Resource hygiene 2) — you run them, never
 the human; RESIDUE FOUND → name the leaking step and propose the fix.
 The full green may be CI's run of the pushed commit (SHA = HEAD): hand off with its link while
-it runs — start REVIEW at once, beside it, and report both in one message (workflows/segments.md,
-Joined waits); TRIAGE waits for it to be green, and a red run is said at once and returns to BUILD.
+it runs — in the /new-feature chain REVIEW starts at once, beside it, and both are reported in one
+message (workflows/segments.md, Joined waits); /build run alone stops at its handoff; TRIAGE waits for it to be green, and a red run is said at once and returns to BUILD.
 Return: changed files + check output. Do not self-review; that comes next, independently.
 Run check, ci, selftest, doctor and residue through ./scripts/brief <script> [args]: it runs the
-script unchanged and shows the step results, every warning and failure, and the verdict; the full
+script unchanged and shows the step results, doctor's warnings, every failure and the verdict; the full
 output stays in the file it names under .git, never in the workspace. A red run: read that file
 only where the shown error is not enough. Record the verdict lines in the plan's ## Build evidence — one pointer line each with its SHA (CHECK GREEN
 (full, …) @<sha> or the CI run link; RESIDUE … @<sha> when it ran): review and VERIFY work from
