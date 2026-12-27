@@ -1,6 +1,6 @@
 # Spec 0006 — Teklif sonuçlandırma ve İş
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0006-plan.md`
 - Self-critique: done
@@ -108,35 +108,35 @@ Bilinçli olarak yapılmayanlar: tahsilat işlenmez, Karne rakamları değişmez
   - Kayıp nedenleri raporu, geçmiş çeyreklerin oranı, mali yıla göre çeyrek, Karne kartları, public onay.
 
 ## Acceptance criteria
-- [ ] AC-1 — Geçişler: Requirement 1 tablosundaki altı geçiş çalışır; altı durumun diğer bütün sonuçlandırma denemeleri reddedilir ve teklif değişmez. Kapanan teklifte düzenleme, gönderme ve revizyon da reddedilir.
-- [ ] AC-2 — Kayıp ve vazgeçme: nedensiz ya da bilinmeyen nedenli kayıp ve 501 karakter not reddedilir; dört neden ve 500 karakter not kabul edilir. Vazgeçme notsuz kapanır.
-- [ ] AC-3 — Kazanma: teklif KAZANILDI olur; başlık, müşteri, sorumlu ve sözleşme tutarı tekliften (R1 varsa R1'den) gelen tek bir AKTİF iş ve BEKLİYOR satırları açılır. Kullanıcı işin ayrıntısına gider.
-- [ ] AC-4 — Bütünlük: teklif, iş, plan ve olay kaydından herhangi biri yazılamazsa hiçbiri yazılmaz. Çift tıklama, aynı anda gelen 10 istek ve başarılı isteğin tekrarı tek iş bırakır.
-- [ ] AC-5 — Eşit taksit: 480.000 ÷ 7 Requirement 5'teki satırları verir. 2 ve 60 kabul, 1 ve 61 reddedilir. 0,01 ile 999.999.999,99 arasındaki örneklerde ve bütün taksit sayılarında ya toplam sözleşme tutarına tam eşit ve her satır en az 0,01'dir ya da istek reddedilir.
-- [ ] AC-6 — Elle ve tek seferlik: toplamı 1 kuruş eksik ya da fazla plan reddedilir, fark ve yönü yazar. Boş plan, 61 satır, tekrar eden ay, 0, eksi ve `1250.50` tutar reddedilir. Ay atlayan geçerli plan ve tek seferlik kabul edilir.
-- [ ] AC-7 — Aylar: ilk ay olarak geçen ay ve 25 ay sonrası reddedilir, bu ay ve 24 ay sonrası kabul edilir. Son ay ilk aydan 59 ay sonra kabul, 60 ay sonra reddedilir. "Bu ay" Europe/Istanbul gece yarısının iki yanında sahte saatle doğrulanır.
-- [ ] AC-8 — Önizleme: ekranda görülen plan, kaydedilen planla satır satır aynıdır.
-- [ ] AC-9 — İş numarası: kurumun ilk işi İŞ-001'dir, iki kurumun sayaçları ayrıdır, yıl dönünce sürer, aynı anda kazanılan 10 teklif 10 farklı numara alır.
-- [ ] AC-10 — Kurum sınırı: başka kurumun işi ve kapanan teklifi listede, oranda ve filtrelerde görünmez. Kimliğiyle okuma, önizleme ve sonuçlandırma, var olmayan kayıtla bire bir aynı 404 yanıtını alır.
-- [ ] AC-11 — Rol ve sahiplik: dört rolün sonuçlandırma, önizleme ve iş okuma işlemleri Requirement 2 ve 7 ile bire bir aynıdır.
+- [x] AC-1 — Geçişler: Requirement 1 tablosundaki altı geçiş çalışır; altı durumun diğer bütün sonuçlandırma denemeleri reddedilir ve teklif değişmez. Kapanan teklifte düzenleme, gönderme ve revizyon da reddedilir.
+- [x] AC-2 — Kayıp ve vazgeçme: nedensiz ya da bilinmeyen nedenli kayıp ve 501 karakter not reddedilir; dört neden ve 500 karakter not kabul edilir. Vazgeçme notsuz kapanır.
+- [x] AC-3 — Kazanma: teklif KAZANILDI olur; başlık, müşteri, sorumlu ve sözleşme tutarı tekliften (R1 varsa R1'den) gelen tek bir AKTİF iş ve BEKLİYOR satırları açılır. Kullanıcı işin ayrıntısına gider.
+- [x] AC-4 — Bütünlük: teklif, iş, plan ve olay kaydından herhangi biri yazılamazsa hiçbiri yazılmaz. Çift tıklama, aynı anda gelen 10 istek ve başarılı isteğin tekrarı tek iş bırakır.
+- [x] AC-5 — Eşit taksit: 480.000 ÷ 7 Requirement 5'teki satırları verir. 2 ve 60 kabul, 1 ve 61 reddedilir. 0,01 ile 999.999.999,99 arasındaki örneklerde ve bütün taksit sayılarında ya toplam sözleşme tutarına tam eşit ve her satır en az 0,01'dir ya da istek reddedilir.
+- [x] AC-6 — Elle ve tek seferlik: toplamı 1 kuruş eksik ya da fazla plan reddedilir, fark ve yönü yazar. Boş plan, 61 satır, tekrar eden ay, 0, eksi ve `1250.50` tutar reddedilir. Ay atlayan geçerli plan ve tek seferlik kabul edilir.
+- [x] AC-7 — Aylar: ilk ay olarak geçen ay ve 25 ay sonrası reddedilir, bu ay ve 24 ay sonrası kabul edilir. Son ay ilk aydan 59 ay sonra kabul, 60 ay sonra reddedilir. "Bu ay" Europe/Istanbul gece yarısının iki yanında sahte saatle doğrulanır.
+- [x] AC-8 — Önizleme: ekranda görülen plan, kaydedilen planla satır satır aynıdır.
+- [x] AC-9 — İş numarası: kurumun ilk işi İŞ-001'dir, iki kurumun sayaçları ayrıdır, yıl dönünce sürer, aynı anda kazanılan 10 teklif 10 farklı numara alır.
+- [x] AC-10 — Kurum sınırı: başka kurumun işi ve kapanan teklifi listede, oranda ve filtrelerde görünmez. Kimliğiyle okuma, önizleme ve sonuçlandırma, var olmayan kayıtla bire bir aynı 404 yanıtını alır.
+- [x] AC-11 — Rol ve sahiplik: dört rolün sonuçlandırma, önizleme ve iş okuma işlemleri Requirement 2 ve 7 ile bire bir aynıdır.
   - Satış başkasının teklifini kapatamaz ve önizleyemez (404); Finans kapatamaz (403); Görüntüleyici her istekte 403 alır.
   - Satış başkasının işini görür, ama yanıtta sorumlu adı ve kaynak teklif bulunmaz.
   - Yetki matrisi değişmez. Ret ve "bulunamadı" denemeleri olay kaydına düşer.
-- [ ] AC-12 — Liste: durum ve dönem filtreleri Requirement 8'deki gibi çalışır, sorumlu filtresiyle birlikte uygulanır. Çeyreğin ilk ve son anında (Europe/Istanbul) kapanan teklif doğru çeyrekte görünür. Kapanan teklif açık toplamdan ve sayıdan çıkar.
-- [ ] AC-13 — Kazanma oranı: adet ve tutar bazında doğrudur, vazgeçilenler ve önceki çeyrek girmez, sonuç yokken "—" yazar, yalnız kayıp varken %0 yazar. Yarım yüzde yukarı yuvarlanır. Satış yalnız kendi oranını görür; filtre oranı değiştirmez.
-- [ ] AC-14 — Eşzamanlılık: teklifin eski haline dayanan sonuçlandırma reddedilir, iş açmaz, hiçbir şey yazmaz ve çakışma uyarısı çıkar; "Güncel hali yükle" son hali getirir ve dağıtım seçimini korur.
-- [ ] AC-15 — İz: sonuçlandırma ve iş açılışı olay kaydında Requirement 12'deki alanlarla bulunur; unvan, başlık, not ve tutar bulunmaz.
-- [ ] AC-16 — İşler ekranı: liste ve ayrıntı Requirement 7'deki alanlarla ve sırayla görünür; 51 işte 50'si görünür, "Daha fazla göster" 51.'yi ekler. İş adresi doğrudan açılır. Menüde "İşler ve Gelir" bağlantıdır.
-- [ ] AC-17 — Ekran durumları: User experience'taki her durum metinleri ve düğmeleriyle görünür.
-- [ ] AC-18 — Erişilebilirlik: üç sonuç ve elle dağıtım yalnız klavyeyle tamamlanır; odak ilk hatalı alana gider ve kaybolmaz; hata, çakışma ve toplam farkı duyurulur; 390 px genişlikte sayfa yatay kaymaz.
-- [ ] AC-19 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir; her test adımı sıfırdan fazla test koşturur; residue temizdir (fast + full).
+- [x] AC-12 — Liste: durum ve dönem filtreleri Requirement 8'deki gibi çalışır, sorumlu filtresiyle birlikte uygulanır. Çeyreğin ilk ve son anında (Europe/Istanbul) kapanan teklif doğru çeyrekte görünür. Kapanan teklif açık toplamdan ve sayıdan çıkar.
+- [x] AC-13 — Kazanma oranı: adet ve tutar bazında doğrudur, vazgeçilenler ve önceki çeyrek girmez, sonuç yokken "—" yazar, yalnız kayıp varken %0 yazar. Yarım yüzde yukarı yuvarlanır. Satış yalnız kendi oranını görür; filtre oranı değiştirmez.
+- [x] AC-14 — Eşzamanlılık: teklifin eski haline dayanan sonuçlandırma reddedilir, iş açmaz, hiçbir şey yazmaz ve çakışma uyarısı çıkar; "Güncel hali yükle" son hali getirir ve dağıtım seçimini korur.
+- [x] AC-15 — İz: sonuçlandırma ve iş açılışı olay kaydında Requirement 12'deki alanlarla bulunur; unvan, başlık, not ve tutar bulunmaz.
+- [x] AC-16 — İşler ekranı: liste ve ayrıntı Requirement 7'deki alanlarla ve sırayla görünür; 51 işte 50'si görünür, "Daha fazla göster" 51.'yi ekler. İş adresi doğrudan açılır. Menüde "İşler ve Gelir" bağlantıdır.
+- [x] AC-17 — Ekran durumları: User experience'taki her durum metinleri ve düğmeleriyle görünür.
+- [x] AC-18 — Erişilebilirlik: üç sonuç ve elle dağıtım yalnız klavyeyle tamamlanır; odak ilk hatalı alana gider ve kaybolmaz; hata, çakışma ve toplam farkı duyurulur; 390 px genişlikte sayfa yatay kaymaz.
+- [x] AC-19 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir; her test adımı sıfırdan fazla test koşturur; residue temizdir (fast + full).
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
