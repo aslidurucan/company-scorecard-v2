@@ -35,6 +35,14 @@ Bilinçli olarak yapılmayanlar: uygulama değişmez, daha ucuz model ya da dü�
    - Doğrulamanın kapsamı, çıkış kodu ve kanıt satırları değişmez.
 7. **Kalite korumaları.** İnsan kapıları, bağımsız inceleme, hassas alan kuralları, tam `check` ve korunan testler aynen kalır. Token tasarrufu bir adımı atlamanın gerekçesi olamaz; bu, süreç kurallarında yazar.
 8. **Sonucun izlenmesi.** Bundan sonra her spec'in ship kaydında ağırlıklı maliyeti yazar. İlk benzer spec'te sonuç referansla karşılaştırılır; %40 hedefi tutmazsa ya da kalite ölçülerinden biri kötüleşirse nedeni ve öneri insana sunulur.
+9. **Hatayı erken yakalamak.** Ekranı değişen bir spec'te BUILD, incelemeye geçmeden önce değişen akışları gerçek tarayıcıda dener.
+   - Deneme, spec'in o akış için saydığı hata yanıtlarını (kaydedilemedi, çakışma, bulunamadı, yetki yok) ve yalnız klavye kullanımını kapsar. Odağın her yanıttan sonra nerede olduğu yazılır.
+   - Sonuç bir çalışma kontrolüdür, kanıt değildir. Bağımsız inceleme ve VERIFY aynen yapılır.
+   - Gerçek bir bulgu düzeltilirken aynı hata türü değişen ekranların tamamında aranır. Onaylı kapsamın dışında kalanlar düzeltilmez, triage'da insana sunulur.
+   - Gerekçe: spec 0006'daki 10 gerçek bulgunun 5'i klavye odağıydı ve üç düzeltme turunun üçünde de vardı.
+10. **Beklemeleri birleştirmek.** Aynı kararı bekleten işler (CI'ın tam koşusu ve bağımsız inceleme gibi) birlikte başlatılır. Hepsi bitince sonuçları tek mesajda, tek karar olarak sunulur.
+   - Kırmızı bir CI, Critical bir bulgu ya da insanın yapması gereken bir iş beklemeden bildirilir.
+   - Triage yine CI'ın tam yeşilini bekler; hiçbir sonuç özetlenirken atlanmaz.
 
 ## User experience
 none — no user interface
@@ -58,6 +66,8 @@ none — no user interface
 - [ ] AC-7 — Kural kaybı yok: değişen süreç dosyalarındaki her eski kural için yeni yeri gösteren bir eşleme vardır ve bağımsız inceleme bunu doğrular. Sekiz değişmez kuralın metni aynıdır.
 - [ ] AC-8 — Çıktı: yeşil, tek adımı kırmızı ve ön koşulu eksik koşularda konuşmaya gelen metin Requirement 6'ya uyar. Çıkış kodları ve `CHECK GREEN` satırı önceki davranışla aynıdır, tam çıktı dosyadadır.
 - [ ] AC-9 — İzleme: spec şablonunun ship tablosunda ağırlıklı maliyet satırı vardır. Sonraki benzer spec'te yapılacak karşılaştırma `specs/backlog.md`'de kayıtlıdır.
+- [ ] AC-11 — Erken yakalama: BUILD kuralı, Requirement 9'daki denemeyi ve aynı hata türünü arama adımını içerir. Ekranı değişmeyen bir spec'te bu adım istenmez. Kural, denemenin inceleme ve VERIFY yerine geçmediğini yazar.
+- [ ] AC-12 — Beklemeler: REVIEW ve TRIAGE kuralları Requirement 10'u içerir. Örnek bir turda CI ve inceleme bitince tek triage mesajı çıkar; kırmızı CI ve Critical bulgu örneklerinde bildirim hemen gelir.
 - [ ] AC-10 — `./scripts/check` (full) ve `./scripts/ci doctor selftest` yeşildir; uygulama kodunda değişiklik yoktur.
 
 ## Definition of Done
@@ -70,7 +80,7 @@ none — no user interface
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
+| Spec revisions | 1 (Requirement 9 ve 10, AC-11 ve AC-12; aslidurucan, 2026-12-27) |
 | Fix rounds | |
 | Review findings: real / noise / deferred | |
 | Regressions introduced | |
