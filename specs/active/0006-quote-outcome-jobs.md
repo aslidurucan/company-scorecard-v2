@@ -141,8 +141,8 @@ Bilinçli olarak yapılmayanlar: tahsilat işlenmez, Karne rakamları değişmez
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 (onaydan sonra) |
+| Fix rounds | 3 |
+| Review findings: real / noise / deferred | 10 / 4 / 5 (review 1–4 ve VERIFY 1–2; ertelenenler B-17 ve B-18) |
+| Regressions introduced | 0 bilinen |
+| Bugs escaped to production | ship anında bilinmiyor (üretim yok) |
