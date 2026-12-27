@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { t } from '../strings.tr';
 import type { Errors } from '../api';
+import { focusIfLost } from '../navigation';
 import type { FieldErrors, QuoteField } from './quotesApi';
 
 /** The text beside a refused field: what to do, not what went wrong (spec 0004, Req 1). */
@@ -122,9 +123,32 @@ export function useSave<A extends { kind: string }>(onAnswer: (answer: A) => voi
   return { pending, failed, run };
 }
 
+/**
+ * A ref for the save button: it is disabled while its request runs, and a browser takes the focus from a disabled
+ * button. An answer that leaves the form on the screen gives it back, unless a refused field or the conflict has it.
+ */
+export function useFocusAfterSave(pending: boolean) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const wasPendingRef = useRef(false);
+  useEffect(() => {
+    if (wasPendingRef.current && !pending) focusIfLost(buttonRef.current);
+    wasPendingRef.current = pending;
+  }, [pending]);
+  return buttonRef;
+}
+
+/**
+ * Shown before the form in the page, so it takes a lost focus before the form's own button does. It also takes it from
+ * the button that brought the conflict: browsers differ in how soon a disabled button loses its focus.
+ */
 export function ConflictAlert({ onReload }: { onReload: () => void }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (document.activeElement?.matches('[type="submit"]')) boxRef.current?.focus();
+    else focusIfLost(boxRef.current);
+  }, []);
   return (
-    <div role="alert" className="alert-box">
+    <div ref={boxRef} tabIndex={-1} role="alert" className="alert-box">
       <p>{t.quotes.conflict}</p>
       <button type="button" className="secondary-button" onClick={onReload}>
         {t.quotes.loadCurrent}

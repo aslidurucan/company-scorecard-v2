@@ -114,6 +114,38 @@ describe('sonuçlandırma (spec 0006)', () => {
     expect(screen.getByRole('button', { name: 'Vazgeçildi' })).toBeEnabled();
   });
 
+  it.each([
+    ['503', () => problem(503, 'x'), () => screen.getByRole('button', { name: 'Kaybedildi olarak kapat' })],
+    ['409', () => problem(409, 'urn:scorecard:quotes:stale'), () => screen.getByRole('alert')],
+    ['404', () => problem(404, 'x'), () => screen.getByRole('heading', { name: 'Teklif bulunamadı' })],
+    ['403', () => problem(403, 'x'), () => screen.getByText('Teklif yüklenemedi')],
+  ])('kayıp kaydı %s: odak kaybolmaz (AC-18)', async (_, answer, target) => {
+    const user = userEvent.setup();
+    const slow = deferred<Response>();
+    show(sentToClose, { '/api/quotes/q-41/lose': () => slow.promise });
+    await user.click(within(await panel()).getByRole('button', { name: 'Kaybedildi' }));
+    screen.getByRole('button', { name: 'Kaybedildi olarak kapat' }).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(document.body).toHaveFocus());
+
+    slow.resolve(answer());
+    await waitFor(() => expect(target()).toHaveFocus());
+  });
+
+  it('kayıt sürerken odağını taşıyan kullanıcının odağı yerinde kalır (AC-18)', async () => {
+    const user = userEvent.setup();
+    const slow = deferred<Response>();
+    show(sentToClose, { '/api/quotes/q-41/lose': () => slow.promise });
+    await user.click(within(await panel()).getByRole('button', { name: 'Kaybedildi' }));
+    await user.click(screen.getByRole('button', { name: 'Kaybedildi olarak kapat' }));
+    const note = screen.getByLabelText('Not (isteğe bağlı)');
+    note.focus();
+
+    slow.resolve(problem(503, 'x'));
+    await screen.findByRole('alert');
+    expect(note).toHaveFocus();
+  });
+
   it('çakışma: uyarı; Güncel hali yükle son hali getirir (AC-14)', async () => {
     const user = userEvent.setup();
     const reads = [sentToClose, { ...revisedToClose, version: 7 }];

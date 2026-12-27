@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppLink } from '../AppLink';
 import { useAuth } from '../auth/AuthProvider';
 import { formatMonth } from '../months';
-import { JOBS_PATH, quotePath, takeFocusLost } from '../navigation';
+import { focusIfLost, JOBS_PATH, quotePath, takeFocusLost } from '../navigation';
 import { formatAmount, formatDay } from '../quotes/amount';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
@@ -56,6 +56,7 @@ export function JobDetailPage({ id }: { id: string }) {
   const { client } = useAuth();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const retriedRef = useRef(false);
 
   const load = useCallback(() => {
     let active = true;
@@ -70,15 +71,17 @@ export function JobDetailPage({ id }: { id: string }) {
 
   useEffect(() => load(), [load]);
 
-  // Opened by winning a quote: the focus goes to the job, unless the user has already moved it elsewhere.
+  // Opened by winning a quote, or answered after "Tekrar dene" went away: the focus goes to what is shown now.
   useEffect(() => {
-    if (state.kind === 'ready' && takeFocusLost() && document.activeElement === document.body) headingRef.current?.focus();
+    if (state.kind === 'loading') return;
+    if ((state.kind === 'ready' && takeFocusLost()) || retriedRef.current) focusIfLost(headingRef.current);
+    retriedRef.current = false;
   }, [state.kind]);
 
   if (state.kind === 'forbidden') {
     return (
       <AppShell title={t.jobs.pageTitle}>
-        <ForbiddenNotice />
+        <ForbiddenNotice headingRef={headingRef} />
       </AppShell>
     );
   }
@@ -102,12 +105,13 @@ export function JobDetailPage({ id }: { id: string }) {
       )}
       {state.kind === 'error' && (
         <div role="alert" className="error-box">
-          <p className="error-title">{t.jobs.detailErrorTitle}</p>
+          <p ref={headingRef} tabIndex={-1} className="error-title">{t.jobs.detailErrorTitle}</p>
           <p className="muted">{t.jobs.errorBody}</p>
           <button
             type="button"
             className="primary-button"
             onClick={() => {
+              retriedRef.current = true;
               setState({ kind: 'loading' });
               load();
             }}
@@ -118,7 +122,9 @@ export function JobDetailPage({ id }: { id: string }) {
       )}
       {state.kind === 'not-found' && (
         <section className="notice-box">
-          <h1>{t.jobs.notFoundTitle}</h1>
+          <h1 ref={headingRef} tabIndex={-1}>
+            {t.jobs.notFoundTitle}
+          </h1>
           <p className="notice-body">{t.jobs.notFoundBody}</p>
         </section>
       )}

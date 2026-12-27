@@ -102,6 +102,24 @@ describe('WinQuotePage (spec 0006)', () => {
     expect(bodies(fetchMock, WIN)).toEqual(bodies(fetchMock, PREVIEW));
   });
 
+  it.each([
+    ['503: Kaydet düğmesinde', () => problem(503, 'urn:scorecard:unavailable'), () => submit()],
+    ['409: uyarıda', () => problem(409, 'urn:scorecard:quotes:stale'), () => screen.getByRole('alert')],
+  ])('kapalı düğme odağı bırakır; yanıttan sonra odak %s (AC-18)', async (_, answer, target) => {
+    const user = userEvent.setup();
+    const slow = deferred<Response>();
+    show({ [WIN]: () => slow.promise });
+    await screen.findByRole('button', { name: SUBMIT });
+    await planShown();
+    submit().focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(document.body).toHaveFocus());
+
+    slow.resolve(answer());
+    await screen.findByRole('alert');
+    await waitFor(() => expect(target()).toHaveFocus());
+  });
+
   it('kaydediliyor: düğme kapalı', async () => {
     const user = userEvent.setup();
     show({ [WIN]: () => deferred<Response>().promise });
@@ -178,8 +196,10 @@ describe('WinQuotePage (spec 0006)', () => {
     expect(planRows()).toEqual(['Toplam—']);
 
     setCount('4');
+    submit().focus();
     fireEvent.click(submit());
     expect(await screen.findByRole('alert')).toHaveTextContent('Teklif bu arada değişti.');
+    expect(screen.getByRole('alert')).toHaveFocus(); // the button was never disabled here
     expect(callsTo(fetchMock, WIN)).toHaveLength(0);
   });
 

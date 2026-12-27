@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Errors, SaveAnswer } from '../api';
 import { AppLink } from '../AppLink';
 import { useAuth } from '../auth/AuthProvider';
-import { FOCUS_LOST, jobPath, navigate, quotePath, QUOTES_PATH, takeFocusLost } from '../navigation';
+import { FOCUS_LOST, focusIfLost, jobPath, navigate, quotePath, QUOTES_PATH, takeFocusLost } from '../navigation';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
 import { t } from '../strings.tr';
 import { formatAmount, formatDay } from './amount';
-import { ConflictAlert, useFocusOnError, useSave } from './formParts';
+import { ConflictAlert, useFocusAfterSave, useFocusOnError, useSave } from './formParts';
 import { DistributionFields, fromMonth, newPlan, PlanTable, toPlanInput, withoutEmptyFields, type PlanDraft } from './PlanEditor';
 import { fetchQuote, previewWin, winQuote, type JobRef, type PlanPreview, type QuoteDetail } from './quotesApi';
 
@@ -70,6 +70,7 @@ function WinForm({ quote, plan, rereading, onPlanChange, onAnswer }: WinFormProp
     else if (answer.kind === 'invalid') refuse(answer.errors);
     else onAnswer(answer);
   });
+  const submitRef = useFocusAfterSave(pending);
 
   const preview = (byPress: boolean) => {
     const mine = ++latestRef.current;
@@ -149,7 +150,7 @@ function WinForm({ quote, plan, rereading, onPlanChange, onAnswer }: WinFormProp
         <DistributionFields draft={plan} preview={shown?.preview ?? null} errors={errors} onChange={change} />
         <p className="hint">{t.win.final}</p>
         <div className="button-row">
-          <button type="submit" className="primary-button" disabled={pending || rereading}>
+          <button ref={submitRef} type="submit" className="primary-button" disabled={pending || rereading}>
             {pending ? t.quotes.saving : t.win.submit}
           </button>
           <AppLink className="secondary-button" to={quotePath(quote.id)} movesFocus>
@@ -220,7 +221,7 @@ export function WinQuotePage({ id }: { id: string }) {
   useEffect(() => {
     const formGone = formShownRef.current && state.kind !== 'ready';
     formShownRef.current = state.kind === 'ready';
-    if (formGone && document.activeElement === document.body) (noticeRef.current ?? headingRef.current)?.focus();
+    if (formGone) focusIfLost(noticeRef.current ?? headingRef.current);
   }, [state.kind]);
 
   const reload = () => {

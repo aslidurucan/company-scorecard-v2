@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppLink } from '../AppLink';
 import { useAuth } from '../auth/AuthProvider';
-import { jobPath } from '../navigation';
+import { focusIfLost, jobPath } from '../navigation';
 import { formatAmount } from '../quotes/amount';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
@@ -69,6 +69,12 @@ export function JobsPage() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
   const mountedRef = useRef(true);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const retriedRef = useRef(false);
+  const tableRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  /** The first row "Daha fazla göster" was asked to bring. */
+  const nextRowRef = useRef<number | null>(null);
 
   const load = useCallback(() => {
     let active = true;
@@ -86,6 +92,21 @@ export function JobsPage() {
   }, [client]);
 
   useEffect(() => load(), [load]);
+
+  // "Tekrar dene" went away with the error, and "yetki yok" has its own heading (AC-18).
+  useEffect(() => {
+    if (state.kind === 'loading') return;
+    if (retriedRef.current) focusIfLost(headingRef.current);
+    retriedRef.current = false;
+  }, [state.kind]);
+
+  // "Daha fazla göster" is disabled while it runs and goes away on the last page: on to the first new row.
+  useEffect(() => {
+    if (more === 'loading' || nextRowRef.current === null) return;
+    focusIfLost(more === 'failed' ? moreRef.current : tableRef.current?.querySelectorAll<HTMLElement>('.row-link')[nextRowRef.current]);
+    nextRowRef.current = null;
+  }, [more]);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -96,7 +117,7 @@ export function JobsPage() {
   if (state.kind === 'forbidden') {
     return (
       <AppShell title={t.jobs.pageTitle}>
-        <ForbiddenNotice />
+        <ForbiddenNotice headingRef={headingRef} />
       </AppShell>
     );
   }
@@ -105,6 +126,7 @@ export function JobsPage() {
 
   const showMore = () => {
     if (!list?.next || more === 'loading') return;
+    nextRowRef.current = list.items.length;
     setMore('loading');
     fetchJobs(client, list.next).then(
       (answer) => {
@@ -120,7 +142,9 @@ export function JobsPage() {
   return (
     <AppShell title={t.jobs.pageTitle}>
       <div className="page-heading">
-        <h1>{t.jobs.heading}</h1>
+        <h1 ref={headingRef} tabIndex={-1}>
+          {t.jobs.heading}
+        </h1>
         <p className="muted">{t.jobs.vatNote}</p>
       </div>
       {state.kind === 'error' && (
@@ -131,6 +155,8 @@ export function JobsPage() {
             type="button"
             className="primary-button"
             onClick={() => {
+              retriedRef.current = true;
+              headingRef.current?.focus();
               setState({ kind: 'loading' });
               load();
             }}
@@ -147,7 +173,7 @@ export function JobsPage() {
       )}
       {state.kind !== 'error' && list?.count !== 0 && (
         <div className="split-list">
-          <div className="table-box" aria-busy={list === null}>
+          <div ref={tableRef} className="table-box" aria-busy={list === null}>
             {list === null && (
               <p role="status" className="visually-hidden">
                 {t.jobs.loading}
@@ -156,7 +182,7 @@ export function JobsPage() {
             <JobsTable rows={list?.items ?? null} caption={list ? t.jobs.caption(list.count) : t.jobs.loading} />
           </div>
           {list?.next && (
-            <button type="button" className="secondary-button" disabled={more === 'loading'} onClick={showMore}>
+            <button ref={moreRef} type="button" className="secondary-button" disabled={more === 'loading'} onClick={showMore}>
               {more === 'loading' ? t.jobs.loadingMore : t.jobs.showMore}
             </button>
           )}

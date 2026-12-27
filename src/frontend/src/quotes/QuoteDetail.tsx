@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppLink } from '../AppLink';
 import { useAuth } from '../auth/AuthProvider';
-import { editQuotePath, jobPath, takeFocusLost, winQuotePath } from '../navigation';
+import { editQuotePath, focusIfLost, jobPath, takeFocusLost, winQuotePath } from '../navigation';
 import { t } from '../strings.tr';
 import { formatAmount, formatDay } from './amount';
 import { ConflictAlert, useSave } from './formParts';
@@ -27,6 +27,8 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
   const [conflict, setConflict] = useState(false);
   const [refused, setRefused] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  /** What was on the screen may have held the focus: the quote or a pressed "Tekrar dene". */
+  const replacedRef = useRef(false);
 
   const load = useCallback(() => {
     let active = true;
@@ -48,7 +50,14 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
 
   // Opened by saving the form or by "Geri dön": the focus goes to the quote, unless the user has already moved it elsewhere.
   useEffect(() => {
-    if (state.kind === 'ready' && takeFocusLost() && document.activeElement === document.body) headingRef.current?.focus();
+    if (state.kind === 'ready' && takeFocusLost()) focusIfLost(headingRef.current);
+  }, [state.kind]);
+
+  // An answer put another screen in the place of the one that was used (spec 0006, AC-18).
+  useEffect(() => {
+    if (state.kind === 'loading') return;
+    if (replacedRef.current) focusIfLost(headingRef.current);
+    replacedRef.current = state.kind === 'ready';
   }, [state.kind]);
 
   const reload = () => {
@@ -86,12 +95,13 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
   if (state.kind === 'error') {
     return (
       <div role="alert" className="error-box">
-        <p className="error-title">{t.quotes.detailErrorTitle}</p>
+        <p ref={headingRef} tabIndex={-1} className="error-title">{t.quotes.detailErrorTitle}</p>
         <p className="muted">{t.quotes.errorBody}</p>
         <button
           type="button"
           className="primary-button"
           onClick={() => {
+            replacedRef.current = true;
             setState({ kind: 'loading' });
             load();
           }}
@@ -105,7 +115,9 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
   if (state.kind === 'not-found') {
     return (
       <section className="notice-box">
-        <h2>{t.quotes.notFoundTitle}</h2>
+        <h2 ref={headingRef} tabIndex={-1}>
+          {t.quotes.notFoundTitle}
+        </h2>
         <p className="notice-body">{t.quotes.notFoundBody}</p>
       </section>
     );

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Errors } from '../api';
 import { useAuth } from '../auth/AuthProvider';
 import { t } from '../strings.tr';
-import { Field, NoteField, useFocusOnError, useSave } from './formParts';
+import { Field, NoteField, useFocusAfterSave, useFocusOnError, useSave } from './formParts';
 import { abandonQuote, LOSS_REASONS, loseQuote, type QuoteDetail, type SaveAnswer } from './quotesApi';
 
 interface OutcomeFormProps {
@@ -29,6 +29,7 @@ export function OutcomeForm({ quote: latest, outcome, onAnswer, onSaved, onCance
     (answer: SaveAnswer) => (answer.kind === 'invalid' ? setErrors(answer.errors) : onAnswer(answer)),
     onSaved,
   );
+  const submitRef = useFocusAfterSave(pending);
   const texts = t.quotes.outcome;
 
   useEffect(() => headingRef.current?.focus(), []);
@@ -72,7 +73,7 @@ export function OutcomeForm({ quote: latest, outcome, onAnswer, onSaved, onCance
         <NoteField label={texts.note} rows={3} value={note} onChange={setNote} error={errors.note && texts.noteError} />
         <p className="hint">{texts.final}</p>
         <div className="button-row">
-          <button type="submit" className="primary-button" disabled={pending}>
+          <button ref={submitRef} type="submit" className="primary-button" disabled={pending}>
             {pending ? t.quotes.saving : texts[outcome].submit}
           </button>
           <button type="button" className="secondary-button" disabled={pending} onClick={onCancel}>

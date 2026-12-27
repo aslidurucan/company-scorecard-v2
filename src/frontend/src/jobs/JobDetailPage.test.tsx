@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { deferred, json, problem, renderWithAuth, type Route } from '../test/auth';
@@ -58,6 +58,7 @@ describe('JobDetailPage (spec 0006)', () => {
     slow.resolve(problem(500, 'x'));
     expect(await screen.findByRole('alert')).toHaveTextContent('İş yüklenemedi');
     await user.click(screen.getByRole('button', { name: 'Tekrar dene' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'İŞ-003 · Kontrol Paneli Yenileme' })).toBeInTheDocument();
+    const heading = await screen.findByRole('heading', { level: 1, name: 'İŞ-003 · Kontrol Paneli Yenileme' });
+    await waitFor(() => expect(heading).toHaveFocus());
   });
 });

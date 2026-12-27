@@ -137,6 +137,7 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [filter, setFilter] = useState(NO_FILTER);
   const [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const statusRef = useRef<HTMLSelectElement>(null);
   const requestRef = useRef({ latest: 0 }); // only the newest request's answer counts
 
   const load = useCallback(
@@ -176,6 +177,12 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
   const showStatus = (status: string) => {
     const period = isClosedView(filter.status) ? filter.period : (loaded?.list.quarters[0] ?? null);
     show({ ...filter, status, period: isClosedView(status) ? period : '' });
+  };
+
+  /** The buttons beside "no rows" go away with them: the focus goes to the filter they changed (AC-18). */
+  const fromEmptyList = (change: () => void) => {
+    statusRef.current?.focus();
+    change();
   };
 
   const showMore = () => {
@@ -254,7 +261,7 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
         <div className="filters">
           <label className="form-field">
             <span className="form-label">{t.quotes.filters.status}</span>
-            <select className="field" value={filter.status} onChange={(event) => showStatus(event.target.value)}>
+            <select ref={statusRef} className="field" value={filter.status} onChange={(event) => showStatus(event.target.value)}>
               <option value="">{t.quotes.filters.allStatuses}</option>
               {OPEN_STATUSES.map((status) => (
                 <option key={status} value={status}>
@@ -311,14 +318,14 @@ export function QuotesPage({ selectedId }: { selectedId: string | null }) {
                 {rows?.length === 0 && noneOpen ? (
                   <p className="no-match">
                     {t.quotes.noneOpen}{' '}
-                    <button type="button" className="link-button" onClick={() => showStatus(ALL_CLOSED)}>
+                    <button type="button" className="link-button" onClick={() => fromEmptyList(() => showStatus(ALL_CLOSED))}>
                       {t.quotes.showClosed}
                     </button>
                   </p>
                 ) : rows?.length === 0 && filtered ? (
                   <p className="no-match">
                     {t.quotes.noMatch}{' '}
-                    <button type="button" className="link-button" onClick={() => show(NO_FILTER)}>
+                    <button type="button" className="link-button" onClick={() => fromEmptyList(() => show(NO_FILTER))}>
                       {t.quotes.clearFilter}
                     </button>
                   </p>

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { json, problem, renderWithAuth, type Route } from '../test/auth';
@@ -32,10 +32,12 @@ describe('JobsPage (spec 0006)', () => {
     await user.click(await screen.findByRole('button', { name: 'Daha fazla göster' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Sonraki işler yüklenemedi.');
     expect(screen.getAllByRole('row')).toHaveLength(3);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Daha fazla göster' })).toHaveFocus());
     await user.click(screen.getByRole('button', { name: 'Daha fazla göster' }));
     expect(await screen.findByRole('link', { name: hat.title })).toBeInTheDocument();
     expect(screen.getAllByRole('row')).toHaveLength(4);
     expect(screen.queryByRole('button', { name: 'Daha fazla göster' })).toBeNull();
+    await waitFor(() => expect(screen.getByRole('link', { name: hat.title })).toHaveFocus()); // the first new row (AC-18)
   });
 
   it('yükleniyor (AC-17)', async () => {
@@ -61,6 +63,7 @@ describe('JobsPage (spec 0006)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('İşler yüklenemedi');
     await user.click(screen.getByRole('button', { name: 'Tekrar dene' }));
     expect(await screen.findByRole('link', { name: panel.title })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
   it('403 → yetki yok (AC-17)', async () => {

@@ -93,6 +93,7 @@ describe('sonuçlananlar ve kazanma oranı (spec 0006)', () => {
     await user.click(screen.getByRole('button', { name: 'Sonuçlananları göster' }));
     expect(await screen.findByRole('link', { name: wonRow.title })).toBeInTheDocument();
     expect(screen.getByLabelText('Durum')).toHaveDisplayValue('Sonuçlananlar');
+    expect(screen.getByLabelText('Durum')).toHaveFocus(); // the button went away (AC-18)
   });
 
   it('kazanma oranı sunucudan gelir, filtre değiştirmez (AC-13)', async () => {

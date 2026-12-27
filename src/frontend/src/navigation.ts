@@ -34,6 +34,11 @@ export function takeFocusLost(): boolean {
   return true;
 }
 
+/** Gives the focus a place after what held it was disabled or went away; a focus the user has moved elsewhere stays. */
+export function focusIfLost(element: HTMLElement | null | undefined): void {
+  if (document.activeElement === document.body) element?.focus();
+}
+
 /** A new history entry, no full page load. */
 export function navigate(path: string, state: typeof FOCUS_LOST | null = null): void {
   if (window.location.pathname === path) return;
