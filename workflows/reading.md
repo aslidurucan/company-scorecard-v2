@@ -67,10 +67,10 @@ Bayt; "önce", 2026-12-27'de (`5b18abd`) aynı dosyaların tamamı. `tools/proce
 
 | Segment | Önce | Sonra |
 |---|---|---|
-| ANALYZE | 41658 | 33673 |
-| PLAN | 62720 | 51971 |
-| BUILD | 36402 | 34600 |
-| REVIEW | 46515 | 41382 |
-| VERIFY | 18064 | 15116 |
+| ANALYZE | 41658 | 33914 |
+| PLAN | 62720 | 52212 |
+| BUILD | 36402 | 34904 |
+| REVIEW | 46515 | 41770 |
+| VERIFY | 18064 | 15357 |
 
 Zinciri yürüten oturum (`/new-feature`) bunlara ek olarak `workflows/segments.md` dosyasının "The chainer" bölümünü okur.

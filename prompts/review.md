@@ -8,7 +8,8 @@ shown for this exact commit (the plan's ## Build evidence, or a CI run whose SHA
 cited, not re-run (docs/testing.md, Two speeds, rule 6); so is a RESIDUE line there for HEAD. Review may start while CI's full run for the pushed
 commit is still going — say so in the report; triage waits for that run.
 Start the report with: Review round <n> · fix rounds so far: <k> — k is the highest fix-<k> in
-the branch's commit messages (0 if none). Real findings after fix round 3 → say first:
+the branch's commit messages (0 if none) — and name the reviewed commit (SHA): later commits are not
+covered and come back for review before triage (workflows/segments.md, Joined waits). Real findings after fix round 3 → say first:
 "R-06: a fourth fix round needs the root-cause analysis first".
 
 Review this change set against specs/active/<NNNN>-<name>.md and its approved plan

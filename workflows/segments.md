@@ -49,7 +49,9 @@ the review report. The next role starts a **new session** and reads them.
 push, CI's full run and the independent review — and is reported once: when all of it is in, one
 message with every result, none dropped in the summary, and one decision. Said at once, never held
 back: a red CI run, a Critical finding, something only the human can do. TRIAGE still waits for CI's
-full green. Starting together is the chainer's: a segment run alone stops at its handoff, as always.
+full green. A review covers the commit it read: every BUILD commit pushed after the review started
+goes to the independent reviewer before TRIAGE, its result in the same one message — a fix for a red
+CI run too, also when the review itself was clean. Starting together is the chainer's: a segment run alone stops at its handoff, as always.
 
 The CHANGE lane of `change-request.md` runs these same segments with `specs/TEMPLATE-mini.md`
 as the spec (Source mandatory, changed + preserved criteria); entry checks and gates are identical.
