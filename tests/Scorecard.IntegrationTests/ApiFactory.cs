@@ -61,7 +61,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Task.WhenAll(Postgres.StartAsync(), Redis.StartAsync());
     }
 
-    /// <summary>Before each test: empty Redis, no quotes or customers, clock back to <see cref="Now"/>.</summary>
+    /// <summary>Before each test: empty Redis, no jobs, quotes or customers, clock back to <see cref="Now"/>.</summary>
     public async Task ResetAsync()
     {
         _ = Server; // the API is up and seeded
@@ -80,7 +80,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await using var connection = new Npgsql.NpgsqlConnection(PostgresConnectionString + ";Pooling=false");
         await connection.OpenAsync();
         await using var command = new Npgsql.NpgsqlCommand(
-            "SET session_replication_role = replica; DELETE FROM quote_revisions; DELETE FROM quotes; DELETE FROM customers;", connection);
+            "SET session_replication_role = replica; DELETE FROM revenue_lines; DELETE FROM jobs; DELETE FROM quote_revisions; DELETE FROM quotes; DELETE FROM customers;", connection);
         await command.ExecuteNonQueryAsync();
     }
 

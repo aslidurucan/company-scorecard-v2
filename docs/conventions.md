@@ -56,7 +56,7 @@ Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnı
   `float`/`double` para için yasaktır. API para tutarını **string** olarak taşır (`"1840000.00"`). Önyüz
   parayla aritmetik yapmaz, yalnız biçimlendirir (bin ayracı, varsayılan kuruşsuz gösterim).
 - Yuvarlama: `MidpointRounding.ToEven` yerine açıkça `AwayFromZero`, 2 basamak; dağıtım farkı son satıra (BR-9).
-- **Dönem:** `Period` değer tipi, `YYYY-MM`. **Tarih:** `DateOnly`. **Zaman damgası:** UTC, `timestamptz`.
+- **Dönem:** `Period` değer tipi, `YYYY-MM`; veritabanında ayın ilk günü (`date`, `CHECK` ile). **Tarih:** `DateOnly`. **Zaman damgası:** UTC, `timestamptz`.
 - **Saat:** yalnız `TimeProvider`'dan okunur. "Bugün" ve gecikme hesabı kurumun saat diliminde yapılır
   (varsayılan `Europe/Istanbul`).
 - **Kimlik:** birincil anahtar UUIDv7. İnsan okur kimlikler (`TKF-YYYY-NNN`, `İŞ-NNN`) kurum başına
@@ -81,6 +81,8 @@ Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnı
 - Sıra numarası ve tekil unvan satır kilidiyle değil tekil dizinle korunur: komut `IUnitOfWork.ExecuteWithRetryAsync` içinde çalışır, çakışmada iş temiz bir izleyiciyle baştan koşar. İş, dışarıda okunmuş bir varlığı kullanırsa ya da kendisi yan etki üretirse yeniden deneme onu bozar — from spec 0004, 2026-12-26
 - Teklifi değiştiren her komut önce `quotes` satırını `SaveAsync` ile kaydeder, revizyona ondan sonra dokunur. İkisi tek kayda girerse EF revizyonu önce yazabilir; yarışan istek 409 yerine başka bir hata alır (plan 0004, A-1) — from spec 0004, 2026-12-26
 - `const` ile modüller arası bağımlılık derlemede değere dönüşür, mimari testi görmez; paylaşılan sınır `Contracts` altında durur (ör. `CustomerTitles.MaxLength`) — from spec 0004, 2026-12-26
+- Her tekil dizinin çakışması aynı anlama gelmez: sıra numarası (`JobNumberIndex`) yeniden denenir, teklif başına tek iş (`JobQuoteIndex`) yeniden denenmez ve 409 olur. Yeni bir tekil dizin eklenince anlamı `ScorecardDbContext`'te seçilir — from spec 0006, 2026-12-27
+- `QuoteStatuses.Open` ve `Closed` listeleri açık hattın tanımıdır: teklif sayan ya da toplayan her sorgu durumu süzer, yoksa kapanan teklif açık toplama girer — from spec 0006, 2026-12-27
 
 ## Enforced by tooling
 Spec 0001 (walking skeleton) ile etkin; `./scripts/check --fast` hepsini koşar:

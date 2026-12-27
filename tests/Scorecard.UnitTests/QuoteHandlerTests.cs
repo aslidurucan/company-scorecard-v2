@@ -4,6 +4,7 @@ using Scorecard.Application.Common;
 using Scorecard.Application.Customers.Contracts;
 using Scorecard.Application.Identity.Contracts;
 using Scorecard.Application.Quotes;
+using Scorecard.Application.Quotes.Contracts;
 using Scorecard.Domain.Common;
 using Scorecard.Domain.Identity;
 using Scorecard.Domain.Quotes;
@@ -172,7 +173,15 @@ public class QuoteHandlerTests
 
         Task<PipelineTotal> IQuoteStore.TotalAsync(QuoteAccess access, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        Task<IReadOnlyList<CurrentQuote>> IQuoteStore.ListClosedAsync(QuoteAccess access, QuoteFilter filter, ClosedQuoteCursor? before, int take, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        Task<QuoteOutcomes> IQuoteStore.OutcomesAsync(QuoteAccess access, DateTimeOffset from, DateTimeOffset before, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        Task<bool> IQuoteStore.AnyAsync(QuoteAccess access, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         Task<IReadOnlyList<Guid>> IQuoteStore.OwnerIdsAsync(QuoteAccess access, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        Task<IReadOnlyDictionary<Guid, QuoteReference>> IQuoteStore.ReferencesAsync(IReadOnlyCollection<Guid> ids, QuoteAccess access, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         Task<CustomerRef?> ICustomerCatalog.FindAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult<CustomerRef?>(null);
 

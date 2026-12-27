@@ -1,10 +1,11 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { navigate } from './navigation';
 import { callsTo, deferred, json, problem, profileOf, renderWithAuth, signedIn, unauthorized } from './test/auth';
-import { draftDetail, listOf, quoteRoutes, rows, vega, vegaDetail } from './test/quotes';
+import { jobsOf, panel, panelDetail } from './test/jobs';
+import { draftDetail, listOf, quoteRoutes, rows, sentToClose, twoMonths, vega, vegaDetail } from './test/quotes';
 
 const scorecard = () => json(200, { period: '2026 Q4', hasData: false, organizationName: 'Boreas Mühendislik' });
 
@@ -126,6 +127,81 @@ describe('App', () => {
       expect(await screen.findByRole('region', { name: 'Teklif ayrıntısı' })).toHaveTextContent('TKF-2026-046 · R0');
       expect(window.location.pathname).toBe('/teklifler/q-46');
       expect(await screen.findByRole('link', { name: 'Saha Veri Toplama' })).toHaveAttribute('aria-current', 'true');
+    });
+  });
+
+  describe('işler ve kazanma (spec 0006)', () => {
+    for (const [role, path] of [
+      ['Finans', '/teklifler/q-41/kazan'],
+      ['Görüntüleyici', '/teklifler/q-41/kazan'],
+      ['Görüntüleyici', '/isler'],
+      ['Görüntüleyici', '/isler/j-3'],
+    ] as const) {
+      it(`${role} ${path} açamaz → yetki yok, istek gitmez (AC-11)`, async () => {
+        window.history.replaceState(null, '', path);
+        const { fetchMock } = renderWithAuth(<App />, { routes: { '/api/auth/refresh': () => signedIn('access-1', profileOf(role)) } });
+
+        expect(await screen.findByRole('heading', { level: 1, name: 'Bu sayfayı görme yetkiniz yok' })).toBeInTheDocument();
+        expect(fetchMock.mock.calls.some(([input]) => /^\/api\/(quotes|jobs)/.test(String(input)))).toBe(false);
+      });
+    }
+
+    it('menü → işler → ayrıntı → kaynak teklif adresi (AC-16)', async () => {
+      const user = userEvent.setup();
+      renderWithAuth(<App />, {
+        routes: { '/api/scorecard': scorecard, '/api/jobs': () => json(200, jobsOf([panel])), '/api/jobs/j-3': () => json(200, panelDetail) },
+      });
+      await user.click(await screen.findByRole('link', { name: 'İşler ve Gelir' }));
+      expect(screen.getByRole('link', { name: 'İşler ve Gelir' })).toHaveAttribute('aria-current', 'page');
+      await user.click(await screen.findByRole('link', { name: panel.title }));
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'İŞ-003 · Kontrol Paneli Yenileme' })).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/isler/j-3');
+      expect(screen.getByRole('link', { name: 'TKF-2026-036 · R1' })).toHaveAttribute('href', '/teklifler/q-36');
+    });
+
+    it('iş adresi doğrudan açılır (AC-16)', async () => {
+      window.history.replaceState(null, '', '/isler/j-3');
+      renderWithAuth(<App />, { routes: { '/api/jobs/j-3': () => json(200, panelDetail) } });
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'İŞ-003 · Kontrol Paneli Yenileme' })).toBeInTheDocument();
+    });
+
+    it('klavyeyle kazanma sayfasına gidip dönünce odak kaybolmaz (AC-18)', async () => {
+      window.history.replaceState(null, '', '/teklifler/q-41');
+      const user = userEvent.setup();
+      renderWithAuth(<App />, {
+        routes: { ...quoteRoutes(), '/api/quotes/q-41': () => json(200, sentToClose), '/api/quotes/q-41/win/preview': () => json(200, twoMonths) },
+      });
+      (await screen.findByRole('link', { name: 'Kazanıldı' })).focus();
+      await user.keyboard('{Enter}');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Teklif kazanıldı: işi aç' })).toHaveFocus();
+
+      (await screen.findByRole('link', { name: 'Geri dön' })).focus();
+      await user.keyboard('{Enter}');
+      const title = await screen.findByRole('heading', { level: 2, name: sentToClose.title });
+      await waitFor(() => expect(title).toHaveFocus());
+    });
+
+    it('teklif → Kazanıldı → plan → açılan iş; odak işin başlığında (AC-3)', async () => {
+      window.history.replaceState(null, '', '/teklifler/q-41');
+      const user = userEvent.setup();
+      renderWithAuth(<App />, {
+        routes: {
+          ...quoteRoutes(),
+          '/api/quotes/q-41': () => json(200, sentToClose),
+          '/api/quotes/q-41/win/preview': () => json(200, twoMonths),
+          '/api/quotes/q-41/win': () => json(200, { id: 'q-41', number: 'TKF-2026-041', version: 7, job: { id: 'j-3', number: 'İŞ-003' } }),
+          '/api/jobs/j-3': () => json(200, panelDetail),
+        },
+      });
+      await user.click(await screen.findByRole('link', { name: 'Kazanıldı' }));
+      expect(window.location.pathname).toBe('/teklifler/q-41/kazan');
+      await screen.findByText('Ocak 2027', { selector: 'td' }, { timeout: 4_000 }); // the preview waits 300 ms first
+      await user.click(screen.getByRole('button', { name: 'Kazanıldı olarak kapat ve işi aç' }));
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'İŞ-003 · Kontrol Paneli Yenileme' })).toHaveFocus();
+      expect(window.location.pathname).toBe('/isler/j-3');
     });
   });
 

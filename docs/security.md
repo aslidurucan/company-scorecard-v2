@@ -72,6 +72,9 @@
   kayıt kuralı uygular (spec 0004): `Scorecard.Application.Quotes.QuoteAccess`. `IQuoteStore`'un her okuma yöntemi onu
   zorunlu parametre alır; Sahip ve Finans dışındaki her rol yalnız kendi tekliflerini görür (fail closed). Sorumlu
   listesi de oradan gelir: Satış başka kullanıcının adını almaz.
+  Sonuçlandırma da `quotes.write` ister. İşi açmak kazanmanın sonucudur, ayrı izni yoktur (spec 0006). `jobs.read` olan her rol
+  kurumun bütün işlerini görür; işin sorumlu adı ve kaynak teklifi ise yalnız o teklifi görebilen oturuma döner (`IQuoteReferences`,
+  kuralı `QuoteAccess`'ten alır). Satış'a başkasının işinde ikisi de boş gelir.
   Rol değişikliği oturumun bir sonraki tazelenmesinde, en geç 15 dakikada etkili olur (spec 0003, Req 8).
 - **Public teklif bağlantısı (hassas alan):** en az 128-bit kriptografik rastgele token; veritabanında
   yalnız SHA-256 özeti saklanır. Token tek teklife bağlıdır ve süreyle sınırlıdır (varsayılan 21 gün).

@@ -8,6 +8,9 @@ export const QUOTES_PATH = '/teklifler';
 export const NEW_QUOTE_PATH = '/teklifler/yeni';
 export const quotePath = (id: string) => `${QUOTES_PATH}/${encodeURIComponent(id)}`;
 export const editQuotePath = (id: string) => `${quotePath(id)}/duzenle`;
+export const winQuotePath = (id: string) => `${quotePath(id)}/kazan`;
+export const JOBS_PATH = '/isler';
+export const jobPath = (id: string) => `${JOBS_PATH}/${encodeURIComponent(id)}`;
 
 function subscribeToHistory(onChange: () => void) {
   window.addEventListener('popstate', onChange);
@@ -21,18 +24,23 @@ export function usePath(): string {
   return useSyncExternalStore(subscribeToHistory, currentPath);
 }
 
-/** The history entry of a page opened by saving a form: the button that had the focus is gone. */
-export const AFTER_SAVE = 'after-save';
+/** The history entry of a page opened by a button or link that is gone with its page: the new page takes the focus. */
+export const FOCUS_LOST = 'focus-lost';
 
-/** True once for a page opened by a save; a reload or the back button does not repeat it. */
-export function takeAfterSave(): boolean {
-  if (window.history.state !== AFTER_SAVE) return false;
+/** True once for a page opened that way; a reload or the back button does not repeat it. */
+export function takeFocusLost(): boolean {
+  if (window.history.state !== FOCUS_LOST) return false;
   window.history.replaceState(null, '');
   return true;
 }
 
+/** Gives the focus a place after what held it was disabled or went away; a focus the user has moved elsewhere stays. */
+export function focusIfLost(element: HTMLElement | null | undefined): void {
+  if (document.activeElement === document.body) element?.focus();
+}
+
 /** A new history entry, no full page load. */
-export function navigate(path: string, state: typeof AFTER_SAVE | null = null): void {
+export function navigate(path: string, state: typeof FOCUS_LOST | null = null): void {
   if (window.location.pathname === path) return;
   window.history.pushState(state, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));

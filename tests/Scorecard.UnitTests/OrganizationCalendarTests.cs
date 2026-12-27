@@ -19,6 +19,21 @@ public class OrganizationCalendarTests
         new OrganizationCalendar(new FakeTimeProvider(Midnight)).Today.ShouldBe(new DateOnly(2026, 12, 21));
     }
 
+    /// <summary>Spec 0006, AC-7 and AC-12: the month and the quarter turn with Istanbul's day as well.</summary>
+    [Fact]
+    public void MonthAndQuarter_TurnAtIstanbulMidnight()
+    {
+        var newYear = new DateTimeOffset(2026, 12, 31, 21, 0, 0, TimeSpan.Zero);
+        var before = new OrganizationCalendar(new FakeTimeProvider(newYear.AddTicks(-1)));
+        var after = new OrganizationCalendar(new FakeTimeProvider(newYear));
+
+        (before.ThisMonth, before.ThisQuarter).ShouldBe((new Period(2026, 12), new Quarter(2026, 4)));
+        (after.ThisMonth, after.ThisQuarter).ShouldBe((new Period(2027, 1), new Quarter(2027, 1)));
+        OrganizationCalendar.EndOf(before.ThisQuarter).ShouldBe(newYear);
+        OrganizationCalendar.StartOf(after.ThisQuarter).ShouldBe(newYear);
+        OrganizationCalendar.StartOf(after.ThisQuarter).Offset.ShouldBe(TimeSpan.Zero); // the database takes UTC only
+    }
+
     [Fact]
     public void Age_CountsCalendarDaysSinceOpening()
     {

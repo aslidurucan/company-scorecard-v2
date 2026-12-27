@@ -30,6 +30,15 @@ public static class FieldReason
     public const string OutOfRange = "out-of-range";
     public const string Past = "past";
     public const string Unknown = "unknown";
+
+    /// <summary>The amount cannot be split that many times: some installment, usually the last, would be below 0,01.</summary>
+    public const string TooSmall = "too-small";
+    public const string TooMany = "too-many";
+    public const string Duplicate = "duplicate";
+
+    /// <summary>The plan's lines add up to less, or more, than the contract amount.</summary>
+    public const string Short = "short";
+    public const string Over = "over";
 }
 
 /// <summary>Collects every refused field, so the user sees all of them at once.</summary>

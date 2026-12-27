@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppLink } from '../AppLink';
 import { useAuth } from '../auth/AuthProvider';
-import { editQuotePath, takeAfterSave } from '../navigation';
+import { editQuotePath, focusIfLost, jobPath, takeFocusLost, winQuotePath } from '../navigation';
 import { t } from '../strings.tr';
 import { formatAmount, formatDay } from './amount';
 import { ConflictAlert, useSave } from './formParts';
+import { OutcomeForm } from './OutcomeForm';
 import { fetchQuote, sendQuote, type QuoteDetail as Quote, type SaveAnswer } from './quotesApi';
 import { RevisionForm } from './RevisionForm';
 
@@ -16,16 +17,18 @@ interface QuoteDetailProps {
   onChanged: () => void;
 }
 
-/** The chosen quote beside the list: fields, what can be done now, every revision (spec 0004, Req 10). */
+/** The chosen quote beside the list: fields, what can be done now, every revision (spec 0004, Req 10; closing: spec 0006). */
 export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
   const { client } = useAuth();
   const [state, setState] = useState<State>({ kind: 'loading' });
   /** The quote on the screen is being read again: nothing may be changed from the old one (Req 11). */
   const [rereading, setRereading] = useState(false);
-  const [revising, setRevising] = useState(false);
+  const [form, setForm] = useState<'revise' | 'lose' | 'abandon' | null>(null);
   const [conflict, setConflict] = useState(false);
   const [refused, setRefused] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  /** What was on the screen may have held the focus: the quote or a pressed "Tekrar dene". */
+  const replacedRef = useRef(false);
 
   const load = useCallback(() => {
     let active = true;
@@ -45,15 +48,22 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
 
   useEffect(() => load(), [load]);
 
-  // Opened by saving the form: the focus goes to the quote, unless the user has already moved it elsewhere.
+  // Opened by saving the form or by "Geri dön": the focus goes to the quote, unless the user has already moved it elsewhere.
   useEffect(() => {
-    if (state.kind === 'ready' && takeAfterSave() && document.activeElement === document.body) headingRef.current?.focus();
+    if (state.kind === 'ready' && takeFocusLost()) focusIfLost(headingRef.current);
+  }, [state.kind]);
+
+  // An answer put another screen in the place of the one that was used (spec 0006, AC-18).
+  useEffect(() => {
+    if (state.kind === 'loading') return;
+    if (replacedRef.current) focusIfLost(headingRef.current);
+    replacedRef.current = state.kind === 'ready';
   }, [state.kind]);
 
   const reload = () => {
     setConflict(false);
     setRefused(false);
-    setRevising(false);
+    setForm(null);
     headingRef.current?.focus(); // the button that was pressed goes away
     setRereading(true);
     load();
@@ -85,12 +95,13 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
   if (state.kind === 'error') {
     return (
       <div role="alert" className="error-box">
-        <p className="error-title">{t.quotes.detailErrorTitle}</p>
+        <p ref={headingRef} tabIndex={-1} className="error-title">{t.quotes.detailErrorTitle}</p>
         <p className="muted">{t.quotes.errorBody}</p>
         <button
           type="button"
           className="primary-button"
           onClick={() => {
+            replacedRef.current = true;
             setState({ kind: 'loading' });
             load();
           }}
@@ -104,7 +115,9 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
   if (state.kind === 'not-found') {
     return (
       <section className="notice-box">
-        <h2>{t.quotes.notFoundTitle}</h2>
+        <h2 ref={headingRef} tabIndex={-1}>
+          {t.quotes.notFoundTitle}
+        </h2>
         <p className="notice-body">{t.quotes.notFoundBody}</p>
       </section>
     );
@@ -113,6 +126,11 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
   const { quote } = state;
   const current = quote.revisions[0]!;
   const canSend = quote.actions.includes('send');
+  const canWin = quote.outcomes.includes('win');
+  const cancelForm = () => {
+    setForm(null);
+    headingRef.current?.focus();
+  };
   return (
     <>
       <section aria-label={t.quotes.detailLabel} className="panel quote-detail" aria-busy={rereading}>
@@ -134,12 +152,38 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
           <dd className="strong">{t.quotes.withoutVat(formatAmount(current.amount))}</dd>
           <dt>{t.quotes.details.status}</dt>
           <dd>{t.quotes.statusNames[quote.status]}</dd>
-          <dt>{t.quotes.details.validUntil}</dt>
-          <dd>{quote.expired ? t.quotes.expiredDay(formatDay(current.validUntil)) : formatDay(current.validUntil)}</dd>
+          {quote.closedOn ? (
+            <>
+              <dt>{t.quotes.details.closedOn}</dt>
+              <dd>{formatDay(quote.closedOn)}</dd>
+            </>
+          ) : (
+            <>
+              <dt>{t.quotes.details.validUntil}</dt>
+              <dd>{quote.expired ? t.quotes.expiredDay(formatDay(current.validUntil)) : formatDay(current.validUntil)}</dd>
+            </>
+          )}
+          {quote.lossReason && (
+            <>
+              <dt>{t.quotes.details.lossReason}</dt>
+              <dd>{t.quotes.lossReasons[quote.lossReason]}</dd>
+            </>
+          )}
+          {quote.closingNote && (
+            <>
+              <dt>{t.quotes.details.closingNote}</dt>
+              <dd className="multiline">{quote.closingNote}</dd>
+            </>
+          )}
           <dt>{t.quotes.details.owner}</dt>
           <dd>{quote.owner}</dd>
         </dl>
-        {!revising && quote.actions.length > 0 && (
+        {quote.job && (
+          <AppLink className="secondary-button" to={jobPath(quote.job.id)}>
+            {t.quotes.openJob(quote.job.number)}
+          </AppLink>
+        )}
+        {form === null && quote.actions.length > 0 && (
           <div className="button-row">
             {quote.actions.includes('edit') && (
               <AppLink className="secondary-button" to={editQuotePath(quote.id)}>
@@ -147,7 +191,7 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
               </AppLink>
             )}
             {quote.actions.includes('revise') && (
-              <button type="button" className="secondary-button" disabled={pending || rereading} onClick={() => setRevising(true)}>
+              <button type="button" className="secondary-button" disabled={pending || rereading} onClick={() => setForm('revise')}>
                 {t.quotes.revise}
               </button>
             )}
@@ -166,7 +210,7 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
             )}
           </div>
         )}
-        {!revising && canSend && <p className="hint">{t.quotes.sendHint}</p>}
+        {form === null && canSend && <p className="hint">{t.quotes.sendHint}</p>}
         {refused && (
           <p role="alert" className="form-alert">
             {quote.actions.includes('edit') ? t.quotes.expiredDraft : t.quotes.expiredRevision}
@@ -177,6 +221,29 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
             {t.quotes.sendFailed}
           </p>
         )}
+        {form === null && quote.outcomes.length > 0 && (
+          <div className="outcomes">
+            <h3 className="outcomes-title">{t.quotes.closeTitle}</h3>
+            <div className="button-row">
+              {canWin && (
+                <AppLink className="primary-link" to={winQuotePath(quote.id)} movesFocus>
+                  {t.quotes.statusNames.KAZANILDI}
+                </AppLink>
+              )}
+              {quote.outcomes.includes('lose') && (
+                <button type="button" className="secondary-button" disabled={pending || rereading} onClick={() => setForm('lose')}>
+                  {t.quotes.statusNames.KAYBEDILDI}
+                </button>
+              )}
+              {quote.outcomes.includes('abandon') && (
+                <button type="button" className="secondary-button" disabled={pending || rereading} onClick={() => setForm('abandon')}>
+                  {t.quotes.statusNames.VAZGECILDI}
+                </button>
+              )}
+            </div>
+            {quote.status === 'REVIZYONDA' && <p className="hint">{t.quotes.sendBeforeWin}</p>}
+          </div>
+        )}
       </section>
       {conflict && (
         <ConflictAlert
@@ -186,16 +253,16 @@ export function QuoteDetail({ id, onChanged }: QuoteDetailProps) {
           }}
         />
       )}
-      {revising && (
+      {form === 'revise' && (
         <RevisionForm
           quote={quote}
           onAnswer={onAnswer}
           onSaved={onChanged}
-          onCancel={() => {
-            setRevising(false);
-            headingRef.current?.focus();
-          }}
+          onCancel={cancelForm}
         />
+      )}
+      {(form === 'lose' || form === 'abandon') && (
+        <OutcomeForm quote={quote} outcome={form} onAnswer={onAnswer} onSaved={onChanged} onCancel={cancelForm} />
       )}
       <section aria-label={t.quotes.history} className="panel">
         <h3 className="history-title">{t.quotes.history}</h3>

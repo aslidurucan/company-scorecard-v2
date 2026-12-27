@@ -27,7 +27,7 @@ export function RevisionForm({ quote: latest, onAnswer, onSaved, onCancel }: Rev
   const form = useFocusOnError(errors);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const { pending, failed, run } = useSave(
-    (answer) => (answer.kind === 'invalid' ? setErrors(answer.errors) : onAnswer(answer)),
+    (answer: SaveAnswer) => (answer.kind === 'invalid' ? setErrors(answer.errors) : onAnswer(answer)),
     onSaved,
   );
 

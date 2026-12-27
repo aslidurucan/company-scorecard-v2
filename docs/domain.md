@@ -37,7 +37,8 @@ Kodda İngilizce karşılık kullanılır (`docs/conventions.md` "Naming"); sohb
 | Teklif Hattı (Pipeline) | Açık (sonuçlanmamış) tekliflerin toplamı ve listesi. | Önbelleğe alınmaz (tazelik > hız). |
 | Kazanma oranı (Win rate) | Kazanılan / (kazanılan + kaybedilen) teklif; adet ve tutar bazında. | VAZGEÇİLDİ paydaya girmez. |
 | İş (Job) | Sözleşme. `İŞ-NNN`. Kazanılan tekliften ya da doğrudan açılır. | Teklif değildir; sözleşme tutarı son revizyonun tutarıdır. |
-| Dağıtım şablonu (Allocation template) | Sözleşme tutarını aylara bölme kuralı: tek seferlik / N eşit taksit / aylık tekrarlı (bitişli, süresiz) / elle. | |
+| Sonuç (Outcome) | Teklifin kapanışı: KAZANILDI, KAYBEDİLDİ ya da VAZGEÇİLDİ. Sonuçlanma günü ve isteğe bağlı not taşır. | Geri alınamaz. |
+| Dağıtım şablonu (Allocation template) | Sözleşme tutarını aylara bölme kuralı: tek seferlik / N eşit taksit / aylık tekrarlı (bitişli, süresiz) / elle. | Kodda `Distribution`; spec 0006 tek seferlik, eşit taksit ve elleyi getirdi. |
 | Gelir Planı Satırı (RevenueLine) | İşin bir aydaki planlanan tutarı; durum BEKLİYOR veya TAHSİL EDİLDİ. | GECİKTİ durum değildir, hesaplanır (BR-11). |
 | Tahsilat (Collection) | Bir gelir satırının TAHSİL EDİLDİ işaretlenmesi: tarih, isteğe bağlı not. | Fatura değildir. |
 | Geciken tahsilat (Overdue collection) | Dönemi bitmiş, hâlâ BEKLİYOR olan satır. | Saklanan bir durum değildir. |
@@ -54,17 +55,22 @@ Kodda İngilizce karşılık kullanılır (`docs/conventions.md` "Naming"); sohb
 **Teklif**
 - **BR-1:** Teklif kimliği `TKF-YYYY-NNN` biçimindedir; NNN kurum ve yıl başına sıralıdır, boşluk bırakılabilir ama tekrar edilmez.
 - **BR-2:** Teklif durumları: TASLAK → GÖNDERİLDİ ⇄ REVİZYONDA → KAZANILDI | KAYBEDİLDİ | VAZGEÇİLDİ. Bunun dışında geçiş yoktur; üç son durum değiştirilemez.
+  - Son durumlara geçiş (spec 0006): KAZANILDI yalnız GÖNDERİLDİ'den; KAYBEDİLDİ GÖNDERİLDİ ve REVİZYONDA'dan; VAZGEÇİLDİ üç açık durumun hepsinden. REVİZYONDA teklif kazanılmaz, çünkü son sürüm müşteriye gitmemiştir.
+  - Süresi dolmuş teklif de kapatılabilir. Kapanan teklif "süresi doldu" görünmez, yaşı sayılmaz ve açık hattın toplamına girmez.
 - **BR-3:** Revizyon salt eklenir: ilk sürüm R0'dır, her revizyon numarayı bir artırır; eski sürüm silinmez ve değiştirilmez. Geçerli tutar son revizyonun tutarıdır.
   - Taslak istisnası (spec 0004): teklif TASLAK iken R0'ın alanları düzenlenebilir ve sürüm R0 kalır; ilk gönderimle R0 donar.
   - "Süresi doldu" bir durum değildir: son revizyonun geçerlilik tarihi bugünden önceyse hesaplanır, saklanmaz.
 - **BR-4:** KAYBEDİLDİ bir neden koduyla kapanır: fiyat / rakip / zamanlama / diğer. Neden kodu olmadan kayıp kapatılamaz.
 - **BR-5:** Kazanma oranı = KAZANILDI / (KAZANILDI + KAYBEDİLDİ), adet ve tutar bazında ayrı; VAZGEÇİLDİ hesaba girmez.
+  - Teklif, sonuçlandığı günün takvim çeyreğine yazılır. Oran en yakın tam yüzdeye yuvarlanır (yarım yukarı); kazanılan ve kaybedilen yoksa oran yoktur (spec 0006).
 
 **İş ve gelir planı**
 - **BR-6:** Teklif KAZANILDI olduğunda aynı işlemde bir İş açılır; sözleşme tutarı teklifin son revizyon tutarıdır ve teklif işe bağlanır. Bir teklif en çok bir işe dönüşür.
 - **BR-7:** Teklifsiz İş (doğrudan sözleşme) açılabilir; zincir varsayılandır, zorunlu değildir.
 - **BR-8:** İş durumları: AKTİF → TAMAMLANDI | İPTAL. İPTAL edilen işin BEKLİYOR satırları plandan ve projeksiyondan çıkar; TAHSİL EDİLDİ satırları gerçekleşmede kalır.
 - **BR-9:** Dağıtım şablonu gelir satırlarını üretir. Bitişli şablonlarda satır tutarlarının toplamı sözleşme tutarına tam eşittir; yuvarlama farkı son satıra eklenir. Elle düzenleme de bu toplamı korumak zorundadır.
+  - Sınırlar (spec 0006): eşit taksit 2–60, elle 1–60 satır; ilk ay bu ay ile 24 ay sonrası arasında, son ay ilk aydan en çok 59 ay sonra. Bir ay planda bir kez geçer, her satır en az 0,01'dir.
+  - Taksitler yukarı yuvarlandığında fark birikir ve son satıra pay kalmayabilir. Böyle küçük tutarlar (60 taksitte yaklaşık 18 ₺'ye kadar) o taksit sayısıyla bölünemez; istek reddedilir.
 - **BR-10:** Süresiz aylık tekrarlı sözleşmeler ve yıllara sari işler projeksiyonda en çok 12 ay ileriye uzanır.
 - **BR-11:** Gelir satırı durumları: BEKLİYOR → TAHSİL EDİLDİ. GECİKTİ saklanmaz: satır BEKLİYOR ise ve dönemi kurumun saat diliminde bitmişse GECİKTİ görünür; gecikme gün sayısı dönem sonundan itibaren sayılır.
 - **BR-12:** Kısmi tahsilatta satır ikiye bölünür: tahsil edilen tutar TAHSİL EDİLDİ, kalan tutar aynı dönemde BEKLİYOR olur. Bölünme toplamı değiştirmez ve EventLog'a yazılır.
