@@ -2,7 +2,7 @@ import { configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addMonths, formatMonth } from '../months';
-import { callsTo, json, renderWithAuth, type Route } from '../test/auth';
+import { callsTo, json, problem, renderWithAuth, type Route } from '../test/auth';
 import { bodyOf, refusedFields, sentToClose } from '../test/quotes';
 import type { PlanPreview } from './quotesApi';
 import { WinQuotePage } from './WinQuotePage';
@@ -125,6 +125,28 @@ describe('PlanEditor: elle dağıtım (spec 0006)', () => {
     expect(rows()).toBe(60);
     expect(add).toBeDisabled();
   }, 60_000);
+
+  it('ay dönünce yeniden yükleme: geçmiş satır ilerler, tutarlar ve sonraki aylar kalır (AC-14, Req 10)', async () => {
+    const later = addMonths(now, 3);
+    const reads = [sentToClose, { ...sentToClose, thisMonth: next, version: 8 }];
+    const { user, sent } = await showManual([() => json(200, equal)], {
+      '/api/quotes/q-41': () => json(200, reads.shift()),
+      [WIN]: () => problem(409, 'urn:scorecard:quotes:stale'),
+    });
+    await user.selectOptions(screen.getByLabelText('2. satır, ay'), later);
+    await fresh();
+    await user.click(screen.getByRole('button', { name: SUBMIT }));
+    await user.click(await screen.findByRole('button', { name: 'Güncel hali yükle' }));
+
+    await waitFor(() => expect(screen.getByLabelText('1. satır, ay')).toHaveValue(next));
+    expect(screen.getByLabelText('2. satır, ay')).toHaveValue(later);
+    expect(screen.getByRole('radio', { name: /Elle/ })).toBeChecked();
+    await waitFor(() =>
+      expect(sent(PREVIEW).at(-1)).toMatchObject({
+        version: 8, distribution: 'ELLE', lines: [{ month: next, amount: '197500.25' }, { month: later, amount: '197500.25' }],
+      }),
+    );
+  });
 
   it('yalnız klavyeyle tamamlanır (AC-18)', async () => {
     const { user, sent } = await showManual([() => json(200, equal)], {
