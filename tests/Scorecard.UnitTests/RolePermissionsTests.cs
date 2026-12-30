@@ -5,14 +5,14 @@ namespace Scorecard.UnitTests;
 
 /// <summary>
 /// Spec 0003, Req 3 and AC-5: the permission matrix is an allowlist and equals the spec's table. Spec 0005 added
-/// quotes.write for Sahip and Satış.
+/// quotes.write for Sahip and Satış, spec 0010 users.write for Sahip only.
 /// </summary>
 public class RolePermissionsTests
 {
     /// <summary>The spec's matrix, written out cell by cell (docs/security.md, RBAC matrix v1).</summary>
     public static TheoryData<Role, Permission[]> Matrix => new()
     {
-        { Role.Sahip, [Permission.ScorecardRead, Permission.UsersRead, Permission.QuotesRead, Permission.JobsRead, Permission.ExpensesRead, Permission.TargetsWrite, Permission.QuotesWrite] },
+        { Role.Sahip, [Permission.ScorecardRead, Permission.UsersRead, Permission.QuotesRead, Permission.JobsRead, Permission.ExpensesRead, Permission.TargetsWrite, Permission.QuotesWrite, Permission.UsersWrite] },
         { Role.Satis, [Permission.ScorecardRead, Permission.QuotesRead, Permission.JobsRead, Permission.QuotesWrite] },
         { Role.Finans, [Permission.ScorecardRead, Permission.QuotesRead, Permission.JobsRead, Permission.ExpensesRead] },
         { Role.Goruntuleyici, [Permission.ScorecardRead] },
@@ -46,7 +46,7 @@ public class RolePermissionsTests
     public void Codes_AreStableAndUnique()
     {
         Enum.GetValues<Permission>().Select(p => p.Code()).ShouldBe(
-            ["scorecard.read", "users.read", "quotes.read", "jobs.read", "expenses.read", "targets.write", "quotes.write"]);
+            ["scorecard.read", "users.read", "quotes.read", "jobs.read", "expenses.read", "targets.write", "quotes.write", "users.write"]);
     }
 
     [Fact]

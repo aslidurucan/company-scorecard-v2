@@ -26,7 +26,7 @@ public class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncL
         body.Profile.Name.ShouldBe("Selim Boreas");
         body.Profile.Role.ShouldBe("Sahip");
         body.Profile.OrganizationName.ShouldBe("Boreas Mühendislik");
-        body.Profile.Permissions.ShouldBe(["expenses.read", "jobs.read", "quotes.read", "quotes.write", "scorecard.read", "targets.write", "users.read"]);
+        body.Profile.Permissions.ShouldBe(["expenses.read", "jobs.read", "quotes.read", "quotes.write", "scorecard.read", "targets.write", "users.read", "users.write"]);
 
         var cookie = response.RefreshSetCookie();
         cookie.ShouldNotBeNull();
@@ -43,7 +43,7 @@ public class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncL
     /// written out here, not derived from RolePermissions, so a wrong matrix turns this test red.
     /// </summary>
     [Theory]
-    [InlineData("sahip", "expenses.read jobs.read quotes.read quotes.write scorecard.read targets.write users.read")]
+    [InlineData("sahip", "expenses.read jobs.read quotes.read quotes.write scorecard.read targets.write users.read users.write")]
     [InlineData("satis", "jobs.read quotes.read quotes.write scorecard.read")]
     [InlineData("finans", "expenses.read jobs.read quotes.read scorecard.read")]
     [InlineData("goruntuleyici", "scorecard.read")]

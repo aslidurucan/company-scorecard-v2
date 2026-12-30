@@ -13,7 +13,7 @@ public class RedisDownTests
     [Fact]
     public async Task RedisDown_SignInAndSessionRequests_Answer503()
     {
-        await using var factory = new ApiFactory();
+        await using var factory = new ApiFactory { ProductRedisLimits = true };
         await factory.InitializeAsync();
         using var client = factory.CreateApiClient();
         var (accessToken, refreshToken, _) = await client.SignInAsync("sahip@boreas.test");
