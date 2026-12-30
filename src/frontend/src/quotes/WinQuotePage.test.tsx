@@ -199,7 +199,7 @@ describe('WinQuotePage (spec 0006)', () => {
     submit().focus();
     fireEvent.click(submit());
     expect(await screen.findByRole('alert')).toHaveTextContent('Teklif bu arada değişti.');
-    expect(screen.getByRole('alert')).toHaveFocus(); // the button was never disabled here
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus()); // the button was never disabled here
     expect(callsTo(fetchMock, WIN)).toHaveLength(0);
   });
 
