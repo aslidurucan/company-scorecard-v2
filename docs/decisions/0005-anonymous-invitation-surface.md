@@ -1,6 +1,6 @@
 # ADR 0005 — Davet, oturumsuz ikinci yüzeydir; yalnız bekleyen davet saklanır; kurumu işletmeci komutu açar
 
-- Status: Proposed
+- Status: Accepted (aslidurucan, 2026-12-31)
 - Date: 2026-12-30
 
 ## Context
