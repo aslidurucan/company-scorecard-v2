@@ -25,6 +25,8 @@ services:
       Database__MigrateOnStartup: "true"
       Auth__SigningKey: ${AUTH_SIGNING_KEY:-}
       Seed__Password: ${SEED_PASSWORD:-}
+      # The site address in the operator's invitation links (spec 0008; README).
+      App__PublicUrl: ${PUBLIC_URL:-http://127.0.0.1:${WEB_PORT:-8080}}
       # Only nginx on this network may set X-Forwarded-For (plan 0002, M-5).
       Network__TrustedProxyNetwork: ${NET_SUBNET:-10.213.0.0/24}
     depends_on:

@@ -17,3 +17,21 @@ docker compose down -v                # yığını ve veritabanı volume'unu kal
 
 Kontroller: `./scripts/check --fast` (derleme, birim, mimari, lint, tip, bileşen testleri) ve
 `./scripts/check` (ek olarak entegrasyon, k6 smoke, bağımlılık denetimleri).
+
+## Kurum açma (işletmeci)
+Yeni bir kurumu yalnız işletmeci, sunucuda komutla açar (spec 0008, ADR-0005). API ayakta ve veritabanı güncel olmalıdır:
+
+```sh
+docker compose exec api dotnet Scorecard.Api.dll open-organization \
+  --name "Boreas Mühendislik" --owner-name "Selim Boreas" --owner-email "selim@sirket.example"
+docker compose exec api dotnet Scorecard.Api.dll renew-first-invitation --organization <kurum kimliği>
+```
+
+- İlk komut kurum kimliğini ve ilk Sahip'in davet bağlantısını yazar. Bağlantı 7 gün geçerlidir, bir kez kullanılır ve
+  **bir daha gösterilmez**; kişiye siz iletirsiniz.
+- **Kurum kimliğini saklayın.** İkinci komut (bağlantı kaybolduğunda ya da süresi dolduğunda, kurumun henüz kullanıcısı
+  yokken) onu ister ve kimlik başka yerde gösterilmez.
+- Ad ve e-posta kabuk geçmişinde, bağlantı terminalde kalabilir: iş bitince ikisini de temizleyin. Komut parola istemez.
+- Bağlantının adresi `PUBLIC_URL`'dir (`.env`): kullanıcıların tarayıcıda açtığı site, `https://` ile. `http://` yalnız bu
+  makine için kabul edilir. Boşsa yerel adres `http://127.0.0.1:<WEB_PORT>` kullanılır.
+- Çıkış kodu: 0 yapıldı, 1 reddedildi ya da çalışamadı, 2 yanlış kullanım.
