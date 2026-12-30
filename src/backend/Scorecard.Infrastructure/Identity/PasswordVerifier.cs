@@ -10,7 +10,7 @@ namespace Scorecard.Infrastructure.Identity;
 /// An unknown e-mail verifies a dummy hash of a random secret, so it costs what a real one does (Req 2).
 /// The hasher is injected so a test can prove the dummy hash is really verified (VERIFY 0002, L-1).
 /// </summary>
-public sealed class PasswordVerifier : IPasswordVerifier
+public sealed class PasswordVerifier : IPasswordVerifier, IPasswordHashing
 {
     private static readonly PasswordHasher<User> DefaultHasher = new();
 
@@ -29,6 +29,8 @@ public sealed class PasswordVerifier : IPasswordVerifier
     }
 
     public static string Hash(string password) => DefaultHasher.HashPassword(null!, password);
+
+    string IPasswordHashing.Hash(string password) => Hash(password);
 
     public bool Verify(User? user, string password)
     {

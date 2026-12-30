@@ -1,8 +1,8 @@
 namespace Scorecard.Infrastructure.Identity;
 
 /// <summary>
-/// Lets one DI scope write business records with no organization context — the development seeder only
-/// (ADR-0004). Scoped: open in one request or scope, it relaxes nothing anywhere else (plan 0003, L-3).
+/// Lets one DI scope write business records with no organization context: the development seeder (ADR-0004), and accepting
+/// an invitation or opening an organization (ADR-0005). Scoped: open in one request or scope, it relaxes nothing anywhere else (plan 0003, L-3).
 /// It relaxes only the SaveChanges guard; query filters stay on. <see cref="Begin"/> is called only in
 /// Tenancy &amp; Identity (architecture test).
 /// </summary>

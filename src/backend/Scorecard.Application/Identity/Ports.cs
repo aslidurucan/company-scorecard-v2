@@ -108,3 +108,61 @@ public interface ISessionStore
 
     Task<bool> IsActiveAsync(Guid sessionId, CancellationToken cancellationToken);
 }
+
+/// <summary>A new password's one-way hash (spec 0008, Req 3).</summary>
+public interface IPasswordHashing
+{
+    string Hash(string password);
+}
+
+/// <summary>A new invitation link: the token is shown once, only the hash is stored (spec 0008, Req 3).</summary>
+public sealed record InvitationLink(string Token, string TokenHash);
+
+/// <summary>
+/// Pending invitations (spec 0008, ADR-0005). Without "across organizations" a method sees and writes the session's
+/// organization only; the others are for work that has no session: accepting, and the operator's command.
+/// </summary>
+public interface IInvitationStore
+{
+    InvitationLink NewLink();
+
+    Task<IReadOnlyList<Invitation>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>The invitation if it is in the session's organization; otherwise null, whether it exists elsewhere or not.</summary>
+    Task<Invitation?> FindAsync(Guid invitationId, CancellationToken cancellationToken);
+
+    /// <summary>Someone in the session's organization already has this pending invitation, expired ones included.</summary>
+    Task<bool> IsInvitedAsync(string normalizedEmail, CancellationToken cancellationToken);
+
+    /// <summary>A user of the session's organization has this e-mail. Says nothing about other organizations.</summary>
+    Task<bool> IsMemberAsync(string normalizedEmail, CancellationToken cancellationToken);
+
+    void Add(Invitation invitation);
+
+    /// <summary>Accepted or cancelled: the row goes (ADR-0005).</summary>
+    void Remove(Invitation invitation);
+
+    /// <summary>Across organizations: the invitation this link belongs to, expired or not.</summary>
+    Task<Invitation?> FindByTokenAsync(string token, CancellationToken cancellationToken);
+
+    /// <summary>Across organizations: the invitation goes and its user comes, written at once inside the running transaction.</summary>
+    Task AcceptAsync(Invitation invitation, User user, CancellationToken cancellationToken);
+
+    /// <summary>Across organizations: another organization with exactly this name.</summary>
+    Task<bool> OrganizationNameExistsAsync(string name, CancellationToken cancellationToken);
+
+    /// <summary>Across organizations: a new organization and its first owner's invitation, written at once.</summary>
+    Task OpenAsync(Organization organization, Invitation firstOwner, CancellationToken cancellationToken);
+
+    /// <summary>Across organizations: the invitation of an organization that has no user yet; otherwise null.</summary>
+    Task<Invitation?> FindFirstAsync(Guid organizationId, CancellationToken cancellationToken);
+
+    /// <summary>Across organizations: writes the renewed first invitation at once.</summary>
+    Task SaveFirstAsync(Invitation invitation, CancellationToken cancellationToken);
+}
+
+/// <summary>Guesses against invitation links (spec 0008, Req 3): one counter per IP for previewing and accepting, apart from sign-in's.</summary>
+public interface IInvitationThrottle
+{
+    Task<IpAttempt> RegisterInvitationAttemptAsync(string ip, DateTimeOffset now, CancellationToken cancellationToken);
+}

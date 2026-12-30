@@ -6,7 +6,8 @@ using Scorecard.Infrastructure.Persistence;
 namespace Scorecard.Infrastructure.Identity;
 
 /// <summary>
-/// Sign-in looks users up by e-mail and refresh by id across organizations, with no session yet:
+/// Sign-in, accepting an invitation and opening an organization look users up by e-mail, and refresh by id, across
+/// organizations, with no session yet:
 /// docs/architecture.md (FD-6) allows IgnoreQueryFilters here, in Tenancy &amp; Identity, and nowhere else.
 /// Every other lookup goes through the organization filter (spec 0003, Req 1).
 /// </summary>
