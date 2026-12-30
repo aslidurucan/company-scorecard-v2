@@ -43,7 +43,7 @@ public class HealthTests
     [Fact]
     public async Task Health_RedisDown_ReturnsUnhealthy()
     {
-        await using var factory = new ApiFactory();
+        await using var factory = new ApiFactory { ProductRedisLimits = true };
         await factory.InitializeAsync();
         using var client = factory.CreateClient();
         (await GetHealthAsync(client)).Status.ShouldBe(HttpStatusCode.OK);

@@ -47,6 +47,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string EnvironmentName { get; init; } = "Development";
 
+    /// <summary>true: the API keeps its own 2 s Redis limits; for tests that stop Redis. Otherwise a slow container may take 15 s.</summary>
+    public bool ProductRedisLimits { get; init; }
+
     /// <summary>Seed:Password; null leaves it unset.</summary>
     public string? SeedPasswordSetting { get; init; } = SeedPassword;
 
@@ -144,7 +147,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(EnvironmentName);
-        builder.UseSetting("ConnectionStrings:Postgres", Postgres.GetConnectionString() + ";Timeout=2");
+        builder.UseSetting("ConnectionStrings:Postgres", Postgres.GetConnectionString());
         builder.UseSetting("ConnectionStrings:Redis", Redis.GetConnectionString());
         builder.UseSetting("Auth:SigningKey", SigningKey);
         builder.UseSetting("Network:TrustedProxyNetwork", TrustedProxyNetwork);
@@ -158,6 +161,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureServices(services =>
         {
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
+            if (!ProductRedisLimits)
+            {
+                services.Replace(ServiceDescriptor.Singleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(
+                    Redis.GetConnectionString() + ",abortConnect=false,connectTimeout=15000,syncTimeout=15000,asyncTimeout=15000")));
+            }
+
             services.AddSingleton(provider => new CountingPasswordVerifier(new Scorecard.Infrastructure.Identity.PasswordVerifier()));
             services.Replace(ServiceDescriptor.Singleton<IPasswordVerifier>(provider => provider.GetRequiredService<CountingPasswordVerifier>()));
             services.AddSingleton<IStartupFilter, TestPipeline>();

@@ -9,6 +9,7 @@ export const PERMISSIONS = {
   expensesRead: 'expenses.read',
   targetsWrite: 'targets.write',
   quotesWrite: 'quotes.write',
+  usersWrite: 'users.write',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

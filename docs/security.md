@@ -42,10 +42,10 @@
     giriş ve oturum yoktur. Çıkış başarısızsa çerez silinmez.
   - `X-Forwarded-For` yalnız `Network:TrustedProxyNetwork` ağından (compose ağı) kabul edilir.
 - **Varsayılan ret:** her uç kimlik doğrulama ve yetki ister (`FallbackPolicy`, spec 0002); açık uçlar yalnız
-  `POST /api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` (bu ikisi çerezle doğrulanır) ve PublicQuote'tur. Kalıcı istisna: `GET /health` (yalnız `Healthy`/`Unhealthy` döner, veri ve iç ayrıntı taşımaz; konteyner ve yük dengeleyici kontrolü için).
+  `POST /api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` (bu ikisi çerezle doğrulanır) ve PublicQuote'tur. Spec 0008 ile iki açık uç daha gelecek: `POST /api/invitations/preview` ve `POST /api/invitations/accept` (davet bağlantısıyla doğrulanır; spec 0010). Kalıcı istisna: `GET /health` (yalnız `Healthy`/`Unhealthy` döner, veri ve iç ayrıntı taşımaz; konteyner ve yük dengeleyici kontrolü için).
 - **Yetki, pipeline'da zorunludur (spec 0003, ADR-0004):** her Mediator isteği tam olarak bir erişim
   özniteliği taşır: `[RequiresPermission(<izin>)]` ya da `[AnonymousRequest]` (yalnız Login, Refresh,
-  Logout). `AuthorizationBehavior` özniteliksiz isteği reddeder (fail closed) ve izni olmayan rolü handler
+  Logout; spec 0008 ile `PreviewInvitationQuery` ve `AcceptInvitationCommand` da gelecek, spec 0010). `AuthorizationBehavior` özniteliksiz isteği reddeder (fail closed) ve izni olmayan rolü handler
   çalışmadan durdurur. Sıra: oturum (401) → rol yetkisi (403) → kurum (404).
 - **Kurum sınırı:** her `ITenantOwned` varlıkta EF global filtresi; kurum bağlamı olmadan sorgu çalışmaz
   (`TenantContextMissingException`, 500, iç ayrıntı yok). Yazmada `OrganizationId` concurrency token'dır ve
@@ -61,13 +61,14 @@
 
 | Rol | Teklif | İş / Gelir | Gider | Hedef | Karne | Ayarlar / Kullanıcılar |
 |---|---|---|---|---|---|---|
-| Sahip | tümü | tümü | tümü | yaz | tümü | okuma |
+| Sahip | tümü | tümü | tümü | yaz | tümü | okuma + yazma |
 | Satış | kendi teklifleri (okuma + yazma) | okuma | — | — | okuma | — |
 | Finans | okuma | tahsilat işler | tümü | — | okuma | — |
 | Görüntüleyici | — | — | — | — | okuma | — |
 
   "—" erişim yok demektir. Matris bir izin listesidir: içine eklenen her hücre kendi mini-spec'ini
   ister (`docs/testing.md`, Lists that grow). "Ayarlar / Kullanıcılar" sütunu spec 0003 ile girdi.
+  Kullanıcı yönetimi yazma izninin kodu `users.write`'tır ve yalnız Sahip'tedir (spec 0010); onu isteyen ilk uçlar spec 0008 ile gelecek.
   Teklif yazma izninin kodu `quotes.write`'tır (spec 0005). Satış'ın "kendi teklifleri" sınırını izin değil,
   kayıt kuralı uygular (spec 0004): `Scorecard.Application.Quotes.QuoteAccess`. `IQuoteStore`'un her okuma yöntemi onu
   zorunlu parametre alır; Sahip ve Finans dışındaki her rol yalnız kendi tekliflerini görür (fail closed). Sorumlu

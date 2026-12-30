@@ -4,9 +4,9 @@ import { vi, type Mock } from 'vitest';
 import { AuthClient, type AuthChannel, type AuthMessage, type Profile, type RefreshLock } from '../auth/authClient';
 import { AuthProvider } from '../auth/AuthProvider';
 
-/** The four roles' permissions (spec 0003, Req 3; quotes.write: spec 0005; server: RolePermissions.Codes). */
+/** The four roles' permissions (spec 0003, Req 3; quotes.write: spec 0005; users.write: spec 0010; server: RolePermissions.Codes). */
 export const ROLE_PERMISSIONS = {
-  Sahip: ['expenses.read', 'jobs.read', 'quotes.read', 'quotes.write', 'scorecard.read', 'targets.write', 'users.read'],
+  Sahip: ['expenses.read', 'jobs.read', 'quotes.read', 'quotes.write', 'scorecard.read', 'targets.write', 'users.read', 'users.write'],
   Satış: ['jobs.read', 'quotes.read', 'quotes.write', 'scorecard.read'],
   Finans: ['expenses.read', 'jobs.read', 'quotes.read', 'scorecard.read'],
   Görüntüleyici: ['scorecard.read'],

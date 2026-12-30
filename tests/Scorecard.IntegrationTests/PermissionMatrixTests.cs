@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -79,6 +80,33 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
         }
 
         actual.ShouldBe(expected);
+    }
+
+    /// <summary>
+    /// Spec 0010, PB-3: no endpoint but the anonymous ones answers without a session. The request is built here and
+    /// carries no Authorization header at all.
+    /// </summary>
+    [Fact]
+    public async Task EveryEndpoint_WithoutSession_Returns401()
+    {
+        using var client = factory.CreateApiClient();
+        var endpoints = Endpoints().Where(key => Expected.GetValueOrDefault(key) is not Anonymous).ToList();
+        var actual = new List<string>();
+        foreach (var endpoint in endpoints)
+        {
+            var (method, path) = (new HttpMethod(endpoint.Split(' ')[0]), endpoint.Split(' ')[1]);
+            using var request = new HttpRequestMessage(method, path.Replace("{id}", Guid.NewGuid().ToString(), StringComparison.Ordinal));
+            if (method != HttpMethod.Get)
+            {
+                request.Content = JsonContent.Create(new { });
+            }
+
+            using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+            actual.Add($"{endpoint} → {(int)response.StatusCode}");
+        }
+
+        endpoints.ShouldNotBeEmpty();
+        actual.ShouldBe(endpoints.Select(endpoint => $"{endpoint} → 401"));
     }
 
     /// <summary>
