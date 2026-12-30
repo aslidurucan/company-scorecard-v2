@@ -37,6 +37,7 @@ export function InviteFormPage() {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    setErrors({}); // they were about what was sent before
     void run(() => createInvitation(client, { name, email, role }));
   };
 

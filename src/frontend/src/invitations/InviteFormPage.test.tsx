@@ -111,6 +111,18 @@ describe('InviteFormPage (spec 0008)', () => {
     expect(await screen.findByRole('heading', { name: 'Davet hazır' })).toBeInTheDocument();
   });
 
+  it('yeniden gönderince önceki alan hatası kalkar; bağlantı koparsa geri gelmez', async () => {
+    const answers = [refused({ email: 'already-member' }), problem(503, 'urn:x')];
+    const { user } = render(() => answers.shift()!);
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: 'Davet oluştur' }));
+    await waitFor(() => expect(screen.getByLabelText('E-posta')).toBeInvalid());
+
+    await user.type(screen.getByLabelText('E-posta'), '.tr{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Davet oluşturulamadı.');
+    expect(screen.getByLabelText('E-posta')).toBeValid();
+  });
+
   it('403 → yetki yok', async () => {
     const { user } = render(() => problem(403, 'urn:scorecard:authz:forbidden'));
     await fill(user);
