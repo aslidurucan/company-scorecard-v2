@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { navigate } from './navigation';
 import { callsTo, deferred, json, problem, profileOf, renderWithAuth, signedIn, unauthorized } from './test/auth';
@@ -205,6 +205,70 @@ describe('App', () => {
     });
   });
 
+  describe('davetler (spec 0008)', () => {
+    const preview = { organizationName: 'Kuzey Enerji', name: 'Murat Kaya', email: 'murat@kuzey.test', role: 'Satış' };
+
+    for (const path of ['/ayarlar/kullanicilar/davet', '/ayarlar/davetler/i-1']) {
+      it(`Sahip dışındakiler ${path} açamaz → yetki yok, istek gitmez (AC-10)`, async () => {
+        for (const role of ['Satış', 'Finans', 'Görüntüleyici'] as const) {
+          window.history.replaceState(null, '', path);
+          const { fetchMock, unmount } = renderWithAuth(<App />, { routes: { '/api/auth/refresh': () => signedIn('access-1', profileOf(role)) } });
+
+          expect(await screen.findByRole('heading', { level: 1, name: 'Bu sayfayı görme yetkiniz yok' })).toBeInTheDocument();
+          expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith('/api/invitations'))).toBe(false);
+          unmount();
+        }
+      });
+    }
+
+    it('liste → davet et → bağlantı; davet ayrıntısı adresle açılır', async () => {
+      window.history.replaceState(null, '', '/ayarlar/kullanicilar');
+      const user = userEvent.setup();
+      renderWithAuth(<App />, {
+        routes: {
+          '/api/users': () => json(200, []),
+          '/api/invitations': () => json(201, { id: 'i-1', token: 'gizli', expiresAt: '2026-12-27T09:00:00Z' }),
+          '/api/invitations/i-1': () =>
+            json(200, { ...preview, id: 'i-1', status: 'invited', expiresAt: '2026-12-27T09:00:00Z' }),
+        },
+      });
+      await user.click(await screen.findByRole('link', { name: 'Kullanıcı davet et' }));
+      expect(window.location.pathname).toBe('/ayarlar/kullanicilar/davet');
+      await user.type(await screen.findByLabelText('Ad soyad'), 'Murat Kaya');
+      await user.type(screen.getByLabelText('E-posta'), 'murat@kuzey.test');
+      await user.keyboard('{Enter}');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Davet hazır' })).toBeInTheDocument();
+
+      act(() => navigate('/ayarlar/davetler/i-1'));
+      expect(await screen.findByRole('heading', { level: 1, name: 'Murat Kaya' })).toBeInTheDocument();
+    });
+
+    it('/davet oturumsuz ve oturumluyken aynı ekran; başka bağlantı yapıştırılınca yeniden başlar', async () => {
+      const links: string[] = [];
+      vi.stubGlobal('fetch', vi.fn((_: string, init: RequestInit) => {
+        links.push((JSON.parse(init.body as string) as { token: string }).token);
+        return Promise.resolve(json(200, preview));
+      }));
+      for (const refresh of [unauthorized, signedIn]) {
+        window.history.replaceState(null, '', '/davet#bir');
+        const { unmount } = renderWithAuth(<App />, { routes: { '/api/auth/refresh': () => refresh() } });
+
+        expect(await screen.findByRole('heading', { level: 1, name: 'Hesabınızı etkinleştirin' })).toBeInTheDocument();
+        await waitFor(() => expect(window.location.pathname + window.location.hash).toBe('/davet#bir'));
+        unmount();
+      }
+
+      renderWithAuth(<App />, { routes: { '/api/auth/refresh': () => unauthorized() } });
+      await screen.findByRole('heading', { level: 1, name: 'Hesabınızı etkinleştirin' });
+      await userEvent.setup().type(screen.getByLabelText('Parola'), 'yarim');
+      act(() => {
+        window.location.hash = 'iki';
+      });
+      await waitFor(() => expect(links).toEqual(['bir', 'bir', 'bir', 'iki']));
+      expect(await screen.findByLabelText('Parola')).toHaveValue('');
+    });
+  });
+
   describe('yetki (spec 0003)', () => {
     for (const role of ['Satış', 'Finans', 'Görüntüleyici'] as const) {
       it(`izin yok → yetki yok ekranı (${role}, adres elle açıldı; AC-4)`, async () => {
@@ -273,7 +337,7 @@ describe('App', () => {
       renderWithAuth(<App />, {
         routes: {
           '/api/scorecard': scorecard,
-          '/api/users': () => json(200, [{ id: 'u-1', name: 'Derya Akın', email: 'satis@boreas.test', role: 'Satış' }]),
+          '/api/users': () => json(200, [{ id: 'u-1', name: 'Derya Akın', email: 'satis@boreas.test', role: 'Satış', status: 'active' }]),
           '/api/users/u-1': () =>
             json(200, { id: 'u-1', name: 'Derya Akın', email: 'satis@boreas.test', role: 'Satış', organizationName: 'Boreas Mühendislik' }),
         },

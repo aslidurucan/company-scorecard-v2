@@ -1,20 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppLink } from '../AppLink';
-import { USERS_PATH } from '../navigation';
+import { INVITATION_CANCELLED, INVITE_PATH, invitationPath, USERS_PATH } from '../navigation';
 import { useAuth } from '../auth/AuthProvider';
+import { can, PERMISSIONS } from '../auth/permissions';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
 import { t } from '../strings.tr';
-import { fetchUsers, type UserSummary } from './usersApi';
+import { fetchUsers, type UserRow } from './usersApi';
 
-type State = { kind: 'loading' } | { kind: 'ready'; users: UserSummary[] } | { kind: 'forbidden' } | { kind: 'error' };
+type State = { kind: 'loading' } | { kind: 'ready'; users: UserRow[] } | { kind: 'forbidden' } | { kind: 'error' };
 
 const SKELETON_ROWS = 4;
 
-/** Ayarlar → Kullanıcılar (spec 0003, Req 6). There is no empty state: an organization always has an owner. */
+/** Ayarlar → Kullanıcılar (spec 0003, Req 6) with the pending invitations (spec 0008, Req 2). There is no empty state: an organization always has an owner. */
 export function UsersPage() {
   const { client, session } = useAuth();
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const [cancelled] = useState(() => window.history.state === INVITATION_CANCELLED);
+  const cancelledRef = useRef<HTMLParagraphElement>(null);
 
   const fetchIntoState = useCallback(() => {
     let active = true;
@@ -29,6 +32,13 @@ export function UsersPage() {
   }, [client]);
 
   useEffect(() => fetchIntoState(), [fetchIntoState]);
+
+  // Said once, and focused: the button that cancelled went away with its page. A reload does not repeat it.
+  useEffect(() => {
+    if (!cancelled) return;
+    window.history.replaceState(null, '');
+    cancelledRef.current?.focus();
+  }, [cancelled]);
 
   const retry = () => {
     setState({ kind: 'loading' });
@@ -45,10 +55,22 @@ export function UsersPage() {
 
   return (
     <AppShell title={t.users.pageTitle}>
-      <div className="page-heading">
-        <h1>{t.users.heading}</h1>
-        <p className="muted">{t.users.subtitle(session?.profile.organizationName ?? '')}</p>
+      <div className="heading-row users-heading">
+        <div className="page-heading">
+          <h1>{t.users.heading}</h1>
+          <p className="muted">{t.users.subtitle(session?.profile.organizationName ?? '')}</p>
+        </div>
+        {can(session?.profile, PERMISSIONS.usersWrite) && (
+          <AppLink className="primary-link" to={INVITE_PATH}>
+            {t.users.invite}
+          </AppLink>
+        )}
       </div>
+      {cancelled && (
+        <p ref={cancelledRef} tabIndex={-1} role="status" className="form-done">
+          {t.users.inviteCancelled}
+        </p>
+      )}
       {state.kind === 'error' ? (
         <div role="alert" className="error-box">
           <p className="error-title">{t.users.errorTitle}</p>
@@ -71,6 +93,7 @@ export function UsersPage() {
                 <th scope="col">{t.users.columns.name}</th>
                 <th scope="col">{t.users.columns.email}</th>
                 <th scope="col">{t.users.columns.role}</th>
+                <th scope="col">{t.users.columns.status}</th>
               </tr>
             </thead>
             <tbody>
@@ -78,12 +101,15 @@ export function UsersPage() {
                 ? state.users.map((user) => (
                     <tr key={user.id}>
                       <td>
-                        <AppLink className="row-link" to={`${USERS_PATH}/${encodeURIComponent(user.id)}`}>
+                        <AppLink className="row-link" to={user.status === 'active' ? `${USERS_PATH}/${encodeURIComponent(user.id)}` : invitationPath(user.id)}>
                           {user.name}
                         </AppLink>
                       </td>
                       <td className="cell-muted">{user.email}</td>
                       <td>{user.role}</td>
+                      <td>
+                        <span className={`user-status user-status-${user.status}`}>{t.users.statuses[user.status]}</span>
+                      </td>
                     </tr>
                   ))
                 : Array.from({ length: SKELETON_ROWS }, (_, index) => (
@@ -93,6 +119,9 @@ export function UsersPage() {
                       </td>
                       <td>
                         <div className="skeleton skeleton-cell skeleton-cell-wide" />
+                      </td>
+                      <td>
+                        <div className="skeleton skeleton-cell skeleton-cell-short" />
                       </td>
                       <td>
                         <div className="skeleton skeleton-cell skeleton-cell-short" />

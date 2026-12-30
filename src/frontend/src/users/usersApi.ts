@@ -8,6 +8,13 @@ export interface UserSummary {
   role: string;
 }
 
+/** active: a user; the others are pending invitations, whose id is the invitation's (spec 0008, Req 2). */
+export type UserStatus = 'active' | 'invited' | 'invite-expired';
+
+export interface UserRow extends UserSummary {
+  status: UserStatus;
+}
+
 export interface UserDetail extends UserSummary {
   organizationName: string;
 }
@@ -24,6 +31,9 @@ function isSummary(value: unknown): value is UserSummary {
   const row = value as Record<string, unknown>;
   return isText(row.id) && isText(row.name) && isText(row.email) && isText(row.role);
 }
+
+const STATUSES: unknown[] = ['active', 'invited', 'invite-expired'] satisfies UserStatus[];
+const isRow = (value: unknown): value is UserRow => isSummary(value) && STATUSES.includes((value as unknown as Record<string, unknown>).status);
 
 const isDetail = (value: unknown): value is UserDetail =>
   isSummary(value) && isText((value as unknown as Record<string, unknown>).organizationName);
@@ -46,7 +56,7 @@ async function get<T>(client: AuthClient, path: string, valid: (body: unknown) =
 }
 
 export const fetchUsers = (client: AuthClient) =>
-  get(client, '/api/users', (body): body is UserSummary[] => Array.isArray(body) && body.every(isSummary));
+  get(client, '/api/users', (body): body is UserRow[] => Array.isArray(body) && body.every(isRow));
 
 export const fetchUser = (client: AuthClient, id: string) =>
   get(client, `/api/users/${encodeURIComponent(id)}`, isDetail);
