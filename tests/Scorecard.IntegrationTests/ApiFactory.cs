@@ -144,7 +144,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(EnvironmentName);
-        builder.UseSetting("ConnectionStrings:Postgres", Postgres.GetConnectionString() + ";Timeout=2");
+        builder.UseSetting("ConnectionStrings:Postgres", Postgres.GetConnectionString());
         builder.UseSetting("ConnectionStrings:Redis", Redis.GetConnectionString());
         builder.UseSetting("Auth:SigningKey", SigningKey);
         builder.UseSetting("Network:TrustedProxyNetwork", TrustedProxyNetwork);
