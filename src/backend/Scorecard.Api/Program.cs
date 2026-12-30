@@ -10,6 +10,7 @@ using Scorecard.Api;
 using Scorecard.Api.Access;
 using Scorecard.Api.Auth;
 using Scorecard.Api.Customers;
+using Scorecard.Api.Invitations;
 using Scorecard.Api.Jobs;
 using Scorecard.Api.Operations;
 using Scorecard.Api.Quotes;
@@ -144,6 +145,7 @@ app.MapAuthEndpoints();
 app.MapGet("/api/scorecard", async (IMediator mediator, CancellationToken cancellationToken) =>
     Results.Ok(await mediator.Send(new GetScorecardQuery(), cancellationToken)));
 app.MapUserEndpoints();
+app.MapInvitationEndpoints();
 app.MapQuoteEndpoints();
 app.MapJobEndpoints();
 app.MapCustomerEndpoints();

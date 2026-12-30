@@ -6,12 +6,23 @@ using Scorecard.Domain.Identity;
 
 namespace Scorecard.Application.Identity;
 
-/// <summary>A row of Ayarlar → Kullanıcılar (spec 0003, Req 6).</summary>
-public sealed record UserSummaryDto(Guid Id, string Name, string Email, string Role);
+/// <summary>A row of Ayarlar → Kullanıcılar (spec 0003, Req 6): a user, or a pending invitation (spec 0008, Req 2).</summary>
+/// <param name="Id">The user's id, or the invitation's when <paramref name="Status"/> is not active.</param>
+/// <param name="Status">One of <see cref="UserStatus"/>.</param>
+public sealed record UserSummaryDto(Guid Id, string Name, string Email, string Role, string Status);
+
+public static class UserStatus
+{
+    public const string Active = "active";
+    public const string Invited = "invited";
+    public const string InviteExpired = "invite-expired";
+
+    public static string Of(Invitation invitation, DateTimeOffset now) => invitation.IsValid(now) ? Invited : InviteExpired;
+}
 
 public sealed record UserDetailDto(Guid Id, string Name, string Email, string Role, string OrganizationName);
 
-/// <summary>The organization's users: role order (Sahip, Satış, Finans, Görüntüleyici), then name in Turkish order.</summary>
+/// <summary>The organization's users and pending invitations: role order (Sahip, Satış, Finans, Görüntüleyici), then name in Turkish order.</summary>
 [RequiresPermission(Permission.UsersRead)]
 public sealed record ListUsersQuery : IQuery<IReadOnlyList<UserSummaryDto>>;
 
@@ -22,18 +33,25 @@ public sealed record GetUserQuery(string Id) : IQuery<UserDetailDto>, ITargetsRe
     public string? RecordId => Id;
 }
 
-public sealed class ListUsersHandler(IUserDirectory users) : IQueryHandler<ListUsersQuery, IReadOnlyList<UserSummaryDto>>
+public sealed class ListUsersHandler(IUserDirectory users, IInvitationStore invitations, TimeProvider clock) : IQueryHandler<ListUsersQuery, IReadOnlyList<UserSummaryDto>>
 {
     private static readonly StringComparer TurkishOrder = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), CompareOptions.None);
 
     public async ValueTask<IReadOnlyList<UserSummaryDto>> Handle(ListUsersQuery query, CancellationToken cancellationToken)
     {
+        // The invitations first: a person accepting meanwhile is in both lists, never in neither, and shown as the user.
+        var now = clock.GetUtcNow();
+        var invited = await invitations.ListAsync(cancellationToken);
+        var members = await users.ListAsync(cancellationToken);
+        var emails = members.Select(user => user.Email).ToHashSet(StringComparer.Ordinal);
+
         // At most 10 users per organization (docs/domain.md): sorted in memory, culture-aware.
-        var list = await users.ListAsync(cancellationToken);
-        return [.. list
-            .OrderBy(user => user.Role)
-            .ThenBy(user => user.DisplayName, TurkishOrder)
-            .Select(user => new UserSummaryDto(user.Id, user.DisplayName, user.Email, user.Role.DisplayName()))];
+        return [.. members.Select(user => (user.Id, user.DisplayName, user.Email, user.Role, Status: UserStatus.Active))
+            .Concat(invited.Where(invitation => !emails.Contains(invitation.Email))
+                .Select(invitation => (invitation.Id, invitation.DisplayName, invitation.Email, invitation.Role, Status: UserStatus.Of(invitation, now))))
+            .OrderBy(row => row.Role)
+            .ThenBy(row => row.DisplayName, TurkishOrder)
+            .Select(row => new UserSummaryDto(row.Id, row.DisplayName, row.Email, row.Role.DisplayName(), row.Status))];
     }
 }
 

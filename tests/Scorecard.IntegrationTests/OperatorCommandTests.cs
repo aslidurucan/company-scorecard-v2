@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.Configuration;
 using Scorecard.Api.Operations;
 using Shouldly;
@@ -24,7 +25,7 @@ public class OperatorCommandTests(OperatorCommandTests.ProductionApi api) : ICla
         public ValueTask DisposeAsync() => Factory.DisposeAsync();
     }
 
-    private sealed record Run(int ExitCode, string Output, string Error)
+    public sealed record Run(int ExitCode, string Output, string Error)
     {
         public string Token => Output.Split("/davet#")[1].Split('\n')[0].Trim();
 
@@ -54,6 +55,25 @@ public class OperatorCommandTests(OperatorCommandTests.ProductionApi api) : ICla
             .ShouldBe("ayse@inci.test|Ayşe Şahin|sahip");
         (await factory.ScalarAsync<long>("SELECT count(*) FROM invitations i WHERE i::text LIKE @t", ("t", $"%{run.Token}%"))).ShouldBe(0);
         (await factory.ScalarAsync<long>("SELECT count(*) FROM users")).ShouldBe(0);
+    }
+
+    /// <summary>The whole way: opened, accepted, signed in, and nothing but the owner's own empty organization to see.</summary>
+    [Fact]
+    public async Task OpenedOrganization_FirstOwnerAcceptsSignsInAndSeesOnlyTheirOwn()
+    {
+        await OpenAsync("Komşu", "Komşu Sahip", "sahip@komsu.test");
+        var opened = await OpenAsync("İnci", "Ayşe Şahin", "ayse@inci.test");
+        var renewed = await RunAsync(OperatorCommand.RenewFirst, "--organization", opened.OrganizationId.ToString());
+        using var client = factory.CreateApiClient();
+
+        (await client.AcceptAsync(opened.Token).StatusAsync()).ShouldBe(HttpStatusCode.NotFound); // renewed: the first link is dead
+        (await client.AcceptAsync(renewed.Token).StatusAsync()).ShouldBe(HttpStatusCode.NoContent);
+
+        using var login = await client.LoginAsync("ayse@inci.test", InvitationsApi.Password);
+        var session = await login.SignedInAsync();
+        (session.Profile.Role, session.Profile.OrganizationName).ShouldBe(("Sahip", "İnci"));
+        (await client.UserRowsAsync(session.AccessToken)).ShouldHaveSingleItem().Email.ShouldBe("ayse@inci.test");
+        (await client.ListedAsync(session.AccessToken)).HasAny.ShouldBeFalse();
     }
 
     [Theory]
@@ -192,23 +212,23 @@ public class OperatorCommandTests(OperatorCommandTests.ProductionApi api) : ICla
     [InlineData("https://karne.example/alt?x=1")]
     public async Task Open_WithoutASafePublicUrl_WritesNothing(string? url)
     {
-        var run = await RunWithAsync(Settings(url), OpenArgs("İnci", "Ayşe Şahin", "ayse@inci.test"));
+        var run = await RunWithAsync(factory, Settings(factory, url), OpenArgs("İnci", "Ayşe Şahin", "ayse@inci.test"));
 
         await ShouldHaveRefusedAsync(run, "App__PublicUrl");
     }
 
     [Fact]
     public async Task Open_LocalHttpAddress_IsAccepted() =>
-        (await RunWithAsync(Settings("http://127.0.0.1:8080"), OpenArgs("İnci", "Ayşe Şahin", "ayse@inci.test")))
+        (await RunWithAsync(factory, Settings(factory, "http://127.0.0.1:8080"), OpenArgs("İnci", "Ayşe Şahin", "ayse@inci.test")))
             .Output.ShouldContain("http://127.0.0.1:8080/davet#");
 
     [Fact]
     public async Task DatabaseUnreachable_Exits1_WithOneLine()
     {
-        var settings = Settings(PublicUrl);
+        var settings = Settings(factory, PublicUrl);
         settings["ConnectionStrings:Postgres"] = "Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=2";
 
-        var run = await RunWithAsync(settings, OpenArgs("İnci", "Ayşe Şahin", "ayse@inci.test"));
+        var run = await RunWithAsync(factory, settings, OpenArgs("İnci", "Ayşe Şahin", "ayse@inci.test"));
 
         await ShouldHaveRefusedAsync(run, "veritabanına ulaşılamadı.");
     }
@@ -229,9 +249,12 @@ public class OperatorCommandTests(OperatorCommandTests.ProductionApi api) : ICla
 
     private Task<Run> OpenAsync(string name, string ownerName, string email) => RunAsync(OpenArgs(name, ownerName, email));
 
-    private Task<Run> RunAsync(params string[] args) => RunWithAsync(Settings(PublicUrl), args);
+    /// <summary>The command against a factory's database, for other tests too.</summary>
+    internal static Task<Run> RunAsync(ApiFactory factory, params string[] args) => RunWithAsync(factory, Settings(factory, PublicUrl), args);
 
-    private Dictionary<string, string?> Settings(string? publicUrl) => new()
+    private Task<Run> RunAsync(params string[] args) => RunAsync(factory, args);
+
+    private static Dictionary<string, string?> Settings(ApiFactory factory, string? publicUrl) => new()
     {
         ["ConnectionStrings:Postgres"] = factory.PostgresConnectionString,
         ["ConnectionStrings:Redis"] = "127.0.0.1:1", // never opened: the command needs no Redis
@@ -239,7 +262,7 @@ public class OperatorCommandTests(OperatorCommandTests.ProductionApi api) : ICla
         ["App:PublicUrl"] = publicUrl,
     };
 
-    private async Task<Run> RunWithAsync(Dictionary<string, string?> settings, string[] args)
+    private static async Task<Run> RunWithAsync(ApiFactory factory, Dictionary<string, string?> settings, string[] args)
     {
         OperatorCommand.IsCommand(args).ShouldBeTrue();
         await using var output = new StringWriter();
