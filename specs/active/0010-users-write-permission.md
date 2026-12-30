@@ -45,4 +45,6 @@ Bu iş yazma iznini (`users.write`) yalnız Sahip'e verir ve oturumsuz çalışa
 ## Scorecard (fill at ship)
 | Metric | Value |
 |---|---|
-| Weighted token cost (`./scripts/tokens NNNN`) | |
+| Fix rounds | 1 (yalnız plan kaydı) |
+| Review findings: real / noise / deferred | 3 / 1 / 3 (review 1–2 ve VERIFY 1; ertelenenler B-23 ve B-24) |
+| Weighted token cost (`./scripts/tokens NNNN`) | 3.037.011 (ship anında; birleştirme sonrası ve hiçbir spec'e bağlanamayan kullanım hariç) |
