@@ -40,7 +40,7 @@ public static class FieldReason
     public const string Short = "short";
     public const string Over = "over";
 
-    /// <summary>Spec 0008: the e-mail is a user, or has a pending invitation, in this organization.</summary>
+    /// <summary>Spec 0008: the e-mail is already a user (in this organization, or anywhere for the operator), or has a pending invitation here.</summary>
     public const string AlreadyMember = "already-member";
     public const string AlreadyInvited = "already-invited";
     public const string TooShort = "too-short";
