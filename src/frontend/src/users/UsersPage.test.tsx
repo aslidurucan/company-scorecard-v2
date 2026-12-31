@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { json, problem, renderWithAuth, type Route } from '../test/auth';
@@ -123,7 +123,7 @@ describe('UsersPage (spec 0003)', () => {
 
       const result = await screen.findByText('Davet iptal edildi.');
       expect(result).toHaveAttribute('role', 'status');
-      expect(result).toHaveFocus();
+      await waitFor(() => expect(result).toHaveFocus());
       unmount();
       render(() => json(200, USERS));
       await screen.findByRole('table', { name: '4 kullanıcı' });

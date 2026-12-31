@@ -83,6 +83,7 @@ Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnı
 - `const` ile modüller arası bağımlılık derlemede değere dönüşür, mimari testi görmez; paylaşılan sınır `Contracts` altında durur (ör. `CustomerTitles.MaxLength`) — from spec 0004, 2026-12-26
 - Her tekil dizinin çakışması aynı anlama gelmez: sıra numarası (`JobNumberIndex`) yeniden denenir, teklif başına tek iş (`JobQuoteIndex`) yeniden denenmez ve 409 olur. Yeni bir tekil dizin eklenince anlamı `ScorecardDbContext`'te seçilir — from spec 0006, 2026-12-27
 - `QuoteStatuses.Open` ve `Closed` listeleri açık hattın tanımıdır: teklif sayan ya da toplayan her sorgu durumu süzer, yoksa kapanan teklif açık toplama girer — from spec 0006, 2026-12-27
+- Bir efektin verdiği odak testte `waitFor` ile beklenir; `findBy…` yalnız öğenin DOM'a girdiğini gösterir, hemen ardından odağa bakan test yavaş CI'da düşer (plan 0010, A-5) — from spec 0008, 2026-12-31
 
 ## Enforced by tooling
 Spec 0001 (walking skeleton) ile etkin; `./scripts/check --fast` hepsini koşar:
