@@ -241,6 +241,8 @@ h1, h2, p { margin: 0; }
 .accept-note { font-size: 12px; color: #94a3b8; }
 .accept-main { flex: 999 1 480px; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
 .accept-card { width: 100%; max-width: 440px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 36px; display: flex; flex-direction: column; gap: 18px; }
+/* A name may be 200 characters without a space. */
+.accept-card, .detail-box, .notice-box, .form-panel, .form-done, .users-heading { overflow-wrap: anywhere; }
 .accept-card h1 { font-size: 24px; }
 .accept-card .notice-body { line-height: 1.5; }
 @media (max-width: 480px) {
