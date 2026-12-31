@@ -38,7 +38,7 @@ describe('InviteFormPage (spec 0008)', () => {
     await user.selectOptions(screen.getByLabelText('Rol'), 'Finans');
     await user.keyboard('{Tab}{Enter}');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Davet hazır' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Davet hazır' })).toHaveFocus());
     expect(JSON.parse(callsTo(fetchMock, PATH)[0]![1]!.body as string)).toEqual({ name: 'Murat Kaya', email: 'murat@boreas.test', role: 'finans' });
     expect(screen.getByText('Murat Kaya için davet oluşturuldu.')).toHaveAttribute('role', 'status');
     expect(screen.getByLabelText('Davet bağlantısı')).toHaveValue(`${window.location.origin}/davet#gizli-kod`);
@@ -64,7 +64,7 @@ describe('InviteFormPage (spec 0008)', () => {
 
     expect(await screen.findByText('Bağlantı kopyalanamadı. Seçili bağlantıyı elle kopyalayın.')).toBeInTheDocument();
     const link = screen.getByLabelText<HTMLInputElement>('Davet bağlantısı');
-    expect(link).toHaveFocus();
+    await waitFor(() => expect(link).toHaveFocus());
     expect(link.selectionEnd).toBe(link.value.length);
   });
 
@@ -92,7 +92,7 @@ describe('InviteFormPage (spec 0008)', () => {
 
     const email = await screen.findByLabelText('E-posta');
     await waitFor(() => expect(email).toHaveAccessibleDescription(text));
-    expect(email).toHaveFocus();
+    await waitFor(() => expect(email).toHaveFocus());
     expect(email).toHaveValue('murat@boreas.test');
     expect(screen.getByLabelText('Ad soyad')).toHaveValue('Murat Kaya');
   });
@@ -106,7 +106,7 @@ describe('InviteFormPage (spec 0008)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Davet oluşturulamadı. Bağlantıda bir sorun oluştu.');
     expect(screen.getByLabelText('E-posta')).toHaveValue('murat@boreas.test');
     const submit = screen.getByRole('button', { name: 'Davet oluştur' });
-    expect(submit).toHaveFocus();
+    await waitFor(() => expect(submit).toHaveFocus());
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('heading', { name: 'Davet hazır' })).toBeInTheDocument();
   });
@@ -129,5 +129,6 @@ describe('InviteFormPage (spec 0008)', () => {
     await user.click(screen.getByRole('button', { name: 'Davet oluştur' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Bu sayfayı görme yetkiniz yok' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
   });
 });

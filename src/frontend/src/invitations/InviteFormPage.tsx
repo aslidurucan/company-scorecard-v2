@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Errors, SaveAnswer } from '../api';
 import { AppLink } from '../AppLink';
 import { useAuth } from '../auth/AuthProvider';
-import { USERS_PATH } from '../navigation';
+import { focusIfLost, USERS_PATH } from '../navigation';
 import { Field, TextField, useFocusAfterSave, useFocusOnError, useSave } from '../quotes/formParts';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
@@ -33,6 +33,11 @@ export function InviteFormPage() {
     else throw new Error(`unexpected answer: ${answer.kind}`); // shown as a failed save
   });
   const submitRef = useFocusAfterSave(pending);
+  const forbiddenRef = useRef<HTMLHeadingElement>(null);
+  // The form is gone with the button that was pressed: the notice takes the focus and is read out.
+  useEffect(() => {
+    if (result?.kind === 'forbidden') focusIfLost(forbiddenRef.current);
+  }, [result]);
   const texts = t.invitations;
 
   const submit = (event: FormEvent) => {
@@ -43,7 +48,7 @@ export function InviteFormPage() {
 
   return (
     <AppShell title={t.users.pageTitle}>
-      {result?.kind === 'forbidden' && <ForbiddenNotice />}
+      {result?.kind === 'forbidden' && <ForbiddenNotice headingRef={forbiddenRef} />}
       {result?.kind === 'ready' && <InvitationReady message={result.message} ready={result.ready} />}
       {result === null && (
         <>
