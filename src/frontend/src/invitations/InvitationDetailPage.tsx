@@ -26,63 +26,84 @@ interface ActionsProps {
   onRefused: (answer: Exclude<SaveAnswer<unknown>, { kind: 'ok' }>) => void;
 }
 
-/** "Bağlantıyı yenile" and "Daveti iptal et"; cancelling asks first (spec 0008, Req 4). */
-function Actions({ invitation, onRenewed, onRefused }: ActionsProps) {
+interface CancelQuestionProps {
+  invitation: InvitationDetail;
+  onDismiss: () => void;
+  onRefused: ActionsProps['onRefused'];
+}
+
+/** Asked anew each time: a request that failed in an earlier question is not shown again. */
+function CancelQuestion({ invitation, onDismiss, onRefused }: CancelQuestionProps) {
   const { client } = useAuth();
   const texts = t.invitations;
-  const [asking, setAsking] = useState(false);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const renewRef = useRef<HTMLButtonElement>(null);
   const questionRef = useRef<HTMLDivElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
-  const wasAskingRef = useRef(false);
+  const { pending, failed, run } = useSave((answer: SaveAnswer<null>) =>
+    answer.kind === 'ok' ? navigate(USERS_PATH, INVITATION_CANCELLED) : onRefused(answer),
+  );
 
-  const renew = useSave((answer: SaveAnswer<InvitationReadyData>) => (answer.kind === 'ok' ? onRenewed(answer.data) : onRefused(answer)));
-  const cancel = useSave((answer: SaveAnswer<null>) => (answer.kind === 'ok' ? navigate(USERS_PATH, INVITATION_CANCELLED) : onRefused(answer)));
-
-  // Opening takes the focus into the question; closing gives it back to the button that opened it.
-  useEffect(() => {
-    if (asking) questionRef.current?.focus();
-    else if (wasAskingRef.current) cancelRef.current?.focus();
-    wasAskingRef.current = asking;
-  }, [asking]);
+  useEffect(() => questionRef.current?.focus(), []);
 
   // A disabled button loses the focus; a failed request gives it back.
   useEffect(() => {
-    if (renew.failed && !renew.pending) focusIfLost(renewRef.current);
-    if (cancel.failed && !cancel.pending) focusIfLost(confirmRef.current);
-  }, [renew.failed, renew.pending, cancel.failed, cancel.pending]);
+    if (failed && !pending) focusIfLost(confirmRef.current);
+  }, [failed, pending]);
 
-  if (asking) {
-    return (
-      <div ref={questionRef} tabIndex={-1} role="group" aria-label={texts.cancel} className="question">
-        <p>{texts.cancelWarning(invitation.name)}</p>
-        {cancel.failed && (
-          <p role="alert" className="form-alert">
-            <strong>{texts.cancelFailedTitle}</strong> {texts.errorBody}
-          </p>
-        )}
-        <div className="button-row">
-          <button
-            ref={confirmRef}
-            type="button"
-            className="secondary-button danger-button"
-            disabled={cancel.pending}
-            onClick={() => void cancel.run(() => cancelInvitation(client, invitation.id))}
-          >
-            {cancel.pending ? texts.cancelling : texts.cancel}
-          </button>
-          <button type="button" className="secondary-button" disabled={cancel.pending} onClick={() => setAsking(false)}>
-            {texts.dismiss}
-          </button>
-        </div>
+  return (
+    <div ref={questionRef} tabIndex={-1} role="group" aria-label={texts.cancel} className="question">
+      <p>{texts.cancelWarning(invitation.name)}</p>
+      {failed && (
+        <p role="alert" className="form-alert">
+          <strong>{texts.cancelFailedTitle}</strong> {texts.errorBody}
+        </p>
+      )}
+      <div className="button-row">
+        <button
+          ref={confirmRef}
+          type="button"
+          className="secondary-button danger-button"
+          disabled={pending}
+          onClick={() => void run(() => cancelInvitation(client, invitation.id))}
+        >
+          {pending ? texts.cancelling : texts.cancel}
+        </button>
+        <button type="button" className="secondary-button" disabled={pending} onClick={onDismiss}>
+          {texts.dismiss}
+        </button>
       </div>
-    );
-  }
+    </div>
+  );
+}
+
+interface ActionButtonsProps {
+  invitation: InvitationDetail;
+  /** The question was just closed: the focus goes back to the button that opened it. */
+  returned: boolean;
+  onAsk: () => void;
+  onRenewed: ActionsProps['onRenewed'];
+  onRefused: ActionsProps['onRefused'];
+}
+
+function ActionButtons({ invitation, returned, onAsk, onRenewed, onRefused }: ActionButtonsProps) {
+  const { client } = useAuth();
+  const texts = t.invitations;
+  const renewRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const { pending, failed, run } = useSave((answer: SaveAnswer<InvitationReadyData>) =>
+    answer.kind === 'ok' ? onRenewed(answer.data) : onRefused(answer),
+  );
+
+  useEffect(() => {
+    if (returned) cancelRef.current?.focus();
+  }, [returned]);
+
+  useEffect(() => {
+    if (failed && !pending) focusIfLost(renewRef.current);
+  }, [failed, pending]);
 
   return (
     <>
-      {renew.failed && (
+      {failed && (
         <p role="alert" className="form-alert">
           <strong>{texts.renewFailedTitle}</strong> {texts.errorBody}
         </p>
@@ -92,16 +113,32 @@ function Actions({ invitation, onRenewed, onRefused }: ActionsProps) {
           ref={renewRef}
           type="button"
           className="primary-button"
-          disabled={renew.pending}
-          onClick={() => void renew.run(() => renewInvitation(client, invitation.id))}
+          disabled={pending}
+          onClick={() => void run(() => renewInvitation(client, invitation.id))}
         >
-          {renew.pending ? texts.renewing : texts.renew}
+          {pending ? texts.renewing : texts.renew}
         </button>
-        <button ref={cancelRef} type="button" className="secondary-button danger-button" disabled={renew.pending} onClick={() => setAsking(true)}>
+        <button ref={cancelRef} type="button" className="secondary-button danger-button" disabled={pending} onClick={onAsk}>
           {texts.cancel}
         </button>
       </div>
     </>
+  );
+}
+
+/** "Bağlantıyı yenile" and "Daveti iptal et"; cancelling asks first (spec 0008, Req 4). */
+function Actions({ invitation, onRenewed, onRefused }: ActionsProps) {
+  const [step, setStep] = useState<'buttons' | 'question' | 'returned'>('buttons');
+  return step === 'question' ? (
+    <CancelQuestion invitation={invitation} onDismiss={() => setStep('returned')} onRefused={onRefused} />
+  ) : (
+    <ActionButtons
+      invitation={invitation}
+      returned={step === 'returned'}
+      onAsk={() => setStep('question')}
+      onRenewed={onRenewed}
+      onRefused={onRefused}
+    />
   );
 }
 

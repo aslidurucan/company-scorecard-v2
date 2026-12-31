@@ -106,7 +106,7 @@ function AcceptForm({ token, invitation, onEnd }: AcceptFormProps) {
     <form ref={formRef} className="form" noValidate onSubmit={submit}>
       <p className="notice-body">{texts.invitedBy(invitation.organizationName)}</p>
       {limited && <Alert limited title={texts.limitedTitle} body={texts.limitedBody} />}
-      {failed && <Alert title={texts.acceptFailedTitle} body={texts.failedBody} />}
+      {failed && !errors.password && !errors.repeat && <Alert title={texts.acceptFailedTitle} body={texts.failedBody} />}
       <dl className="detail-list">
         <dt>{t.invitations.fields.name}</dt>
         <dd>{invitation.name}</dd>

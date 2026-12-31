@@ -57,10 +57,10 @@ describe('AcceptInvitationPage (spec 0008)', () => {
     const { user, accepts, fetchMock } = render();
     await screen.findByLabelText('Parola');
     await user.tab();
-    expect(screen.getByLabelText('Parola')).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText('Parola')).toHaveFocus());
     await user.keyboard(`${GOOD}{Tab}${GOOD}{Tab}{Enter}`);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Hesabınız hazır' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Hesabınız hazır' })).toHaveFocus());
     expect(JSON.parse(accepts()[0]![1].body as string)).toEqual({ token: 'gizli-kod', password: GOOD });
     await user.keyboard('{Tab}{Enter}');
     await waitFor(() => expect(window.location.pathname + window.location.hash).toBe('/giris'));
@@ -83,7 +83,7 @@ describe('AcceptInvitationPage (spec 0008)', () => {
 
     const field = screen.getByLabelText(label);
     expect(field).toBeInvalid();
-    expect(field).toHaveFocus();
+    await waitFor(() => expect(field).toHaveFocus());
     expect(field.getAttribute('aria-describedby')!.split(' ').map((id) => document.getElementById(id)?.textContent)).toContain(text);
     expect(accepts()).toHaveLength(0);
   });
@@ -93,7 +93,7 @@ describe('AcceptInvitationPage (spec 0008)', () => {
     await typePasswords(user, GOOD);
 
     expect(await screen.findByText('Parola en az 12 karakter olmalı.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Parola')).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText('Parola')).toHaveFocus());
   });
 
   it('etkinleştiriliyor: çift tıklama tek istek', async () => {
@@ -115,7 +115,7 @@ describe('AcceptInvitationPage (spec 0008)', () => {
     const { user } = render({ accept });
     await typePasswords(user, GOOD);
 
-    expect(await screen.findByRole('heading', { level: 1, name: title })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: title })).toHaveFocus());
     expect(screen.getByText(body)).toBeInTheDocument();
     expect(screen.queryByLabelText('Parola')).toBeNull();
   });
@@ -136,6 +136,16 @@ describe('AcceptInvitationPage (spec 0008)', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Hesap etkinleştirilemedi. Bağlantıda bir sorun oluştu.'));
     await user.click(screen.getByRole('button', { name: 'Hesabı etkinleştir' }));
     expect(await screen.findByRole('heading', { name: 'Hesabınız hazır' })).toBeInTheDocument();
+  });
+
+  it('gönderilmeyen denemede önceki bağlantı hatası kalkar', async () => {
+    const { user } = render({ accept: () => problem(503, 'urn:x') });
+    await typePasswords(user, GOOD);
+    await screen.findByText('Hesap etkinleştirilemedi.');
+    await user.type(screen.getByLabelText('Parola (tekrar)'), 'x{Enter}');
+
+    expect(await screen.findByText('Parolalar aynı değil.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('çok fazla deneme ve bağlantı hatası, açarken: Tekrar dene; vekil sunucunun 404 sayfası geçersiz davet sayılmaz', async () => {

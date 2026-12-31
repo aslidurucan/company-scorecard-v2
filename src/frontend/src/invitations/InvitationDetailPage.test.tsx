@@ -52,7 +52,7 @@ describe('InvitationDetailPage (spec 0008)', () => {
     const { user } = render({ [`${PATH}/renew`]: () => json(200, READY) });
     await press(user, 'Bağlantıyı yenile');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Davet hazır' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Davet hazır' })).toHaveFocus());
     expect(screen.getByLabelText('Davet bağlantısı')).toHaveValue(`${window.location.origin}/davet#yeni-kod`);
     expect(screen.getByText(/Eski bağlantı artık geçersiz/)).toHaveAttribute('role', 'status');
     expect(screen.getByText(/17\.12\.2026 14:30/)).toBeInTheDocument();
@@ -63,11 +63,11 @@ describe('InvitationDetailPage (spec 0008)', () => {
     await press(user, 'Daveti iptal et');
 
     const question = await screen.findByRole('group', { name: 'Daveti iptal et' });
-    expect(question).toHaveFocus();
+    await waitFor(() => expect(question).toHaveFocus());
     expect(question).toHaveTextContent('Murat Kaya için gönderilen bağlantı geçersiz olacak.');
     await press(user, 'Vazgeç');
     expect(screen.queryByRole('group')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Daveti iptal et' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Daveti iptal et' })).toHaveFocus());
     expect(callsTo(fetchMock, `${PATH}/cancel`)).toHaveLength(0);
 
     await user.keyboard('{Enter}');
@@ -90,6 +90,22 @@ describe('InvitationDetailPage (spec 0008)', () => {
     await waitFor(() => expect(within(question).getByRole('button', { name: 'Daveti iptal et' })).toHaveFocus());
   });
 
+  it('vazgeçilen işlemin hatası onay açılıp kapanınca geri gelmez (AC-11)', async () => {
+    const { user } = render({ [`${PATH}/renew`]: () => problem(503, 'urn:x'), [`${PATH}/cancel`]: () => problem(503, 'urn:x') });
+    await press(user, 'Bağlantıyı yenile');
+    await screen.findByText('Davet yenilenemedi.');
+    await press(user, 'Daveti iptal et');
+    const question = await screen.findByRole('group', { name: 'Daveti iptal et' });
+    await user.click(within(question).getByRole('button', { name: 'Daveti iptal et' }));
+    await within(question).findByText('Davet iptal edilemedi.');
+
+    await user.click(within(question).getByRole('button', { name: 'Vazgeç' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Daveti iptal et' }));
+    expect(await screen.findByRole('group', { name: 'Daveti iptal et' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('bu arada değişti (409): güncel hâli yüklenir ve söylenir', async () => {
     const answers = [DETAIL, { ...DETAIL, expiresAt: '2026-12-20T11:30:00Z' }];
     const { user } = render({ [PATH]: () => json(200, answers.shift()), [`${PATH}/renew`]: stale });
@@ -97,14 +113,14 @@ describe('InvitationDetailPage (spec 0008)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Davet bu arada değişti. Güncel hâli aşağıda.');
     expect(screen.getByText('20.12.2026 14:30')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Murat Kaya' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Murat Kaya' })).toHaveFocus());
   });
 
   it('kabul edilmiş davetin yenilenmesi (404) → Davet bulunamadı, odak başlıkta', async () => {
     const { user } = render({ [`${PATH}/renew`]: () => problem(404, 'urn:scorecard:not-found') });
     await press(user, 'Bağlantıyı yenile');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Davet bulunamadı' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Davet bulunamadı' })).toHaveFocus());
   });
 
   it('yükleniyor, hata → Tekrar dene, bulunamadı, yetki yok', async () => {
