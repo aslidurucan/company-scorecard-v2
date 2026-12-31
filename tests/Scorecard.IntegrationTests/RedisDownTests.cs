@@ -31,6 +31,30 @@ public class RedisDownTests
         logout.RefreshSetCookie().ShouldBeNull(); // the cookie stays: the client must not think it signed out
     }
 
+    /// <summary>Spec 0008: without its counter the open surface stays shut; nothing is used up.</summary>
+    [Fact]
+    public async Task RedisDown_InvitationPreviewAndAccept_Answer503AndKeepTheInvitation()
+    {
+        await using var factory = new ApiFactory { ProductRedisLimits = true };
+        await factory.InitializeAsync();
+        using var client = factory.CreateApiClient();
+        var ready = await client.InvitedAsync(await client.TokenAsync("sahip@boreas.test"), "redissiz@boreas.test");
+
+        await factory.Redis.StopAsync(TestContext.Current.CancellationToken);
+
+        using var preview = await client.PreviewAsync(ready.Token);
+        using var accept = await client.AcceptAsync(ready.Token);
+
+        foreach (var response in new[] { preview, accept })
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+            (await response.ProblemAsync()).Type.ShouldBe("urn:scorecard:unavailable");
+        }
+
+        (await factory.ScalarAsync<long>("SELECT count(*) FROM invitations")).ShouldBe(1);
+        (await factory.ScalarAsync<long>("SELECT count(*) FROM users WHERE email = 'redissiz@boreas.test'")).ShouldBe(0);
+    }
+
     [Fact]
     public async Task PostgresDownAtLogout_Answers503AndKeepsTheCookie()
     {
