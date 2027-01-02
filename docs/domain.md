@@ -33,7 +33,8 @@ Kodda İngilizce karşılık kullanılır (`docs/conventions.md` "Naming"); sohb
 | Kullanıcı (User) | Bir kuruma bağlı kişi; rolü: sahip, satış, finans, görüntüleyici. | Public bağlantıyı açan müşteri kullanıcı değildir. |
 | Devre dışı (Disabled) | Erişimi Sahip'çe kapatılmış kullanıcı: giremez, rolü değişmez, yeni teklife sorumlu olmaz; kayıtları onda kalır ve adı "(devre dışı)" ekiyle görünür. Yeniden etkinleşince eski parolası ve rolüyle girer (spec 0009). | Silinmiş değildir; kullanıcı silinmez. |
 | Davet (Invitation) | Sahip'in (ilk davette işletmecinin) bir kişiyi role çağıran kaydı; tek kullanımlık, süreli bağlantısı kişiye elle iletilir (spec 0008). | Yalnız bekleyen davet saklanır; kabul ya da iptal edilince silinir. Son oluşturan ya da yenileyen Sahip'indir: o Sahip'liği bırakınca iptal olur (spec 0009). |
-| İşletmeci (Operator) | Ürünü işleten kişi; kurumu sunucuda komutla açar, ilk Sahip'in bağlantısını iletir (spec 0008). | Kurumun kullanıcısı ya da rolü değildir. |
+| Parola yenileme bağlantısı (Password reset link) | Parolasını unutan kullanıcının yeni parola belirlediği tek kullanımlık, 24 saatlik bağlantı. Başka bir Sahip, kurumun tek etkin Sahip'i için işletmeci üretir; kişiye elle iletilir (spec 0011). | Davet değildir: hesap, rol ve kayıtlar aynı kalır. Yalnız bekleyen saklanır; kişinin rolü ya da erişimi değişince, üreten Sahip'liği bırakınca iptal olur. |
+| İşletmeci (Operator) | Ürünü işleten kişi; kurumu sunucuda komutla açar, ilk Sahip'in bağlantısını iletir (spec 0008), tek Sahip'in parola yenileme bağlantısını üretir (spec 0011). | Kurumun kullanıcısı ya da rolü değildir. |
 | Müşteri (Customer) | Hafif kart: unvan, iletişim, etiketler. Teklif ve işlerin çapası. | CRM kaydı değildir; iletişim geçmişi tutulmaz. |
 | Teklif (Quote) | `TKF-YYYY-NNN` kimlikli, sürümlü satış teklifi. | Revizyon ayrı teklif değildir. |
 | Revizyon (QuoteRevision) | Teklifin sürüm zincirindeki bir halka (R0, R1, …): tutar, kapsam notu, tarih. | Salt eklenir; son revizyon geçerli olandır. |
@@ -100,6 +101,6 @@ Kodda İngilizce karşılık kullanılır (`docs/conventions.md` "Naming"); sohb
 ## Sensitive areas
 1. **Kiracı izolasyonu:** tenant_id filtresi, tenant çözümleme, komşu kiracı verisi, önbellek anahtarları.
 2. **Kimlik doğrulama ve RBAC:** giriş, parola, JWT ve yenileme, OIDC, roller ve yetki matrisi (`docs/security.md`).
-3. **Public teklif bağlantısı ve onayı:** token üretimi ve saklanması, süre, rate limiting, değiştirilemez onay kaydı. İnternete açık öbür oturumsuz yüzey davet bağlantısıdır (alan 2, ADR-0005).
+3. **Public teklif bağlantısı ve onayı:** token üretimi ve saklanması, süre, rate limiting, değiştirilemez onay kaydı. İnternete açık öbür oturumsuz yüzeyler davet ve parola yenileme bağlantılarıdır (alan 2, ADR-0005, ADR-0007).
 4. **Excel içe aktarımı:** dosya ve içerik doğrulama, formül enjeksiyonu.
 5. **Para hesapları:** gelir dağıtımı (BR-9), kısmi tahsilat (BR-12), gerçekleşme (BR-13), hedef roll-up (BR-14), karne toplamları ve projeksiyon.

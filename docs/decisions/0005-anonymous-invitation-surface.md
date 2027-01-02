@@ -2,6 +2,7 @@
 
 - Status: Accepted (aslidurucan, 2026-12-31)
 - Date: 2026-12-30
+- Extended by: `0007-password-reset-surface.md` (üçüncü oturumsuz yüzey, 2027-01-02)
 
 ## Context
 Spec 0008 ile gerçek bir şirket ürünü kullanmaya başlar: ürünün işletmecisi kurumu açar, Sahip ekibini davet eder,
