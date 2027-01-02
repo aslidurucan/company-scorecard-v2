@@ -1,6 +1,6 @@
 # Spec 0008 — Kurum açma ve davet
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0008-plan.md`
 - Self-critique: done
@@ -79,47 +79,47 @@ Bilinçli olarak yapılmayanlar: herkese açık kayıt, e-posta gönderimi, rol 
   - Google/Microsoft ile giriş (v2).
 
 ## Acceptance criteria
-- [ ] AC-1 — Kurum açma:
+- [x] AC-1 — Kurum açma:
   - Komut kurumu ve ilk sahibin davetini oluşturur; ilk sahip bağlantıyla parolasını belirler, girer ve yalnız kendi boş kurumunu görür.
   - Geçersiz girdide ya da kullanılan e-postada komut başarısız biter; kurum da davet de oluşmaz. Aynı adlı kurumda uyarı yazar ve açar.
   - Geliştirme ortamı dışında da çalışır. İlk davet için yeni bağlantı üretir; eskisi geçersiz olur.
-- [ ] AC-2 — Davet oluşturma:
+- [x] AC-2 — Davet oluşturma:
   - Sahip dört rolün her biriyle davet oluşturur; kişi listede "Davet edildi" görünür ve kabulden önce giremez.
   - Boş ad, 201 karakterlik ad, bozuk e-posta ve tanınmayan rol reddedilir; 200 karakterlik ad kabul edilir.
   - Kurumda kullanıcı olan ya da bekleyen daveti bulunan e-posta, harf büyüklüğü farklı olsa da reddedilir.
-- [ ] AC-3 — Davet kabulü:
+- [x] AC-3 — Davet kabulü:
   - Kişi 12 ve 128 karakterlik parolayla etkinleşir ve davetteki rolle girer; 11 ve 129 karakter ile eşleşmeyen tekrar reddedilir.
   - Aynı anda gelen iki kabulden yalnız biri başarılı olur. Aynı anda gelen kabul ve iptalde ya hesap oluşur ya davet iptal olur, ikisi birden olmaz.
-- [ ] AC-4 — Geçersiz bağlantı:
+- [x] AC-4 — Geçersiz bağlantı:
   - Süresi dolmuş, kullanılmış, iptal edilmiş, yenilenmiş ve hiç var olmamış bağlantıların yanıtı aynıdır.
   - Sahte saatle, 7 günün bir an öncesi kabul edilir, tam 7. günün sonu reddedilir.
   - Aynı IP'den bir dakikadaki 11. deneme "Çok fazla deneme" alır.
-- [ ] AC-5 — Yenileme ve iptal: yenilenen davetin eski bağlantısı geçersiz, yenisi 7 gün geçerlidir; süresi dolmuş davet de yenilenir. İptal edilen davet listeden çıkar ve aynı e-posta yeniden davet edilir.
-- [ ] AC-6 — Başka kurumda kullanılan e-posta:
+- [x] AC-5 — Yenileme ve iptal: yenilenen davetin eski bağlantısı geçersiz, yenisi 7 gün geçerlidir; süresi dolmuş davet de yenilenir. İptal edilen davet listeden çıkar ve aynı e-posta yeniden davet edilir.
+- [x] AC-6 — Başka kurumda kullanılan e-posta:
   - Davet yanıtı, hiçbir yerde kullanılmayan e-postanınkiyle aynı biçimdedir.
   - Kabulde hesap oluşmaz, "Bu davet kullanılamıyor" görünür, diğer kurumun kullanıcısı değişmez ve hiçbir yanıtta o kurumun adı ya da kaydı geçmez.
-- [ ] AC-7 — Yetki ve kurum sınırı:
+- [x] AC-7 — Yetki ve kurum sınırı:
   - Satış, Finans ve Görüntüleyici her davet işlevinde 403 alır; oturumsuz istek 401 alır.
   - Başka kurumun daveti üzerinde her işlev, var olmayan ve bozuk kimlikle aynı 404'ü alır; davet değişmez.
-- [ ] AC-8 — Olay kaydı: Requirement 6'daki her olay bir kez yazılır; ad, e-posta, parola ve bağlantı içermez. Kayıt yazılamazsa işlem de gerçekleşmez.
-- [ ] AC-9 — Gizli bilgiler: parola ve davet bağlantısı veritabanında ve uygulama loglarında düz metin olarak bulunmaz.
-- [ ] AC-10 — Ekran durumları: User experience'taki liste, davet formu, davet ayrıntısı, davet ekranı ve "yetki yok" durumlarının her biri görünür. Kaydederken çift tıklama tek davet oluşturur.
-- [ ] AC-11 — Erişilebilirlik: davet, yenileme, iptal ve kabul yalnız klavyeyle tamamlanır. Odak, etiket, duyuru ve 390 px kuralları sağlanır.
-- [ ] AC-12 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir; spec 0002 ve 0003'ün testleri zayıflatılmadan geçer.
+- [x] AC-8 — Olay kaydı: Requirement 6'daki her olay bir kez yazılır; ad, e-posta, parola ve bağlantı içermez. Kayıt yazılamazsa işlem de gerçekleşmez.
+- [x] AC-9 — Gizli bilgiler: parola ve davet bağlantısı veritabanında ve uygulama loglarında düz metin olarak bulunmaz.
+- [x] AC-10 — Ekran durumları: User experience'taki liste, davet formu, davet ayrıntısı, davet ekranı ve "yetki yok" durumlarının her biri görünür. Kaydederken çift tıklama tek davet oluşturur.
+- [x] AC-11 — Erişilebilirlik: davet, yenileme, iptal ve kabul yalnız klavyeyle tamamlanır. Odak, etiket, duyuru ve 390 px kuralları sağlanır.
+- [x] AC-12 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir; spec 0002 ve 0003'ün testleri zayıflatılmadan geçer.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
-| Weighted token cost (`./scripts/tokens NNNN`) | |
+| Spec revisions | 0 (onaydan sonra) |
+| Fix rounds | 1 |
+| Review findings: real / noise / deferred | 7 / 1 / 1 (review 1–2; VERIFY 1 bulgusuz; ertelenen B-26) |
+| Regressions introduced | 0 bilinen |
+| Bugs escaped to production | ship anında bilinmiyor (üretim yok) |
+| Weighted token cost (`./scripts/tokens NNNN`) | 8.804.517 (ship anında; birleştirme sonrası ve hiçbir spec'e bağlanamayan kullanım hariç) |
