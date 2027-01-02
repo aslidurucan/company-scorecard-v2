@@ -196,6 +196,22 @@ describe('UserActions (spec 0009)', () => {
     },
   );
 
+  it('çakışmadan sonra güncel durum yüklenemezse: odak hatada; tekrar deneyince çakışma yine söylenir (AC-6)', async () => {
+    const details = [json(200, DERYA), down(), down(), json(200, FINANS)];
+    const { user } = render(DERYA, { [PATH]: () => details.shift()!, [`${PATH}/disable`]: () => problem(409, 'urn:scorecard:users:stale') });
+    await press(user, 'Devre dışı bırak');
+    await press(user, 'Devre dışı bırak');
+
+    await waitFor(() => expect(screen.getByText('Kullanıcı yüklenemedi')).toHaveFocus());
+    await press(user, 'Tekrar dene');
+    await waitFor(() => expect(screen.getByText('Kullanıcı yüklenemedi')).toHaveFocus());
+    await press(user, 'Tekrar dene');
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
+    expect(screen.getByRole('alert')).toHaveTextContent('Bu kullanıcı siz bakarken değişti.');
+    expect(screen.getAllByRole('definition')[1]).toHaveTextContent('Finans');
+  });
+
   it.each([
     [404, 'urn:scorecard:not-found', 'Kullanıcı bulunamadı'],
     [403, 'urn:scorecard:authz:forbidden', 'Bu sayfayı görme yetkiniz yok'],

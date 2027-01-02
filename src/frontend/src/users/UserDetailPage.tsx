@@ -15,7 +15,8 @@ type State =
   | { kind: 'ready'; user: UserDetail; saved?: string; conflict?: boolean }
   | { kind: 'not-found' }
   | { kind: 'forbidden' }
-  | { kind: 'error' };
+  /** conflict: what the reload after a conflict was to say; trying again still says it. */
+  | { kind: 'error'; conflict: boolean };
 
 function BackLink() {
   return (
@@ -41,7 +42,7 @@ export function UserDetailPage({ id }: { id: string }) {
       let active = true;
       fetchUser(client, id).then(
         (answer) => active && setState(answer.kind === 'ok' ? { kind: 'ready', user: answer.data, conflict } : answer),
-        () => active && setState({ kind: 'error' }),
+        () => active && setState({ kind: 'error', conflict }),
       );
       return () => {
         active = false;
@@ -86,9 +87,11 @@ export function UserDetailPage({ id }: { id: string }) {
       )}
       {state.kind === 'error' && (
         <div role="alert" className="error-box">
-          <p className="error-title">{t.users.detailErrorTitle}</p>
+          <p ref={noticeRef} tabIndex={-1} className="error-title">
+            {t.users.detailErrorTitle}
+          </p>
           <p className="muted">{t.users.errorBody}</p>
-          <button type="button" className="primary-button" onClick={() => reload(false)}>
+          <button type="button" className="primary-button" onClick={() => reload(state.conflict)}>
             {t.users.retry}
           </button>
         </div>
