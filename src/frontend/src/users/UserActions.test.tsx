@@ -72,7 +72,7 @@ describe('UserActions (spec 0009)', () => {
 
     const question = await screen.findByRole('group', { name: 'Rolü değiştir' });
     await waitFor(() => expect(question).toHaveFocus());
-    expect(question).toHaveTextContent('Derya Akın kişisinin rolü Satış yerine Finans olacak ve oturumu kapanacak.');
+    expect(question).toHaveAccessibleDescription('Derya Akın kişisinin rolü Satış yerine Finans olacak ve oturumu kapanacak.');
     expect(question).not.toHaveTextContent(CANCELS);
     await press(user, 'Vazgeç');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Rolü değiştir' })).toHaveFocus());

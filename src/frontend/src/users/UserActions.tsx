@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { SaveAnswer } from '../api';
 import { useAuth } from '../auth/AuthProvider';
 import { ROLE_CODES, type RoleCode } from '../invitations/invitationsApi';
@@ -37,6 +37,7 @@ interface QuestionProps extends ActionsProps {
 /** Asked anew each time: a request that failed in an earlier question is not shown again. */
 function Question({ user, label, question, danger = false, send, message, onSaved, onRefused, onDismiss }: QuestionProps) {
   const questionRef = useRef<HTMLDivElement>(null);
+  const textId = useId();
   const { pending, failed, run } = useSave((answer: SaveAnswer<UserDetail>) =>
     answer.kind === 'ok' ? onSaved(answer.data, message(answer.data)) : onRefused(answer),
   );
@@ -45,8 +46,8 @@ function Question({ user, label, question, danger = false, send, message, onSave
   useEffect(() => questionRef.current?.focus(), []);
 
   return (
-    <div ref={questionRef} tabIndex={-1} role="group" aria-label={label} className="question">
-      <p>
+    <div ref={questionRef} tabIndex={-1} role="group" aria-label={label} aria-describedby={textId} className="question">
+      <p id={textId}>
         {question}
         {user.roleCode === 'sahip' && ` ${texts.invitationsCancelled}`}
       </p>
