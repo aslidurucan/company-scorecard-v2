@@ -1,6 +1,6 @@
 # ADR 0007 — Parola yenileme üçüncü oturumsuz yüzeydir; yalnız bekleyen bağlantı saklanır; Redis commit'ten önce, kilit en son silinir
 
-- Status: Proposed
+- Status: Accepted (aslidurucan, 2027-01-02)
 - Date: 2027-01-02
 
 ## Context
