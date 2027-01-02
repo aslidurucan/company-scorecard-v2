@@ -69,6 +69,10 @@ public static class DependencyInjection
         services.AddSingleton<IAccessEventRecorder, AccessEventRecorder>();
         services.AddSingleton<IPasswordVerifier, PasswordVerifier>();
         services.AddSingleton<ILoginThrottle, RedisLoginThrottle>();
+        services.AddSingleton<IInvitationThrottle, RedisLoginThrottle>();
+        services.AddSingleton<IPasswordHashing, PasswordVerifier>();
+        services.AddScoped<IInvitationStore, InvitationStore>();
+        services.AddScoped<InvitationGate>();
         services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
         services.AddScoped<DevelopmentSeeder>();
 

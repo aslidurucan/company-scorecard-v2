@@ -10,7 +10,9 @@ using Scorecard.Api;
 using Scorecard.Api.Access;
 using Scorecard.Api.Auth;
 using Scorecard.Api.Customers;
+using Scorecard.Api.Invitations;
 using Scorecard.Api.Jobs;
+using Scorecard.Api.Operations;
 using Scorecard.Api.Quotes;
 using Scorecard.Api.Users;
 using Scorecard.Application.Common;
@@ -26,6 +28,12 @@ if (args.Contains("--healthcheck", StringComparer.Ordinal))
 var culture = CultureInfo.GetCultureInfo("tr-TR");
 CultureInfo.DefaultThreadCurrentCulture = culture;
 CultureInfo.DefaultThreadCurrentUICulture = culture;
+
+if (OperatorCommand.IsCommand(args))
+{
+    return await OperatorCommand.RunAsync(
+        args, OperatorCommand.Configuration(), TimeProvider.System, Console.Out, Console.Error, CancellationToken.None);
+}
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
@@ -137,6 +145,7 @@ app.MapAuthEndpoints();
 app.MapGet("/api/scorecard", async (IMediator mediator, CancellationToken cancellationToken) =>
     Results.Ok(await mediator.Send(new GetScorecardQuery(), cancellationToken)));
 app.MapUserEndpoints();
+app.MapInvitationEndpoints();
 app.MapQuoteEndpoints();
 app.MapJobEndpoints();
 app.MapCustomerEndpoints();

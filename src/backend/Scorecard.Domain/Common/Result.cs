@@ -39,6 +39,11 @@ public static class FieldReason
     /// <summary>The plan's lines add up to less, or more, than the contract amount.</summary>
     public const string Short = "short";
     public const string Over = "over";
+
+    /// <summary>Spec 0008: the e-mail is already a user (in this organization, or anywhere for the operator), or has a pending invitation here.</summary>
+    public const string AlreadyMember = "already-member";
+    public const string AlreadyInvited = "already-invited";
+    public const string TooShort = "too-short";
 }
 
 /// <summary>Collects every refused field, so the user sees all of them at once.</summary>

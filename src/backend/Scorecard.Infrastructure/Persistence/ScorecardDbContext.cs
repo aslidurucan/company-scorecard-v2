@@ -33,10 +33,14 @@ public sealed class ScorecardDbContext(
     private const string RevisionNumberIndex = "ux_quote_revisions_quote_id_number";
     private const string JobNumberIndex = "ux_jobs_organization_id_sequence";
     private const string JobQuoteIndex = "ux_jobs_quote_id";
+    private const string InvitationEmailIndex = "ux_invitations_organization_id_email";
+    private const string UserEmailIndex = "ux_users_email";
 
     public DbSet<Organization> Organizations => Set<Organization>();
 
     public DbSet<User> Users => Set<User>();
+
+    public DbSet<Invitation> Invitations => Set<Invitation>();
 
     public DbSet<Session> Sessions => Set<Session>();
 
@@ -108,9 +112,9 @@ public sealed class ScorecardDbContext(
                 ChangeTracker.Clear();
                 return Error.Conflict;
             }
-            catch (DbUpdateException exception) when (attempt < MaxAttempts && ViolatedIndex(exception) is QuoteNumberIndex or CustomerTitleIndex or JobNumberIndex)
+            catch (DbUpdateException exception) when (attempt < MaxAttempts && ViolatedIndex(exception) is QuoteNumberIndex or CustomerTitleIndex or JobNumberIndex or InvitationEmailIndex or UserEmailIndex)
             {
-                // Another request took the number or the title first; its row is committed and visible now.
+                // Another request took the number, the title or the e-mail first; its row is committed and visible now.
             }
         }
     }
@@ -135,12 +139,30 @@ public sealed class ScorecardDbContext(
             entity.Property(u => u.Id).HasColumnName("id");
             entity.Property(u => u.OrganizationId).HasColumnName("organization_id");
             entity.Property(u => u.Email).HasColumnName("email").IsRequired();
-            entity.HasIndex(u => u.Email).IsUnique().HasDatabaseName("ux_users_email");
+            entity.HasIndex(u => u.Email).IsUnique().HasDatabaseName(UserEmailIndex);
             entity.Property(u => u.DisplayName).HasColumnName("display_name").IsRequired();
             entity.Property(u => u.Role).HasColumnName("role").IsRequired()
                 .HasConversion(role => role.Code(), code => ParseRole(code));
             entity.Property(u => u.PasswordHash).HasColumnName("password_hash").IsRequired();
             entity.HasOne<Organization>().WithMany().HasForeignKey(u => u.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Invitation>(entity =>
+        {
+            entity.ToTable("invitations");
+            entity.HasKey(i => i.Id);
+            entity.Property(i => i.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(i => i.OrganizationId).HasColumnName("organization_id");
+            entity.Property(i => i.Email).HasColumnName("email").IsRequired();
+            entity.Property(i => i.DisplayName).HasColumnName("display_name").IsRequired();
+            entity.Property(i => i.Role).HasColumnName("role").IsRequired()
+                .HasConversion(role => role.Code(), code => ParseRole(code));
+            // A renewal changes the hash, so two operations on one invitation cannot both win (plan 0008, Risks 4).
+            entity.Property(i => i.TokenHash).HasColumnName("token_hash").IsRequired().IsConcurrencyToken();
+            entity.Property(i => i.ExpiresAt).HasColumnName("expires_at");
+            entity.HasIndex(i => new { i.OrganizationId, i.Email }).IsUnique().HasDatabaseName(InvitationEmailIndex);
+            entity.HasIndex(i => i.TokenHash).IsUnique().HasDatabaseName("ux_invitations_token_hash");
+            entity.HasOne<Organization>().WithMany().HasForeignKey(i => i.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Session>(entity =>
@@ -373,7 +395,7 @@ public sealed class ScorecardDbContext(
         JobCodes.TryParse(code, out RevenueLineStatus status) ? status : throw new InvalidOperationException("Unknown status code in revenue_lines.status.");
 
     private static Role ParseRole(string code) =>
-        Roles.TryParse(code, out var role) ? role : throw new InvalidOperationException("Unknown role code in users.role.");
+        Roles.TryParse(code, out var role) ? role : throw new InvalidOperationException("Unknown role code in the role column.");
 }
 
 /// <summary>A write crossed the organization boundary (spec 0003, Req 1): a programming error, never data.</summary>

@@ -75,7 +75,7 @@ Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnı
 - Yeni bir Mediator isteği tam olarak bir erişim özniteliği ister (`[RequiresPermission]` ya da `[AnonymousRequest]`); özniteliksiz istek derlenir ama ilk çağrıda reddedilir, `RequestPermissionRulesTests` ve `PermissionMatrixTests` kırmızıya düşer — from spec 0003, 2026-12-21
 - Mediator stream istekleri `IPipelineBehavior`'dan geçmez; `IStreamPipelineBehavior` ile yetki adımı yazılmadan `IStream*` kullanılmaz (`RequestPermissionRulesTests`) — from spec 0003, 2026-12-24
 - tenant_id öneki olmayan Redis anahtarı kiracılar arası sızıntıdır — anahtarlar yalnız merkezî `CacheKeys` üreticisinden gelir (`tenant:{id}:…`) — from bootstrap 2026-12-20
-  - İstisna: giriş ve oturum anahtarları doğası gereği kiracısızdır ve yalnız `auth:` önekiyle (`auth:session:`, `auth:attempt:` (bütçe), `auth:fail:` (gerçek hatalar), `auth:lock:`, `auth:ip:`) `CacheKeys`'ten gelir; kiracı verisi taşımazlar — from spec 0002, 2026-12-20
+  - İstisna: giriş ve oturum anahtarları doğası gereği kiracısızdır ve yalnız `auth:` önekiyle (`auth:session:`, `auth:attempt:` (bütçe), `auth:fail:` (gerçek hatalar), `auth:lock:`, `auth:ip:`, `auth:invite-ip:`) `CacheKeys`'ten gelir; kiracı verisi taşımazlar — from spec 0002, 2026-12-20
 - ASP.NET Core 10'da `ForwardedHeadersOptions.KnownNetworks` obsolete'tir (TreatWarningsAsErrors derlemeyi kırar); `KnownIPNetworks` kullanılır — from spec 0002, 2026-12-20
 - JwtBearer `ClockSkew` varsayılanı 5 dakikadır: 15 dakikalık anahtar 20 dakika yaşar. `TimeSpan.Zero` verilir. IdentityModel 8.19.2'de `TokenValidationParameters.TimeProvider` public değildir; süre `LifetimeValidator` ile `TimeProvider`'dan doğrulanır (plan 0002, A-2) — from spec 0002, 2026-12-20
 - Sıra numarası ve tekil unvan satır kilidiyle değil tekil dizinle korunur: komut `IUnitOfWork.ExecuteWithRetryAsync` içinde çalışır, çakışmada iş temiz bir izleyiciyle baştan koşar. İş, dışarıda okunmuş bir varlığı kullanırsa ya da kendisi yan etki üretirse yeniden deneme onu bozar — from spec 0004, 2026-12-26
@@ -83,6 +83,7 @@ Araç zinciri yerel kurulum değil, **Docker imajlarıdır**; bu makinede yalnı
 - `const` ile modüller arası bağımlılık derlemede değere dönüşür, mimari testi görmez; paylaşılan sınır `Contracts` altında durur (ör. `CustomerTitles.MaxLength`) — from spec 0004, 2026-12-26
 - Her tekil dizinin çakışması aynı anlama gelmez: sıra numarası (`JobNumberIndex`) yeniden denenir, teklif başına tek iş (`JobQuoteIndex`) yeniden denenmez ve 409 olur. Yeni bir tekil dizin eklenince anlamı `ScorecardDbContext`'te seçilir — from spec 0006, 2026-12-27
 - `QuoteStatuses.Open` ve `Closed` listeleri açık hattın tanımıdır: teklif sayan ya da toplayan her sorgu durumu süzer, yoksa kapanan teklif açık toplama girer — from spec 0006, 2026-12-27
+- Bir efektin verdiği odak testte `waitFor` ile beklenir; `findBy…` yalnız öğenin DOM'a girdiğini gösterir, hemen ardından odağa bakan test yavaş CI'da düşer (plan 0010, A-5) — from spec 0008, 2026-12-31
 
 ## Enforced by tooling
 Spec 0001 (walking skeleton) ile etkin; `./scripts/check --fast` hepsini koşar:

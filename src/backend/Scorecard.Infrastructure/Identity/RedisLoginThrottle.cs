@@ -10,13 +10,19 @@ namespace Scorecard.Infrastructure.Identity;
 /// they happened (microseconds); <see cref="LoginThrottlePolicy"/> decides from those times. Redis TTLs only
 /// clean up. If Redis is unreachable this throws and sign-in answers 503: never unchecked sign-in.
 /// </summary>
-public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrottlePolicy policy) : ILoginThrottle
+public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrottlePolicy policy) : ILoginThrottle, IInvitationThrottle
 {
     private static readonly TimeSpan CleanupSlack = TimeSpan.FromMinutes(1);
 
-    public async Task<IpAttempt> RegisterIpAttemptAsync(string ip, DateTimeOffset now, CancellationToken cancellationToken)
+    public Task<IpAttempt> RegisterIpAttemptAsync(string ip, DateTimeOffset now, CancellationToken cancellationToken) =>
+        RegisterIpAsync(CacheKeys.IpAttempts(ip), window => CacheKeys.IpEvent(ip, window), now);
+
+    public Task<IpAttempt> RegisterInvitationAttemptAsync(string ip, DateTimeOffset now, CancellationToken cancellationToken) =>
+        RegisterIpAsync(CacheKeys.InvitationIpAttempts(ip), window => CacheKeys.InvitationIpEvent(ip, window), now);
+
+    private async Task<IpAttempt> RegisterIpAsync(string attemptsKey, Func<long, string> eventKey, DateTimeOffset now)
     {
-        var attempts = await AddAndReadAsync(CacheKeys.IpAttempts(ip), Guid.NewGuid().ToString("N"), now, policy.IpWindow);
+        var attempts = await AddAndReadAsync(attemptsKey, Guid.NewGuid().ToString("N"), now, policy.IpWindow);
         if (!policy.IsIpLimited(attempts, now))
         {
             return new IpAttempt(Limited: false, FirstInWindow: false);
@@ -24,7 +30,7 @@ public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrott
 
         var window = now.ToUnixTimeMilliseconds() / (long)policy.IpWindow.TotalMilliseconds;
         var first = await redis.GetDatabase().StringSetAsync(
-            CacheKeys.IpEvent(ip, window), "1", policy.IpWindow + CleanupSlack, When.NotExists);
+            eventKey(window), "1", policy.IpWindow + CleanupSlack, When.NotExists);
         return new IpAttempt(Limited: true, FirstInWindow: first);
     }
 

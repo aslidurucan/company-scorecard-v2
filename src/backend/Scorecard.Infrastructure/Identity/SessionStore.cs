@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Scorecard.Application.Identity;
 using Scorecard.Domain.Identity;
@@ -52,7 +50,7 @@ public sealed class SessionStore(ScorecardDbContext db, IConnectionMultiplexer r
 
     public async Task<RotateResult> RotateAsync(string refreshToken, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var hash = Hash(refreshToken);
+        var hash = SecretToken.Hash(refreshToken);
 
         // The conditional update decides the single winner; a concurrent second use waits for the row and gets 0.
         var used = await db.RefreshTokens
@@ -91,7 +89,7 @@ public sealed class SessionStore(ScorecardDbContext db, IConnectionMultiplexer r
 
     public async Task<Guid?> FindSessionIdAsync(string refreshToken, CancellationToken cancellationToken)
     {
-        var hash = Hash(refreshToken);
+        var hash = SecretToken.Hash(refreshToken);
         return await db.RefreshTokens.AsNoTracking()
             .Where(token => token.TokenHash == hash)
             .Select(token => (Guid?)token.SessionId)
@@ -116,8 +114,6 @@ public sealed class SessionStore(ScorecardDbContext db, IConnectionMultiplexer r
     public Task<bool> IsActiveAsync(Guid sessionId, CancellationToken cancellationToken) =>
         redis.GetDatabase().KeyExistsAsync(CacheKeys.Session(sessionId));
 
-    private static string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
-
     /// <summary>Loads the session and holds its row until the transaction ends (raw SQL: Tenancy &amp; Identity only).</summary>
     private async Task<Session?> LockAsync(Guid sessionId, CancellationToken cancellationToken) =>
         (await db.Sessions.FromSql($"SELECT * FROM sessions WHERE id = {sessionId} FOR UPDATE").ToListAsync(cancellationToken))
@@ -125,17 +121,14 @@ public sealed class SessionStore(ScorecardDbContext db, IConnectionMultiplexer r
 
     private string StageToken(Guid sessionId, DateTimeOffset now)
     {
-        var token = Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
+        var token = SecretToken.New();
         db.RefreshTokens.Add(new RefreshTokenRow
         {
             Id = Guid.NewGuid(),
             SessionId = sessionId,
-            TokenHash = Hash(token),
+            TokenHash = SecretToken.Hash(token),
             IssuedAt = now,
         });
         return token;
     }
-
-    private static string Base64UrlEncode(byte[] bytes) =>
-        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }

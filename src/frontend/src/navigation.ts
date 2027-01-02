@@ -4,6 +4,12 @@ import { useSyncExternalStore } from 'react';
 export const LOGIN_PATH = '/giris';
 export const HOME_PATH = '/';
 export const USERS_PATH = '/ayarlar/kullanicilar';
+export const INVITE_PATH = `${USERS_PATH}/davet`;
+export const INVITATIONS_PATH = '/ayarlar/davetler';
+export const invitationPath = (id: string) => `${INVITATIONS_PATH}/${encodeURIComponent(id)}`;
+/** The invited person's page, open without a session; the link's secret follows the #, which no server sees (ADR-0005). */
+export const ACCEPT_PATH = '/davet';
+export const invitationLink = (token: string) => `${window.location.origin}${ACCEPT_PATH}#${token}`;
 export const QUOTES_PATH = '/teklifler';
 export const NEW_QUOTE_PATH = '/teklifler/yeni';
 export const quotePath = (id: string) => `${QUOTES_PATH}/${encodeURIComponent(id)}`;
@@ -24,6 +30,20 @@ export function usePath(): string {
   return useSyncExternalStore(subscribeToHistory, currentPath);
 }
 
+function subscribeToHash(onChange: () => void) {
+  window.addEventListener('hashchange', onChange);
+  const unsubscribe = subscribeToHistory(onChange);
+  return () => {
+    window.removeEventListener('hashchange', onChange);
+    unsubscribe();
+  };
+}
+
+/** What follows the # in the address; re-renders when another link is pasted over it. */
+export function useHash(): string {
+  return useSyncExternalStore(subscribeToHash, () => window.location.hash.slice(1));
+}
+
 /** The history entry of a page opened by a button or link that is gone with its page: the new page takes the focus. */
 export const FOCUS_LOST = 'focus-lost';
 
@@ -34,13 +54,16 @@ export function takeFocusLost(): boolean {
   return true;
 }
 
+/** The history entry of the user list after an invitation was cancelled: the list says so once. */
+export const INVITATION_CANCELLED = 'invitation-cancelled';
+
 /** Gives the focus a place after what held it was disabled or went away; a focus the user has moved elsewhere stays. */
 export function focusIfLost(element: HTMLElement | null | undefined): void {
   if (document.activeElement === document.body) element?.focus();
 }
 
 /** A new history entry, no full page load. */
-export function navigate(path: string, state: typeof FOCUS_LOST | null = null): void {
+export function navigate(path: string, state: typeof FOCUS_LOST | typeof INVITATION_CANCELLED | null = null): void {
   if (window.location.pathname === path) return;
   window.history.pushState(state, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));

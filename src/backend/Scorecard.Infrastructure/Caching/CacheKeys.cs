@@ -27,5 +27,10 @@ public static class CacheKeys
 
     public static string IpEvent(string ip, long window) => $"auth:ip-event:{ip}:{window}";
 
+    /// <summary>Attempts to open or accept an invitation, apart from sign-in's (spec 0008, Req 3).</summary>
+    public static string InvitationIpAttempts(string ip) => $"auth:invite-ip:{ip}";
+
+    public static string InvitationIpEvent(string ip, long window) => $"auth:invite-ip:event:{ip}:{window}";
+
     private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }

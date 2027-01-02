@@ -9,13 +9,14 @@ public static class ResultResponses
     public const string StaleType = "urn:scorecard:quotes:stale";
     public const string InvalidStateType = "urn:scorecard:quotes:invalid-state";
 
-    public static IResult ToResponse<T>(this Result<T> result, Func<T, IResult> success) =>
+    /// <param name="staleType">The conflict's type for this kind of record.</param>
+    public static IResult ToResponse<T>(this Result<T> result, Func<T, IResult> success, string staleType = StaleType) =>
         result.Error is not { } error
             ? success(result.Value)
             : error.Kind switch
             {
                 ErrorKind.Validation => Problem(StatusCodes.Status400BadRequest, ValidationType, "Alanlar geçersiz", error.Fields),
-                ErrorKind.Conflict => Problem(StatusCodes.Status409Conflict, StaleType, "Kayıt bu arada değişti"),
+                ErrorKind.Conflict => Problem(StatusCodes.Status409Conflict, staleType, "Kayıt bu arada değişti"),
                 ErrorKind.InvalidState => Problem(StatusCodes.Status409Conflict, InvalidStateType, "Bu durumda yapılamaz"),
                 _ => throw new InvalidOperationException($"No response for {error.Kind}."),
             };

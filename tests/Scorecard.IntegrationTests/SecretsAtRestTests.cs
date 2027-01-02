@@ -11,7 +11,7 @@ namespace Scorecard.IntegrationTests;
 [Trait("Category", "Integration")]
 public class SecretsAtRestTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncLifetime
 {
-    private static readonly string[] Tables = ["organizations", "users", "sessions", "refresh_tokens", "event_log"];
+    private static readonly string[] Tables = ["organizations", "users", "sessions", "refresh_tokens", "event_log", "invitations"];
 
     public async ValueTask InitializeAsync() => await factory.ResetAsync();
 
@@ -37,6 +37,35 @@ public class SecretsAtRestTests(ApiFactory factory) : IClassFixture<ApiFactory>,
         }
 
         database.ShouldContain("AQAAAA"); // the PBKDF2 hash format marker: the password is stored, hashed
+    }
+
+    /// <summary>Spec 0008, AC-9: neither the link nor the chosen password, pending or accepted; the hash is there.</summary>
+    [Fact]
+    public async Task InvitationLinkAndPassword_NotInDatabaseOrLogs()
+    {
+        const string password = "Secilen-Gizli-Parola-1";
+        using var client = factory.CreateApiClient("203.0.113.72");
+        var owner = await client.TokenAsync("sahip@boreas.test");
+        var pending = await client.InvitedAsync(owner, "gizli.bekleyen@ornek.test");
+        var renewed = await client.RenewAsync(owner, pending.Id).ReadAsync<InvitationsApi.Ready>();
+        var accepted = await client.InvitedAsync(owner, "gizli.kabul@ornek.test");
+        (await client.PreviewAsync(accepted.Token)).Dispose();
+        (await client.AcceptAsync(accepted.Token, "kisa-gizli")).Dispose();
+        (await client.AcceptAsync(accepted.Token, password)).Dispose();
+
+        var database = await DumpAsync(Tables);
+        var logs = factory.Logs.All;
+
+        foreach (var secret in new[] { pending.Token, renewed.Token, accepted.Token, password, "kisa-gizli" })
+        {
+            database.ShouldNotContain(secret);
+            logs.ShouldNotContain(secret);
+        }
+
+        logs.ShouldNotContain("gizli.bekleyen@ornek.test");
+        logs.ShouldNotContain("gizli.kabul@ornek.test");
+        database.ShouldContain("token_hash");
+        database.ShouldContain("gizli.kabul@ornek.test"); // accepted: the user is there
     }
 
     [Fact]

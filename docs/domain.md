@@ -31,6 +31,8 @@ Kodda İngilizce karşılık kullanılır (`docs/conventions.md` "Naming"); sohb
 | Kurum (Organization) | Kiracı (tenant). Ürünü kullanan şirket; para birimi, mali yıl başlangıcı, saat dilimi, gider kategorileri onun ayarıdır. | "Müşteri" ile karıştırma: müşteri, kurumun teklif verdiği firmadır. |
 | Oturum (Session) | Bir tarayıcıdaki girişten çıkışa kadar süren kimlik: 15 dakikalık erişim anahtarı, her kullanımda dönen tazeleme kanıtı; 7 gün kullanılmazsa ya da açılışından 30 gün sonra biter (spec 0002, ADR-0003). | Aynı tarayıcının sekmeleri tek oturumdur; farklı tarayıcı ve cihazlar ayrı oturumdur. |
 | Kullanıcı (User) | Bir kuruma bağlı kişi; rolü: sahip, satış, finans, görüntüleyici. | Public bağlantıyı açan müşteri kullanıcı değildir. |
+| Davet (Invitation) | Sahip'in (ilk davette işletmecinin) bir kişiyi role çağıran kaydı; tek kullanımlık, süreli bağlantısı kişiye elle iletilir (spec 0008). | Yalnız bekleyen davet saklanır; kabul ya da iptal edilince silinir. |
+| İşletmeci (Operator) | Ürünü işleten kişi; kurumu sunucuda komutla açar, ilk Sahip'in bağlantısını iletir (spec 0008). | Kurumun kullanıcısı ya da rolü değildir. |
 | Müşteri (Customer) | Hafif kart: unvan, iletişim, etiketler. Teklif ve işlerin çapası. | CRM kaydı değildir; iletişim geçmişi tutulmaz. |
 | Teklif (Quote) | `TKF-YYYY-NNN` kimlikli, sürümlü satış teklifi. | Revizyon ayrı teklif değildir. |
 | Revizyon (QuoteRevision) | Teklifin sürüm zincirindeki bir halka (R0, R1, …): tutar, kapsam notu, tarih. | Salt eklenir; son revizyon geçerli olandır. |
@@ -47,7 +49,7 @@ Kodda İngilizce karşılık kullanılır (`docs/conventions.md` "Naming"); sohb
 | Gider (Expense) | Tarih, kategori, tutar, açıklama, isteğe bağlı tekrar kuralı. | Tekrarlı gider projeksiyon üretir. |
 | Karne (Scorecard) | Hesaplanan görünüm: hedef vs gerçekleşme, açık hat, gelir−gider, geciken tahsilat, ileri projeksiyon. | Varlık değildir; tablo olarak saklanmaz. |
 | Projeksiyon | Planlı (BEKLİYOR) gelir satırları + tekrarlı giderlerden ileri ayların görünümü. | Tahmin/senaryo değildir (v3). |
-| Public teklif bağlantısı (Public quote link) | Müşterinin girişsiz, tekil ve süreli token ile teklifi görüp onayladığı bağlantı. | İnternete açık tek yüzey. |
+| Public teklif bağlantısı (Public quote link) | Müşterinin girişsiz, tekil ve süreli token ile teklifi görüp onayladığı bağlantı. | Davet bağlantısıyla karıştırma: o, kullanıcı hesabı açar. |
 | EventLog | Durum geçişleri, revizyonlar, hedef değişiklikleri, düzeltmeler ve güvenlik olaylarının salt-ekleme kaydı. | Uygulama logu değildir. |
 | Dönem (Period) | Takvim ayı, `YYYY-MM`. | Mali yıl başlangıcı çeyrek/yıl roll-up'ını belirler. |
 
@@ -97,6 +99,6 @@ Kodda İngilizce karşılık kullanılır (`docs/conventions.md` "Naming"); sohb
 ## Sensitive areas
 1. **Kiracı izolasyonu:** tenant_id filtresi, tenant çözümleme, komşu kiracı verisi, önbellek anahtarları.
 2. **Kimlik doğrulama ve RBAC:** giriş, parola, JWT ve yenileme, OIDC, roller ve yetki matrisi (`docs/security.md`).
-3. **Public teklif bağlantısı ve onayı:** token üretimi ve saklanması, süre, rate limiting, değiştirilemez onay kaydı; internete açık tek yüzey.
+3. **Public teklif bağlantısı ve onayı:** token üretimi ve saklanması, süre, rate limiting, değiştirilemez onay kaydı. İnternete açık öbür oturumsuz yüzey davet bağlantısıdır (alan 2, ADR-0005).
 4. **Excel içe aktarımı:** dosya ve içerik doğrulama, formül enjeksiyonu.
 5. **Para hesapları:** gelir dağıtımı (BR-9), kısmi tahsilat (BR-12), gerçekleşme (BR-13), hedef roll-up (BR-14), karne toplamları ve projeksiyon.

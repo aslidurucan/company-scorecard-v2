@@ -42,10 +42,10 @@
     giriş ve oturum yoktur. Çıkış başarısızsa çerez silinmez.
   - `X-Forwarded-For` yalnız `Network:TrustedProxyNetwork` ağından (compose ağı) kabul edilir.
 - **Varsayılan ret:** her uç kimlik doğrulama ve yetki ister (`FallbackPolicy`, spec 0002); açık uçlar yalnız
-  `POST /api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` (bu ikisi çerezle doğrulanır) ve PublicQuote'tur. Spec 0008 ile iki açık uç daha gelecek: `POST /api/invitations/preview` ve `POST /api/invitations/accept` (davet bağlantısıyla doğrulanır; spec 0010). Kalıcı istisna: `GET /health` (yalnız `Healthy`/`Unhealthy` döner, veri ve iç ayrıntı taşımaz; konteyner ve yük dengeleyici kontrolü için).
+  `POST /api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` (bu ikisi çerezle doğrulanır), `POST /api/invitations/preview` ve `/api/invitations/accept` (davet bağlantısıyla doğrulanır; spec 0008) ve PublicQuote'tur. Kalıcı istisna: `GET /health` (yalnız `Healthy`/`Unhealthy` döner, veri ve iç ayrıntı taşımaz; konteyner ve yük dengeleyici kontrolü için).
 - **Yetki, pipeline'da zorunludur (spec 0003, ADR-0004):** her Mediator isteği tam olarak bir erişim
   özniteliği taşır: `[RequiresPermission(<izin>)]` ya da `[AnonymousRequest]` (yalnız Login, Refresh,
-  Logout; spec 0008 ile `PreviewInvitationQuery` ve `AcceptInvitationCommand` da gelecek, spec 0010). `AuthorizationBehavior` özniteliksiz isteği reddeder (fail closed) ve izni olmayan rolü handler
+  Logout, `PreviewInvitationQuery`, `AcceptInvitationCommand`). `AuthorizationBehavior` özniteliksiz isteği reddeder (fail closed) ve izni olmayan rolü handler
   çalışmadan durdurur. Sıra: oturum (401) → rol yetkisi (403) → kurum (404).
 - **Kurum sınırı:** her `ITenantOwned` varlıkta EF global filtresi; kurum bağlamı olmadan sorgu çalışmaz
   (`TenantContextMissingException`, 500, iç ayrıntı yok). Yazmada `OrganizationId` concurrency token'dır ve
@@ -68,7 +68,7 @@
 
   "—" erişim yok demektir. Matris bir izin listesidir: içine eklenen her hücre kendi mini-spec'ini
   ister (`docs/testing.md`, Lists that grow). "Ayarlar / Kullanıcılar" sütunu spec 0003 ile girdi.
-  Kullanıcı yönetimi yazma izninin kodu `users.write`'tır ve yalnız Sahip'tedir (spec 0010); onu isteyen ilk uçlar spec 0008 ile gelecek.
+  Kullanıcı yönetimi yazma izninin kodu `users.write`'tır ve yalnız Sahip'tedir (spec 0010); davet uçları onu ister (spec 0008).
   Teklif yazma izninin kodu `quotes.write`'tır (spec 0005). Satış'ın "kendi teklifleri" sınırını izin değil,
   kayıt kuralı uygular (spec 0004): `Scorecard.Application.Quotes.QuoteAccess`. `IQuoteStore`'un her okuma yöntemi onu
   zorunlu parametre alır; Sahip ve Finans dışındaki her rol yalnız kendi tekliflerini görür (fail closed). Sorumlu
@@ -81,6 +81,10 @@
   yalnız SHA-256 özeti saklanır. Token tek teklife bağlıdır ve süreyle sınırlıdır (varsayılan 21 gün).
   Görüntüleme ve onay, IP ve zaman damgasıyla EventLog'a yazılır. Onay, tutar ve revizyon özetini
   yeniden gösterir; onay kaydı değiştirilemez. PublicQuote iç API'nin JWT şemasını tanımaz.
+- **Davet bağlantısı (hassas alan, spec 0008, ADR-0005):** 256 bit rastgele token, veritabanında yalnız SHA-256
+  özeti; 7 gün geçerli, tek kullanımlık. Adreste `#`'ten sonra durur, sunucuya yalnız istek gövdesinde gelir ve
+  hiçbir kayda yazılmaz. Geçersizliğin nedeni söylenmez. İki açık uç IP başına ortak sayaçla sınırlıdır; Redis
+  yoksa 503. Kurumu yalnız sunucudaki işletmeci komutu açar, hiçbir uç açamaz.
 - **Rate limiting:** public uçlarda IP ve token bazlı sıkı limit (aşımda 429), girişte brute force eşiği,
   iç API'de kullanıcı bazlı adil kullanım limiti. Eşik değerleri konfigürasyondadır; pilotla kalibre
   edilir (`specs/backlog.md`).

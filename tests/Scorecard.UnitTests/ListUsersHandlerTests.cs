@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Scorecard.Application.Identity;
 using Scorecard.Domain.Identity;
 using Shouldly;
@@ -19,7 +20,7 @@ public class ListUsersHandlerTests
             Make("İlker Tan", Role.Finans), Make("Irmak Öz", Role.Finans), Make("Zeynep Sahip", Role.Sahip),
         ]);
 
-        var rows = await new ListUsersHandler(directory).Handle(new ListUsersQuery(), TestContext.Current.CancellationToken);
+        var rows = await new ListUsersHandler(directory, new FakeInvitationStore(), new FakeTimeProvider()).Handle(new ListUsersQuery(), TestContext.Current.CancellationToken);
 
         rows.Select(row => (row.Role, row.Name)).ShouldBe(
         [
@@ -28,6 +29,23 @@ public class ListUsersHandlerTests
             ("Finans", "Irmak Öz"), ("Finans", "İlker Tan"),
             ("Görüntüleyici", "Oya Kal"), ("Görüntüleyici", "Ömer Ak"),
         ]);
+    }
+
+    /// <summary>Spec 0008, AC-2: pending invitations stand in the same order, with their state; a person in both lists is the user.</summary>
+    [Fact]
+    public async Task Invitations_AreMixedIn_WithTheirStatus()
+    {
+        var organization = Guid.NewGuid();
+        var now = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
+        var store = new FakeInvitationStore();
+        store.Pending.Add(Invitation.Create(organization, "b@x.test", "Bora Ak", Role.Satis, "h1", now));
+        store.Pending.Add(Invitation.Create(organization, "d@x.test", "Deniz Su", Role.Satis, "h2", now - Invitation.Lifetime));
+        store.Pending.Add(Invitation.Create(organization, "c@x.test", "Cem Can", Role.Satis, "h3", now));
+        var directory = new Directory([User.Create(organization, "c@x.test", "Cem Can", Role.Satis, "hash"), User.Create(organization, "s@x.test", "Selim", Role.Sahip, "hash")]);
+
+        var rows = await new ListUsersHandler(directory, store, new FakeTimeProvider(now)).Handle(new ListUsersQuery(), TestContext.Current.CancellationToken);
+
+        rows.Select(row => (row.Name, row.Status)).ShouldBe([("Selim", "active"), ("Bora Ak", "invited"), ("Cem Can", "active"), ("Deniz Su", "invite-expired")]);
     }
 
     private sealed class Directory(IReadOnlyList<User> users) : IUserDirectory

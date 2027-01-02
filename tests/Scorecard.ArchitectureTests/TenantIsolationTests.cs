@@ -84,6 +84,22 @@ public class TenantIsolationTests
             .ShouldBeEmpty();
     }
 
+    /// <summary>Spec 0008, AC-1 (ADR-0005): no endpoint or handler can open an organization; only the operator's command does.</summary>
+    [Fact]
+    public void OrganizationOpening_IsCalledOnlyByTheOperatorCommand()
+    {
+        const string opening = "Scorecard.Application.Identity.OrganizationOpening";
+        const string command = "Scorecard.Api.Operations.OperatorCommand";
+        var users = OwnTypes
+            .Where(type => !type.FullName.StartsWith(opening, StringComparison.Ordinal))
+            .Where(type => type.Dependencies.Any(dependency => dependency.Target.FullName == opening))
+            .Select(type => type.FullName)
+            .ToList();
+
+        Assert.Contains(users, user => user.StartsWith(command, StringComparison.Ordinal)); // positive control
+        users.Where(user => !user.StartsWith(command, StringComparison.Ordinal)).ShouldBeEmpty();
+    }
+
     /// <summary>Every entity is organization-owned — filtered, with OrganizationId a concurrency token — or listed here.</summary>
     [Fact]
     public void EveryEntity_IsTenantOwnedOrAllowlisted()

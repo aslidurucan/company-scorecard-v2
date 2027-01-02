@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { json, problem, renderWithAuth, type Route } from '../test/auth';
@@ -7,10 +7,10 @@ import { USERS_TIMEOUT_MS } from './usersApi';
 import { UsersPage } from './UsersPage';
 
 const USERS = [
-  { id: '11111111-1111-1111-1111-111111111111', name: 'Selim Boreas', email: 'sahip@boreas.test', role: 'Sahip' },
-  { id: '22222222-2222-2222-2222-222222222222', name: 'Derya Akın', email: 'satis@boreas.test', role: 'Satış' },
-  { id: '33333333-3333-3333-3333-333333333333', name: 'Emre Yılmaz', email: 'finans@boreas.test', role: 'Finans' },
-  { id: '44444444-4444-4444-4444-444444444444', name: 'Gül Ilgaz', email: 'goruntuleyici@boreas.test', role: 'Görüntüleyici' },
+  { id: '11111111-1111-1111-1111-111111111111', name: 'Selim Boreas', email: 'sahip@boreas.test', role: 'Sahip', status: 'active' },
+  { id: '22222222-2222-2222-2222-222222222222', name: 'Derya Akın', email: 'satis@boreas.test', role: 'Satış', status: 'active' },
+  { id: '33333333-3333-3333-3333-333333333333', name: 'Emre Yılmaz', email: 'finans@boreas.test', role: 'Finans', status: 'active' },
+  { id: '44444444-4444-4444-4444-444444444444', name: 'Gül Ilgaz', email: 'goruntuleyici@boreas.test', role: 'Görüntüleyici', status: 'active' },
 ];
 
 const render = (users: Route) => renderWithAuth(<UsersPage />, { routes: { '/api/users': users } });
@@ -24,11 +24,11 @@ describe('UsersPage (spec 0003)', () => {
     const table = await screen.findByRole('table', { name: '4 kullanıcı' });
     expect(screen.getByRole('heading', { level: 1, name: 'Kullanıcılar' })).toBeInTheDocument();
     expect(
-      screen.getByText('Boreas Mühendislik kurumunun kullanıcıları. Davet ve rol değişikliği yakında.'),
+      screen.getByText('Boreas Mühendislik kurumunun kullanıcıları.'),
     ).toBeInTheDocument();
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual(
-      USERS.map((user) => [user.name, user.email, user.role]),
+      USERS.map((user) => [user.name, user.email, user.role, 'Etkin']),
     );
     expect(screen.getByText('Ayarlar — Kullanıcılar')).toBeInTheDocument();
   });
@@ -39,7 +39,7 @@ describe('UsersPage (spec 0003)', () => {
     const table = await screen.findByRole('table', { name: '4 kullanıcı' });
 
     const headers = within(table).getAllByRole('columnheader');
-    expect(headers.map((header) => header.textContent)).toEqual(['AD SOYAD', 'E-POSTA', 'ROL']);
+    expect(headers.map((header) => header.textContent)).toEqual(['AD SOYAD', 'E-POSTA', 'ROL', 'DURUM']);
     headers.forEach((header) => expect(header).toHaveAttribute('scope', 'col'));
 
     const link = within(table).getByRole('link', { name: 'Derya Akın' });
@@ -100,5 +100,34 @@ describe('UsersPage (spec 0003)', () => {
 
     const table = await screen.findByRole('table', { name: '4 kullanıcı' });
     expect(table.parentElement).toHaveClass('table-box'); // .table-box { overflow-x: auto } (styles.css)
+  });
+
+  describe('davetler (spec 0008, AC-10)', () => {
+    const INVITED = { id: 'i-1', name: 'Murat Kaya', email: 'murat@boreas.test', role: 'Satış', status: 'invited' };
+    const EXPIRED = { id: 'i-2', name: 'Seda Demir', email: 'seda@boreas.test', role: 'Finans', status: 'invite-expired' };
+
+    it('durum yazıyla görünür; davet satırı davet ayrıntısına gider', async () => {
+      render(() => json(200, [USERS[0], INVITED, EXPIRED]));
+
+      const table = await screen.findByRole('table', { name: '3 kullanıcı' });
+      const states = within(table).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[3]!.textContent);
+      expect(states).toEqual(['Etkin', 'Davet edildi', 'Davet süresi doldu']);
+      expect(within(table).getByRole('link', { name: 'Murat Kaya' })).toHaveAttribute('href', '/ayarlar/davetler/i-1');
+      expect(within(table).getByRole('link', { name: 'Selim Boreas' })).toHaveAttribute('href', `/ayarlar/kullanicilar/${USERS[0]!.id}`);
+      expect(screen.getByRole('link', { name: 'Kullanıcı davet et' })).toHaveAttribute('href', '/ayarlar/kullanicilar/davet');
+    });
+
+    it('iptalden sonra sonuç bir kez söylenir ve odağı alır', async () => {
+      window.history.replaceState('invitation-cancelled', '', '/ayarlar/kullanicilar');
+      const { unmount } = render(() => json(200, USERS));
+
+      const result = await screen.findByText('Davet iptal edildi.');
+      expect(result).toHaveAttribute('role', 'status');
+      await waitFor(() => expect(result).toHaveFocus());
+      unmount();
+      render(() => json(200, USERS));
+      await screen.findByRole('table', { name: '4 kullanıcı' });
+      expect(screen.queryByText('Davet iptal edildi.')).toBeNull();
+    });
   });
 });

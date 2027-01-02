@@ -54,19 +54,15 @@ public class RequestPermissionRulesTests
             .ShouldBeEmpty();
     }
 
-    /// <summary>
-    /// Spec 0010, CB-4: the anonymous requests are an allowlist by name. The first three must be there; the two
-    /// invitation requests may be. They do not exist yet, so their names are plain text; spec 0008 adds them and
-    /// turns this back into one exact list of five.
-    /// </summary>
+    /// <summary>Spec 0010, CB-4 and spec 0008: the anonymous requests are exactly these five, by name.</summary>
     [Fact]
-    public void AnonymousRequests_AreOnTheAllowlist()
+    public void AnonymousRequests_AreExactlyTheAllowlist()
     {
-        string[] required = [nameof(LoginCommand), nameof(LogoutCommand), nameof(RefreshCommand)];
-        string[] allowed = [.. required, "PreviewInvitationQuery", "AcceptInvitationCommand"];
-        var anonymous = Requests.Where(type => AccessRules.For(type).Anonymous).Select(type => type.Name).ToArray();
+        string[] allowed =
+        [
+            nameof(AcceptInvitationCommand), nameof(LoginCommand), nameof(LogoutCommand), nameof(PreviewInvitationQuery), nameof(RefreshCommand),
+        ];
 
-        required.Except(anonymous).ShouldBeEmpty("a request that must work without a session needs one");
-        anonymous.Except(allowed).ShouldBeEmpty("a request outside the allowlist works without a session");
+        Requests.Where(type => AccessRules.For(type).Anonymous).Select(type => type.Name).Order(StringComparer.Ordinal).ShouldBe(allowed);
     }
 }

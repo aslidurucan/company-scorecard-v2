@@ -40,6 +40,13 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
         ["GET /api/jobs"] = new[] { 200, 200, 200, 403 },
         ["GET /api/jobs/{id}"] = new[] { 200, 200, 200, 403 },
         ["GET /api/customers"] = new[] { 200, 200, 403, 403 },
+        // Spec 0008, AC-7: the owner invites; the link itself authenticates previewing and accepting.
+        ["POST /api/invitations"] = new[] { 201, 403, 403, 403 },
+        ["GET /api/invitations/{id}"] = new[] { 200, 403, 403, 403 },
+        ["POST /api/invitations/{id}/renew"] = new[] { 200, 403, 403, 403 },
+        ["POST /api/invitations/{id}/cancel"] = new[] { 204, 403, 403, 403 },
+        ["POST /api/invitations/preview"] = Anonymous,
+        ["POST /api/invitations/accept"] = Anonymous,
         ["POST /api/auth/login"] = Anonymous,
         ["POST /api/auth/refresh"] = Anonymous,
         ["POST /api/auth/logout"] = Anonymous,
@@ -63,6 +70,7 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
         var ownUser = await factory.UserIdAsync("goruntuleyici@boreas.test");
         using var client = factory.CreateApiClient();
         var satis = await client.TokenAsync("satis@boreas.test");
+        var sahip = await client.TokenAsync("sahip@boreas.test");
         var job = (await client.WonAsync(satis)).Job.Id;
         var actual = new List<string>();
         var expected = new List<string>();
@@ -71,8 +79,8 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
             var (token, _, _) = await client.SignInAsync($"{role}@boreas.test");
             foreach (var endpoint in Endpoints().Where(key => Expected.GetValueOrDefault(key) is int[]))
             {
-                using var response = endpoint.Contains("/api/quotes", StringComparison.Ordinal)
-                    ? await SendQuoteRequestAsync(client, endpoint, token, satis)
+                using var response = endpoint.Contains("/api/quotes", StringComparison.Ordinal) ? await SendQuoteRequestAsync(client, endpoint, token, satis)
+                    : endpoint.Contains("/api/invitations", StringComparison.Ordinal) ? await SendInvitationRequestAsync(client, endpoint, token, sahip)
                     : await client.GetAsync(endpoint.Split(' ')[1].Replace("{id}", (endpoint.Contains("/api/jobs", StringComparison.Ordinal) ? job : ownUser).ToString(), StringComparison.Ordinal), token);
                 actual.Add($"{role} {endpoint} → {(int)response.StatusCode}");
                 expected.Add($"{role} {endpoint} → {((int[])Expected[endpoint])[index]}");
@@ -126,6 +134,19 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
             _ => new QuotesApi.Form { Version = quote.Version, Note = "not" },
         };
         return await client.SendJsonAsync(method, path.Replace("{id}", quote.Id.ToString(), StringComparison.Ordinal), body, token);
+    }
+
+    /// <summary>A fresh invitation of the owner's for every request, so the answer is the matrix's and not a 404 of the data.</summary>
+    private static async Task<HttpResponseMessage> SendInvitationRequestAsync(HttpClient client, string endpoint, string token, string sahip)
+    {
+        var (method, path) = (new HttpMethod(endpoint.Split(' ')[0]), endpoint.Split(' ')[1]);
+        if (!path.Contains("{id}", StringComparison.Ordinal))
+        {
+            return await client.InviteAsync(token, $"{Guid.NewGuid():N}@boreas.test");
+        }
+
+        var ready = await client.InvitedAsync(sahip, $"{Guid.NewGuid():N}@boreas.test");
+        return await client.SendJsonAsync(method, path.Replace("{id}", ready.Id.ToString(), StringComparison.Ordinal), null, token);
     }
 
     private List<string> Endpoints()
