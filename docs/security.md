@@ -42,10 +42,10 @@
     giriş ve oturum yoktur. Çıkış başarısızsa çerez silinmez.
   - `X-Forwarded-For` yalnız `Network:TrustedProxyNetwork` ağından (compose ağı) kabul edilir.
 - **Varsayılan ret:** her uç kimlik doğrulama ve yetki ister (`FallbackPolicy`, spec 0002); açık uçlar yalnız
-  `POST /api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` (bu ikisi çerezle doğrulanır), `POST /api/invitations/preview` ve `/api/invitations/accept` (davet bağlantısıyla doğrulanır; spec 0008) ve PublicQuote'tur. Kalıcı istisna: `GET /health` (yalnız `Healthy`/`Unhealthy` döner, veri ve iç ayrıntı taşımaz; konteyner ve yük dengeleyici kontrolü için).
+  `POST /api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` (bu ikisi çerezle doğrulanır), `POST /api/invitations/preview` ve `/api/invitations/accept` (davet bağlantısıyla doğrulanır; spec 0008), spec 0011 ile gelecek `POST /api/password-resets/preview` ve `/api/password-resets/complete` ve PublicQuote'tur. Kalıcı istisna: `GET /health` (yalnız `Healthy`/`Unhealthy` döner, veri ve iç ayrıntı taşımaz; konteyner ve yük dengeleyici kontrolü için).
 - **Yetki, pipeline'da zorunludur (spec 0003, ADR-0004):** her Mediator isteği tam olarak bir erişim
   özniteliği taşır: `[RequiresPermission(<izin>)]` ya da `[AnonymousRequest]` (yalnız Login, Refresh,
-  Logout, `PreviewInvitationQuery`, `AcceptInvitationCommand`). `AuthorizationBehavior` özniteliksiz isteği reddeder (fail closed) ve izni olmayan rolü handler
+  Logout, `PreviewInvitationQuery`, `AcceptInvitationCommand`; spec 0011 ile `PreviewPasswordResetQuery`, `CompletePasswordResetCommand`). `AuthorizationBehavior` özniteliksiz isteği reddeder (fail closed) ve izni olmayan rolü handler
   çalışmadan durdurur. Sıra: oturum (401) → rol yetkisi (403) → kurum (404).
 - **Kurum sınırı:** her `ITenantOwned` varlıkta EF global filtresi; kurum bağlamı olmadan sorgu çalışmaz
   (`TenantContextMissingException`, 500, iç ayrıntı yok). Yazmada `OrganizationId` concurrency token'dır ve
