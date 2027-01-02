@@ -10,7 +10,8 @@ public static class UsersApi
     public const string SessionEndedType = "urn:scorecard:auth:unauthorized";
 
     public sealed record Detail(
-        Guid Id, string Name, string Email, string Role, string OrganizationName, string Status, int Version, string RoleCode, bool IsSelf);
+        Guid Id, string Name, string Email, string Role, string OrganizationName, string Status, int Version, string RoleCode, bool IsSelf,
+        PasswordResetsApi.Pending? PasswordReset = null);
 
     /// <summary>One Boreas user of a test's own, signing in with the seed password.</summary>
     public static async Task<Detail> NewUserAsync(this ApiFactory factory, Role role = Role.Satis, string name = "Derya Akın")
@@ -38,14 +39,15 @@ public static class UsersApi
         (await response.ProblemAsync()).Type.ShouldBe(type);
     }
 
-    /// <summary>Users, their sessions' ends and invitations: what a refused or failed change must leave as it was.</summary>
+    /// <summary>Users, their sessions' ends, invitations and password links: what a refused or failed change must leave as it was.</summary>
     public static Task<string> AccessSnapshotAsync(this ApiFactory factory) => factory.ScalarAsync<string>(
         """
         SELECT concat_ws('|',
             (SELECT string_agg(u::text, ';' ORDER BY id) FROM users u),
             (SELECT string_agg(concat(s.id, s.revoked_at), ';' ORDER BY id) FROM sessions s),
             (SELECT string_agg(i::text, ';' ORDER BY id) FROM invitations i),
-            (SELECT count(*) FROM event_log WHERE type LIKE 'User%' OR type LIKE 'Invitation%'))
+            (SELECT string_agg(r::text, ';' ORDER BY id) FROM password_resets r),
+            (SELECT count(*) FROM event_log WHERE type LIKE 'User%' OR type LIKE 'Invitation%' OR type LIKE 'PasswordReset%'))
         """);
 
     /// <summary>

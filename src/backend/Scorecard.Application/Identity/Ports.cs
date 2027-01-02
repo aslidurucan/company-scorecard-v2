@@ -26,7 +26,8 @@ public sealed record LockedUsers(User? Actor, User? Target);
 /// <summary>
 /// Users read with their row held until the transaction ends (spec 0009, ADR-0006). Whoever opens a session or makes an
 /// invitation link holds the user's row shared; changing a role or access locks it, so the two never overlap. Lock order
-/// everywhere: users (by id), then sessions, then invitations.
+/// everywhere: users (by id), then sessions, then invitations, then password links. One exception: using a password link
+/// locks it before the sessions, which is safe only because the same user's row is held first (ADR-0007).
 /// </summary>
 public interface IUserAccess
 {
@@ -38,6 +39,12 @@ public interface IUserAccess
 
     /// <summary>Both users of the session's organization, locked for a change and tracked.</summary>
     Task<LockedUsers> LockAsync(Guid actorId, Guid? targetId, CancellationToken cancellationToken);
+
+    /// <summary>Across organizations, for work that has no session: locks the user a password link belongs to.</summary>
+    Task<User?> LockAcrossAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Across organizations, for the operator's command: locks that organization's owners, disabled ones included.</summary>
+    Task<IReadOnlyList<User>> LockOwnersAcrossAsync(Guid organizationId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -81,6 +88,9 @@ public interface ILoginThrottle
 
     /// <summary>A successful sign-in resets the failure count.</summary>
     Task ResetAsync(string normalizedEmail, CancellationToken cancellationToken);
+
+    /// <summary>Lifts the e-mail's lock and resets its counts (spec 0011, Req 4); throws when Redis does not confirm it.</summary>
+    Task UnlockAsync(string normalizedEmail, CancellationToken cancellationToken);
 }
 
 public sealed record AccessToken(string Value, DateTimeOffset ExpiresAt);
@@ -195,6 +205,48 @@ public interface IInvitationStore
 
     /// <summary>Across organizations: writes the renewed first invitation at once.</summary>
     Task SaveFirstAsync(Invitation invitation, CancellationToken cancellationToken);
+}
+
+/// <summary>A new password link: the token is shown once, only the hash is stored (spec 0011, Req 3).</summary>
+public sealed record PasswordResetLink(string Token, string TokenHash);
+
+/// <summary>
+/// Pending password links (spec 0011, ADR-0007), at most one per user, expired ones included until replaced. "Across" is
+/// for work that has no session: using a link, and the operator's command. Whoever locks a user's link holds the user's
+/// row already; only a leaving owner's links to others are locked without it, and last of all.
+/// </summary>
+public interface IPasswordResetStore
+{
+    PasswordResetLink NewLink();
+
+    /// <summary>The link of a user of the session's organization.</summary>
+    Task<PasswordReset?> FindAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>The same, held until the transaction ends.</summary>
+    Task<PasswordReset?> LockAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Locks the user's own link and, when <paramref name="issuedToo"/>, those they made for others, in the session's organization.</summary>
+    Task<IReadOnlyList<PasswordReset>> LockOfAsync(Guid userId, bool issuedToo, CancellationToken cancellationToken);
+
+    void Add(PasswordReset reset);
+
+    /// <summary>Used, cancelled or replaced: the row goes.</summary>
+    void Remove(PasswordReset reset);
+
+    /// <summary>Across organizations: the user's password link this token is, expired or not.</summary>
+    Task<PasswordReset?> FindByTokenAsync(string token, CancellationToken cancellationToken);
+
+    /// <summary>Across organizations: <see cref="LockAsync"/>.</summary>
+    Task<PasswordReset?> LockAcrossAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Across organizations: writes what is staged, at once inside the running transaction.</summary>
+    Task SaveAcrossAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Guesses against password links (spec 0011, Req 4): one counter per IP, apart from sign-in's and the invitations'.</summary>
+public interface IPasswordResetThrottle
+{
+    Task<IpAttempt> RegisterPasswordResetAttemptAsync(string ip, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 /// <summary>Guesses against invitation links (spec 0008, Req 3): one counter per IP for previewing and accepting, apart from sign-in's.</summary>

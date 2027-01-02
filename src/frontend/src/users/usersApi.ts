@@ -1,6 +1,6 @@
-import { oneOf, send } from '../api';
+import { isBody, isNullOr, oneOf, send, texts } from '../api';
 import type { AuthClient } from '../auth/authClient';
-import { ROLE_CODES, type RoleCode } from '../invitations/invitationsApi';
+import { isMoment, ROLE_CODES, type RoleCode } from '../invitations/invitationsApi';
 
 /** GET /api/users (spec 0003, Req 6): the session's organization, already in role and name order. */
 export interface UserSummary {
@@ -26,6 +26,19 @@ export interface UserDetail extends UserSummary {
   roleCode: RoleCode;
   /** The session's own user. */
   isSelf: boolean;
+  /** The password reset link that still works, if there is one (spec 0011, Req 1); never the link itself. */
+  passwordReset: PendingPasswordReset | null;
+}
+
+export interface PendingPasswordReset {
+  id: string;
+  expiresAt: string;
+}
+
+/** The link's secret part: the server gives it once. */
+export interface PasswordResetReadyData {
+  token: string;
+  expiresAt: string;
 }
 
 export type Answer<T> = { kind: 'ok'; data: T } | { kind: 'forbidden' } | { kind: 'not-found' };
@@ -47,6 +60,10 @@ const isRow = (value: unknown): value is UserRow => isSummary(value) && STATUSES
 const isAccess = oneOf<UserAccess>('active', 'disabled');
 const isRoleCode = oneOf<RoleCode>(...ROLE_CODES);
 
+const isPending = (value: unknown): value is PendingPasswordReset => isBody(value) && texts(value, 'id') && isMoment(value.expiresAt);
+const isPendingOrNull = isNullOr(isPending);
+const isReady = (value: unknown): value is PasswordResetReadyData => isBody(value) && texts(value, 'token') && isMoment(value.expiresAt);
+
 function isDetail(value: unknown): value is UserDetail {
   if (!isSummary(value)) return false;
   const body = value as unknown as Record<string, unknown>;
@@ -55,7 +72,8 @@ function isDetail(value: unknown): value is UserDetail {
     isAccess(body.status) &&
     typeof body.version === 'number' &&
     isRoleCode(body.roleCode) &&
-    typeof body.isSelf === 'boolean'
+    typeof body.isSelf === 'boolean' &&
+    isPendingOrNull(body.passwordReset)
   );
 }
 
@@ -90,3 +108,7 @@ export const changeRole = (client: AuthClient, { id, version }: UserDetail, role
 export const disableUser = (client: AuthClient, { id, version }: UserDetail) => send(client, 'POST', `${pathOf(id)}/disable`, { version }, isDetail);
 
 export const enableUser = (client: AuthClient, { id, version }: UserDetail) => send(client, 'POST', `${pathOf(id)}/enable`, { version }, isDetail);
+
+/** Refused when the user or the pending link is no longer what this page shows (spec 0011, Req 1). */
+export const createPasswordResetLink = (client: AuthClient, { id, version, passwordReset }: UserDetail) =>
+  send(client, 'POST', `${pathOf(id)}/password-reset`, { version, pendingId: passwordReset?.id ?? null }, isReady);

@@ -2,6 +2,7 @@
 
 - Status: Accepted (aslidurucan, 2027-01-02)
 - Date: 2027-01-02
+- Extended by: `0007-password-reset-surface.md` (kilit sırasına parola yenileme bağlantısı eklenir, 2027-01-02)
 
 ## Context
 Spec 0009 ile Sahip bir kullanıcının rolünü değiştirir ya da erişimini kapatır ve kullanıcının bütün oturumları o anda

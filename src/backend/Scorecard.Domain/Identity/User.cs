@@ -56,6 +56,13 @@ public sealed class User : ITenantOwned
         Version++;
     }
 
+    /// <summary>The new password's hash replaces the old one (spec 0011, Req 4).</summary>
+    public void ChangePassword(string passwordHash)
+    {
+        PasswordHash = passwordHash;
+        Version++;
+    }
+
     public void Enable()
     {
         DisabledAt = null;

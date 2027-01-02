@@ -27,7 +27,7 @@ public sealed class RefreshTokenRow
 /// - sign-in and rotation activate the session <i>before</i> their transaction commits, while they hold the user's row
 ///   (sign-in) or the session's (rotation);
 /// - revocation (reuse, logout) deactivates <i>after</i> its commit — so a revoke always removes the mark last;
-/// - a role change or disabling deactivates <i>before</i> its commit, holding the user's and every session's row: whoever
+/// - a role change, disabling or a new password deactivates <i>before</i> its commit, holding the user's and every session's row: whoever
 ///   could set a mark again has committed already or waits and then sees the change (ADR-0006).
 /// The Redis TTL only cleans up; whether a session has ended is decided from its timestamps.
 /// </summary>

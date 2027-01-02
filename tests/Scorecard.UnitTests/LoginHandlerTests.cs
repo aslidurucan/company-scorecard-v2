@@ -154,6 +154,22 @@ public class LoginHandlerTests
         fixture.Events.Staged.ShouldHaveSingleItem().Detail.ShouldBe("user-disabled");
     }
 
+    /// <summary>Spec 0011, AC-4: the password was right when checked and is the old one when the session would open.</summary>
+    [Fact]
+    public async Task PasswordChangedWhileSigningIn_OpensNoSession_AndCountsAsAWrongPassword()
+    {
+        var fixture = new Fixture();
+        fixture.Users.BeforeHold = user => user.ChangePassword("new-hash");
+
+        var result = await fixture.LoginAsync(fixture.User.Email, Password);
+
+        result.ShouldBe(new LoginResult(LoginStatus.InvalidCredentials));
+        fixture.Sessions.Opened.ShouldBe(0);
+        fixture.Throttle.Resets.ShouldBeEmpty();
+        fixture.Throttle.FailedAttempts.ShouldBe(["attempt-1"]);
+        fixture.Events.Staged.ShouldHaveSingleItem().Detail.ShouldBe("password-changed");
+    }
+
     private sealed class Fixture
     {
         public Fixture()
@@ -198,6 +214,10 @@ public class LoginHandlerTests
 
         public Task<LockedUsers> LockAsync(Guid actorId, Guid? targetId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task<User?> LockAcrossAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<User>> LockOwnersAcrossAsync(Guid organizationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<User?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken) =>
             Task.FromResult(normalizedEmail == user.Email ? user : null);
 
@@ -241,6 +261,8 @@ public class LoginHandlerTests
             Resets.Add(normalizedEmail);
             return Task.CompletedTask;
         }
+
+        public Task UnlockAsync(string normalizedEmail, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class FakePasswords : IPasswordVerifier

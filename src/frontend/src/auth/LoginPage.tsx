@@ -92,6 +92,7 @@ export function LoginPage() {
             {submitting ? t.login.submitting : t.login.submit}
           </button>
         </form>
+        <p className="login-note">{t.login.forgot}</p>
         <p className="login-note">{t.login.note}</p>
       </main>
     </div>

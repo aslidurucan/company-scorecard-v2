@@ -10,6 +10,9 @@ export const invitationPath = (id: string) => `${INVITATIONS_PATH}/${encodeURICo
 /** The invited person's page, open without a session; the link's secret follows the #, which no server sees (ADR-0005). */
 export const ACCEPT_PATH = '/davet';
 export const invitationLink = (token: string) => `${window.location.origin}${ACCEPT_PATH}#${token}`;
+/** The same for someone who forgot their password (spec 0011, ADR-0007). */
+export const RESET_PASSWORD_PATH = '/parola-yenile';
+export const passwordResetLink = (token: string) => `${window.location.origin}${RESET_PASSWORD_PATH}#${token}`;
 export const QUOTES_PATH = '/teklifler';
 export const NEW_QUOTE_PATH = '/teklifler/yeni';
 export const quotePath = (id: string) => `${QUOTES_PATH}/${encodeURIComponent(id)}`;

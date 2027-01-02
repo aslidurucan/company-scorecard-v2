@@ -30,12 +30,14 @@ public static class UserStatus
 /// <param name="Version">Sent back with a change: an older one is refused (spec 0009, Req 5).</param>
 /// <param name="RoleCode">The role as a change takes it.</param>
 /// <param name="IsSelf">The session's own user: no one changes their own role or access (spec 0009, Req 3).</param>
+/// <param name="PasswordReset">Their pending password link (spec 0011, Req 1); null: none, or it has expired.</param>
 public sealed record UserDetailDto(
-    Guid Id, string Name, string Email, string Role, string OrganizationName, string Status, int Version, string RoleCode, bool IsSelf)
+    Guid Id, string Name, string Email, string Role, string OrganizationName, string Status, int Version, string RoleCode, bool IsSelf,
+    PendingPasswordResetDto? PasswordReset)
 {
-    public static UserDetailDto Of(User user, string organizationName, Guid sessionUserId) => new(
+    public static UserDetailDto Of(User user, string organizationName, Guid sessionUserId, PendingPasswordResetDto? passwordReset) => new(
         user.Id, user.DisplayName, user.Email, user.Role.DisplayName(), organizationName,
-        UserStatus.Of(user), user.Version, user.Role.Code(), user.Id == sessionUserId);
+        UserStatus.Of(user), user.Version, user.Role.Code(), user.Id == sessionUserId, passwordReset);
 }
 
 /// <summary>The organization's users and pending invitations: role order (Sahip, Satış, Finans, Görüntüleyici), then name in Turkish order.</summary>
@@ -71,7 +73,8 @@ public sealed class ListUsersHandler(IUserDirectory users, IInvitationStore invi
     }
 }
 
-public sealed class GetUserHandler(ICurrentPrincipal principal, IUserDirectory users, IOrganizationDirectory organizations)
+public sealed class GetUserHandler(
+    ICurrentPrincipal principal, TimeProvider clock, IUserDirectory users, IPasswordResetStore resets, IOrganizationDirectory organizations)
     : IQueryHandler<GetUserQuery, UserDetailDto>
 {
     public async ValueTask<UserDetailDto> Handle(GetUserQuery query, CancellationToken cancellationToken)
@@ -83,6 +86,7 @@ public sealed class GetUserHandler(ICurrentPrincipal principal, IUserDirectory u
 
         var user = await users.FindAsync(id, cancellationToken) ?? throw new NotFoundException("user", query.Id);
         var organizationName = await organizations.GetNameAsync(user.OrganizationId, cancellationToken) ?? string.Empty;
-        return UserDetailDto.Of(user, organizationName, principal.UserId);
+        var reset = await resets.FindAsync(user.Id, cancellationToken);
+        return UserDetailDto.Of(user, organizationName, principal.UserId, PendingPasswordResetDto.Of(reset, clock.GetUtcNow()));
     }
 }

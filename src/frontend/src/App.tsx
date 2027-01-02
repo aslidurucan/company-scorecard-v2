@@ -17,10 +17,12 @@ import {
   NEW_QUOTE_PATH,
   QUOTES_PATH,
   redirect,
+  RESET_PASSWORD_PATH,
   useHash,
   USERS_PATH,
   usePath,
 } from './navigation';
+import { ResetPasswordPage } from './passwordResets/ResetPasswordPage';
 import { QuoteFormPage } from './quotes/QuoteFormPage';
 import { QuotesPage } from './quotes/QuotesPage';
 import { WinQuotePage } from './quotes/WinQuotePage';
@@ -37,6 +39,7 @@ type Route =
   | { kind: 'invite' }
   | { kind: 'invitation'; id: string }
   | { kind: 'accept' }
+  | { kind: 'reset-password' }
   | { kind: 'quotes'; id: string | null }
   | { kind: 'quote-form'; id: string | null }
   | { kind: 'quote-win'; id: string }
@@ -47,6 +50,7 @@ type Route =
 function match(path: string): Route {
   if (path === HOME_PATH) return { kind: 'scorecard' };
   if (path === ACCEPT_PATH) return { kind: 'accept' };
+  if (path === RESET_PASSWORD_PATH) return { kind: 'reset-password' };
   if (path === USERS_PATH) return { kind: 'users' };
   if (path === INVITE_PATH) return { kind: 'invite' };
   if (path.startsWith(INVITATIONS_PATH + '/')) {
@@ -85,23 +89,25 @@ function decode(id: string): string {
 /**
  * Routing. No session → /giris (spec 0002, Req 8). With a session: /giris and unknown paths → Karne, so
  * after sign-in Karne always opens; a page the role cannot see → "yetki yok" (spec 0003, Req 7).
- * /davet is the one page outside this: it is the same with and without a session (spec 0008, Req 3).
+ * /davet and /parola-yenile are outside this: they are the same with and without a session (specs 0008 and 0011).
  */
 export function App() {
   const { status, session } = useAuth();
   const path = usePath();
   const hash = useHash();
   const route = match(path);
+  const byLink = route.kind === 'accept' || route.kind === 'reset-password';
   const target =
-    route.kind === 'accept' ? null : status === 'signed-out' ? LOGIN_PATH : status === 'signed-in' && route.kind === 'unknown' ? HOME_PATH : null;
+    byLink ? null : status === 'signed-out' ? LOGIN_PATH : status === 'signed-in' && route.kind === 'unknown' ? HOME_PATH : null;
 
   // Layout effect: the URL changes in the same commit as the screen, never a frame later.
   useLayoutEffect(() => {
     if (target) redirect(target);
   }, [target, path]);
 
-  // The invited person needs no session, and one that is open changes nothing here; another link starts afresh.
+  // Whoever has the link needs no session, and one that is open changes nothing here; another link starts afresh.
   if (route.kind === 'accept') return <AcceptInvitationPage key={hash} token={hash} />;
+  if (route.kind === 'reset-password') return <ResetPasswordPage key={hash} token={hash} />;
   if (status === 'checking') return null;
   if (status !== 'signed-in') return <LoginPage />;
 

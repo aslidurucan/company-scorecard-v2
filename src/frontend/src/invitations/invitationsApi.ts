@@ -28,7 +28,7 @@ export interface InvitationPreview {
   role: string;
 }
 
-const isMoment = (value: unknown) => isText(value) && !Number.isNaN(Date.parse(value));
+export const isMoment = (value: unknown) => isText(value) && !Number.isNaN(Date.parse(value));
 const isReady = (body: unknown): body is InvitationReadyData => isBody(body) && texts(body, 'id', 'token') && isMoment(body.expiresAt);
 const isDetail = (body: unknown): body is InvitationDetail =>
   isBody(body) &&
@@ -67,15 +67,18 @@ export async function cancelInvitation(client: AuthClient, id: string): Promise<
   return { kind: 'ok', data: null };
 }
 
-export type LinkRefusal = { kind: 'invalid' } | { kind: 'unusable' } | { kind: 'rate-limited' };
+type LinkRefusal = { kind: 'invalid' } | { kind: 'unusable' } | { kind: 'rate-limited' };
 
-const REFUSALS: Record<string, LinkRefusal> = {
+/** The problem types a link's requests may come back with. */
+type Refusals<R> = Record<string, R>;
+
+const REFUSALS: Refusals<LinkRefusal> = {
   'urn:scorecard:invitations:invalid': { kind: 'invalid' },
   'urn:scorecard:invitations:unusable': { kind: 'unusable' },
   'urn:scorecard:invitations:rate-limited': { kind: 'rate-limited' },
 };
 
-/** The invited person has no session: a plain request, without a token or a cookie (plan 0008, L-5). */
+/** The person with the link has no session: a plain request, without a token or a cookie (plan 0008, L-5). */
 async function post(path: string, body: object): Promise<{ status: number; body: unknown }> {
   return withTimeout(async (signal) => {
     const response = await fetch(path, {
@@ -90,30 +93,44 @@ async function post(path: string, body: object): Promise<{ status: number; body:
 }
 
 /** Only an answer the server really gives counts as a refusal; a proxy's 404 or 429 page is a connection problem. */
-function refusalOf(path: string, answer: { status: number; body: unknown }): LinkRefusal {
+function refusalOf<R>(refusals: Refusals<R>, path: string, answer: { status: number; body: unknown }): R {
   const type = isBody(answer.body) && isText(answer.body.type) ? answer.body.type : '';
-  const refusal = REFUSALS[type];
+  const refusal = refusals[type];
   if (!refusal) throw new Error(`${path} failed: ${answer.status}`);
   return refusal;
 }
 
-export async function previewInvitation(token: string): Promise<{ kind: 'ok'; data: InvitationPreview } | LinkRefusal> {
-  const path = '/api/invitations/preview';
+/** Looks at a link, an invitation's or a password reset's (specs 0008 and 0011). */
+export async function previewLink<P, R>(
+  path: string,
+  token: string,
+  valid: (body: unknown) => body is P,
+  refusals: Refusals<R>,
+): Promise<{ kind: 'ok'; data: P } | R> {
   const answer = await post(path, { token });
-  if (answer.status !== 200) return refusalOf(path, answer);
-  if (!isPreview(answer.body)) throw new Error(`${path} has an unexpected shape`);
+  if (answer.status !== 200) return refusalOf(refusals, path, answer);
+  if (!valid(answer.body)) throw new Error(`${path} has an unexpected shape`);
   return { kind: 'ok', data: answer.body };
 }
 
-export async function acceptInvitation(token: string, password: string): Promise<{ kind: 'ok' } | { kind: 'password'; reason: string } | LinkRefusal> {
-  const path = '/api/invitations/accept';
+/** Uses a link up with the person's new password. */
+export async function sendPassword<R>(
+  path: string,
+  token: string,
+  password: string,
+  refusals: Refusals<R>,
+): Promise<{ kind: 'ok' } | { kind: 'password'; reason: string } | R> {
   const answer = await post(path, { token, password });
   if (answer.status === 204) return { kind: 'ok' };
   if (answer.status === 400 && isBody(answer.body) && isBody(answer.body.errors) && isText(answer.body.errors.password)) {
     return { kind: 'password', reason: answer.body.errors.password };
   }
-  return refusalOf(path, answer);
+  return refusalOf(refusals, path, answer);
 }
+
+export const previewInvitation = (token: string) => previewLink('/api/invitations/preview', token, isPreview, REFUSALS);
+
+export const acceptInvitation = (token: string, password: string) => sendPassword('/api/invitations/accept', token, password, REFUSALS);
 
 async function withTimeout<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();

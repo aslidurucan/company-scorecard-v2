@@ -1,7 +1,6 @@
 # Security
 
-> Bootstrap 2026-12-20'de, brief §9 ve bootstrap röportajından dolduruldu. Baseline rules agents
-> must honor in every plan and review.
+> Baseline rules agents must honor in every plan and review.
 
 ## Secrets
 - Secrets never enter the repo, specs, prompts, or chat. `.env` is gitignored; provide `.env.example`.
@@ -28,7 +27,7 @@
 
 ## AuthN / AuthZ
 - **Kimlik (spec 0002, ADR-0003):** e-posta + parola; parolalar ASP.NET Core `PasswordHasher` (PBKDF2) ile
-  saklanır. ASP.NET Core Identity'nin tamamı kullanılmaz. Google ve Microsoft OIDC (SSO) v2'dedir.
+  saklanır. ASP.NET Core Identity'nin tamamı kullanılmaz.
   - Erişim JWT'si 15 dakika geçerlidir; HS256, `ClockSkew` sıfır, süre uygulamanın `TimeProvider`'ıyla doğrulanır.
     İmzalama anahtarı ortamdan gelir (`Auth__SigningKey`, en az 32 bayt); yoksa API açılmaz.
   - Yenileme token'ı her kullanımda döndürülür; ikinci kullanımı oturumu tamamen iptal eder.
@@ -42,10 +41,10 @@
     giriş ve oturum yoktur. Çıkış başarısızsa çerez silinmez.
   - `X-Forwarded-For` yalnız `Network:TrustedProxyNetwork` ağından (compose ağı) kabul edilir.
 - **Varsayılan ret:** her uç kimlik doğrulama ve yetki ister (`FallbackPolicy`, spec 0002); açık uçlar yalnız
-  `POST /api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` (bu ikisi çerezle doğrulanır), `POST /api/invitations/preview` ve `/api/invitations/accept` (davet bağlantısıyla doğrulanır; spec 0008), spec 0011 ile gelecek `POST /api/password-resets/preview` ve `/api/password-resets/complete` ve PublicQuote'tur. Kalıcı istisna: `GET /health` (yalnız `Healthy`/`Unhealthy` döner, veri ve iç ayrıntı taşımaz; konteyner ve yük dengeleyici kontrolü için).
+  `POST /api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` (bu ikisi çerezle doğrulanır), `POST /api/invitations/preview` ve `/api/invitations/accept` (davet bağlantısıyla doğrulanır; spec 0008), `POST /api/password-resets/preview` ve `/api/password-resets/complete` (parola bağlantısıyla; spec 0011) ve PublicQuote'tur. Kalıcı istisna: `GET /health` (yalnız `Healthy`/`Unhealthy` döner, veri ve iç ayrıntı taşımaz; konteyner ve yük dengeleyici kontrolü için).
 - **Yetki, pipeline'da zorunludur (spec 0003, ADR-0004):** her Mediator isteği tam olarak bir erişim
   özniteliği taşır: `[RequiresPermission(<izin>)]` ya da `[AnonymousRequest]` (yalnız Login, Refresh,
-  Logout, `PreviewInvitationQuery`, `AcceptInvitationCommand`; spec 0011 ile `PreviewPasswordResetQuery`, `CompletePasswordResetCommand`). `AuthorizationBehavior` özniteliksiz isteği reddeder (fail closed) ve izni olmayan rolü handler
+  Logout, `PreviewInvitationQuery`, `AcceptInvitationCommand`, `PreviewPasswordResetQuery`, `CompletePasswordResetCommand`). `AuthorizationBehavior` özniteliksiz isteği reddeder (fail closed) ve izni olmayan rolü handler
   çalışmadan durdurur. Sıra: oturum (401) → rol yetkisi (403) → kurum (404).
 - **Kurum sınırı:** her `ITenantOwned` varlıkta EF global filtresi; kurum bağlamı olmadan sorgu çalışmaz
   (`TenantContextMissingException`, 500, iç ayrıntı yok). Yazmada `OrganizationId` concurrency token'dır ve
@@ -67,7 +66,7 @@
 | Görüntüleyici | — | — | — | — | okuma | — |
 
   "—" erişim yok demektir. Matris bir izin listesidir: içine eklenen her hücre kendi mini-spec'ini
-  ister (`docs/testing.md`, Lists that grow). "Ayarlar / Kullanıcılar" sütunu spec 0003 ile girdi.
+  ister (`docs/testing.md`, Lists that grow).
   Kullanıcı yönetimi yazma izninin kodu `users.write`'tır ve yalnız Sahip'tedir (spec 0010); davet uçları onu ister (spec 0008).
   Teklif yazma izninin kodu `quotes.write`'tır (spec 0005). Satış'ın "kendi teklifleri" sınırını izin değil,
   kayıt kuralı uygular (spec 0004): `Scorecard.Application.Quotes.QuoteAccess`. `IQuoteStore`'un her okuma yöntemi onu
@@ -86,6 +85,9 @@
   özeti; 7 gün geçerli, tek kullanımlık. Adreste `#`'ten sonra durur, sunucuya yalnız istek gövdesinde gelir ve
   hiçbir kayda yazılmaz. Geçersizliğin nedeni söylenmez. İki açık uç IP başına ortak sayaçla sınırlıdır; Redis
   yoksa 503. Kurumu yalnız sunucudaki işletmeci komutu açar, hiçbir uç açamaz.
+- **Parola yenileme bağlantısı (hassas alan, spec 0011, ADR-0007):** davet bağlantısı gibidir; 24 saat, ayrı
+  IP sayacı. Sahip başkası için, tek Sahip için işletmeci komutu üretir. Yeni parola oturumları ve
+  hesap kilidini aynı işlemde bitirir; Redis yoksa 503, parola değişmez. Rol ya da erişim değişince bağlantı iptal olur.
 - **Rate limiting:** public uçlarda IP ve token bazlı sıkı limit (aşımda 429), girişte brute force eşiği,
   iç API'de kullanıcı bazlı adil kullanım limiti. Eşik değerleri konfigürasyondadır; pilotla kalibre
   edilir (`specs/backlog.md`).

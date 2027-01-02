@@ -28,6 +28,10 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
         ["POST /api/users/{id}/role"] = new[] { 200, 403, 403, 403 },
         ["POST /api/users/{id}/disable"] = new[] { 200, 403, 403, 403 },
         ["POST /api/users/{id}/enable"] = new[] { 200, 403, 403, 403 },
+        // Spec 0011, AC-8: only the owner makes a password link; the link itself authenticates using it.
+        ["POST /api/users/{id}/password-reset"] = new[] { 200, 403, 403, 403 },
+        ["POST /api/password-resets/preview"] = Anonymous,
+        ["POST /api/password-resets/complete"] = Anonymous,
         // Spec 0004, AC-6: Teklif. Sahip and Satış read and write, Finans reads, Görüntüleyici has nothing.
         ["GET /api/quotes"] = new[] { 200, 200, 200, 403 },
         ["GET /api/quotes/owners"] = new[] { 200, 200, 200, 403 },

@@ -54,23 +54,12 @@ public class RequestPermissionRulesTests
             .ShouldBeEmpty();
     }
 
-    /// <summary>
-    /// Spec 0012, CB-1 (supersedes 0010/CB-4): these five requests are anonymous, and besides them only the two that
-    /// reset a password may be. Those come with spec 0011, so their names are text until then; 0011 makes this an exact
-    /// list of seven again.
-    /// </summary>
+    /// <summary>Spec 0012, CB-1: exactly these seven requests work without a session. Another one needs its own mini-spec.</summary>
     [Fact]
-    public void AnonymousRequests_AreOnTheAllowlist()
-    {
-        string[] required =
+    public void AnonymousRequests_AreExactlyTheAllowlist() =>
+        Requests.Where(type => AccessRules.For(type).Anonymous).Select(type => type.Name).Order(StringComparer.Ordinal).ShouldBe(
         [
-            nameof(AcceptInvitationCommand), nameof(LoginCommand), nameof(LogoutCommand), nameof(PreviewInvitationQuery), nameof(RefreshCommand),
-        ];
-        string[] allowed = [.. required, "CompletePasswordResetCommand", "PreviewPasswordResetQuery"];
-
-        var anonymous = Requests.Where(type => AccessRules.For(type).Anonymous).Select(type => type.Name).ToList();
-
-        required.Except(anonymous).ShouldBeEmpty("a request that must work without a session");
-        anonymous.Except(allowed).ShouldBeEmpty("a request that may not work without a session");
-    }
+            nameof(AcceptInvitationCommand), nameof(CompletePasswordResetCommand), nameof(LoginCommand), nameof(LogoutCommand),
+            nameof(PreviewInvitationQuery), nameof(PreviewPasswordResetQuery), nameof(RefreshCommand),
+        ]);
 }

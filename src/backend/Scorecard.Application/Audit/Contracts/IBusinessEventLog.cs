@@ -21,9 +21,14 @@ public enum BusinessEventType
     UserRoleChanged,
     UserDisabled,
     UserEnabled,
+
+    /// <summary>Spec 0011, Req 6: a link to set a new password was made, ended early with a role or access change, or used.</summary>
+    PasswordResetLinkCreated,
+    PasswordResetLinkCancelled,
+    PasswordResetCompleted,
 }
 
-/// <param name="UserId">Who did it; null when nobody was signed in: the operator or the invited person (spec 0008).</param>
+/// <param name="UserId">Who did it; null when nobody was signed in: the operator, the invited person (spec 0008) or whoever used a password link (spec 0011).</param>
 /// <param name="Detail">Ids, states and numbers only: never a title, a note or an amount (docs/security.md, KVKK).</param>
 public sealed record BusinessEvent(BusinessEventType Type, DateTimeOffset OccurredAt, Guid OrganizationId, Guid? UserId, string Detail);
 

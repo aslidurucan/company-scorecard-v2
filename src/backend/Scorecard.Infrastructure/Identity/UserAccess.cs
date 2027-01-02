@@ -31,4 +31,16 @@ public sealed class UserAccess(ScorecardDbContext db, ITenantContext tenant) : I
             users.SingleOrDefault(user => user.Id == actorId),
             targetId is { } id ? users.SingleOrDefault(user => user.Id == id) : null);
     }
+
+    public async Task<User?> LockAcrossAsync(Guid userId, CancellationToken cancellationToken) =>
+        (await db.Users.FromSql($"SELECT * FROM users WHERE id = {userId} FOR NO KEY UPDATE")
+            .IgnoreQueryFilters().ToListAsync(cancellationToken)).SingleOrDefault();
+
+    public async Task<IReadOnlyList<User>> LockOwnersAcrossAsync(Guid organizationId, CancellationToken cancellationToken)
+    {
+        var owner = Role.Sahip.Code();
+        return await db.Users
+            .FromSql($"SELECT * FROM users WHERE organization_id = {organizationId} AND role = {owner} ORDER BY id FOR NO KEY UPDATE")
+            .IgnoreQueryFilters().ToListAsync(cancellationToken);
+    }
 }

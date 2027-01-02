@@ -4,8 +4,8 @@ using System.Text;
 namespace Scorecard.Infrastructure.Identity;
 
 /// <summary>
-/// A secret handed out once — a refresh token or an invitation link: 256 random bits, of which only the SHA-256 hash is
-/// stored (spec 0002, Req 11; spec 0008, Req 3). The value is random and long, so an unsalted hash is enough.
+/// A secret handed out once — a refresh token, an invitation link or a password link: 256 random bits, of which only the
+/// SHA-256 hash is stored (spec 0002, Req 11; spec 0008, Req 3; spec 0011, Req 3). Random and long: an unsalted hash is enough.
 /// </summary>
 public static class SecretToken
 {

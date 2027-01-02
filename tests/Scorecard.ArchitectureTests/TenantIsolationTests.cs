@@ -84,11 +84,15 @@ public class TenantIsolationTests
             .ShouldBeEmpty();
     }
 
-    /// <summary>Spec 0008, AC-1 (ADR-0005): no endpoint or handler can open an organization; only the operator's command does.</summary>
-    [Fact]
-    public void OrganizationOpening_IsCalledOnlyByTheOperatorCommand()
+    /// <summary>
+    /// Spec 0008, AC-1 (ADR-0005) and spec 0011, Req 2 (ADR-0007): no endpoint or handler can open an organization or make
+    /// an only owner's password link; only the operator's command does.
+    /// </summary>
+    [Theory]
+    [InlineData("Scorecard.Application.Identity.OrganizationOpening")]
+    [InlineData("Scorecard.Application.Identity.OwnerPasswordReset")]
+    public void OperatorsWork_IsCalledOnlyByTheOperatorCommand(string opening)
     {
-        const string opening = "Scorecard.Application.Identity.OrganizationOpening";
         const string command = "Scorecard.Api.Operations.OperatorCommand";
         var users = OwnTypes
             .Where(type => !type.FullName.StartsWith(opening, StringComparison.Ordinal))

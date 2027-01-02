@@ -33,6 +33,10 @@ describe('LoginPage', () => {
     expect(screen.getByRole('button', { name: 'Giriş yap' })).toBeEnabled();
     const note = screen.getByText('Hesabınız yok mu? Kurumunuzun yöneticisi sizi davet eder.');
     expect(note.closest('a')).toBeNull();
+    const forgot = screen.getByText(
+      'Parolanızı mı unuttunuz? Kurumunuzun sahibinden bağlantı isteyin. Kurumun tek sahibi sizseniz ürünü size kuran kişiyle görüşün.',
+    );
+    expect(forgot.closest('a')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

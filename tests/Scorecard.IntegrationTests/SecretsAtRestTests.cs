@@ -11,7 +11,7 @@ namespace Scorecard.IntegrationTests;
 [Trait("Category", "Integration")]
 public class SecretsAtRestTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncLifetime
 {
-    private static readonly string[] Tables = ["organizations", "users", "sessions", "refresh_tokens", "event_log", "invitations"];
+    private static readonly string[] Tables = ["organizations", "users", "sessions", "refresh_tokens", "event_log", "invitations", "password_resets"];
 
     public async ValueTask InitializeAsync() => await factory.ResetAsync();
 

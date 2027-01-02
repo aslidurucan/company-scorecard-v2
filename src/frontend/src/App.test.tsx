@@ -269,6 +269,29 @@ describe('App', () => {
     });
   });
 
+  it('/parola-yenile oturumsuz ve oturumluyken aynı ekran; başka bağlantı yapıştırılınca yeniden başlar (spec 0011)', async () => {
+    const links: string[] = [];
+    vi.stubGlobal('fetch', vi.fn((_: string, init: RequestInit) => {
+      links.push((JSON.parse(init.body as string) as { token: string }).token);
+      return Promise.resolve(json(200, { organizationName: 'Kuzey Enerji', name: 'Murat Kaya', email: 'murat@kuzey.test' }));
+    }));
+    for (const refresh of [signedIn, unauthorized]) {
+      window.history.replaceState(null, '', '/parola-yenile#bir');
+      const { unmount } = renderWithAuth(<App />, { routes: { '/api/auth/refresh': () => refresh() } });
+      expect(await screen.findByRole('heading', { level: 1, name: 'Parolanızı yenileyin' })).toBeInTheDocument();
+      await waitFor(() => expect(window.location.pathname + window.location.hash).toBe('/parola-yenile#bir'));
+      unmount();
+    }
+
+    renderWithAuth(<App />, { routes: { '/api/auth/refresh': () => unauthorized() } });
+    await userEvent.setup().type(await screen.findByLabelText('Yeni parola'), 'yarim');
+    act(() => {
+      window.location.hash = 'iki';
+    });
+    await waitFor(() => expect(links).toEqual(['bir', 'bir', 'bir', 'iki']));
+    expect(await screen.findByLabelText('Yeni parola')).toHaveValue('');
+  });
+
   describe('yetki (spec 0003)', () => {
     for (const role of ['Satış', 'Finans', 'Görüntüleyici'] as const) {
       it(`izin yok → yetki yok ekranı (${role}, adres elle açıldı; AC-4)`, async () => {
@@ -348,7 +371,7 @@ describe('App', () => {
               status: 'active',
               version: 0,
               roleCode: 'satis',
-              isSelf: false,
+              isSelf: false, passwordReset: null,
             }),
         },
       });
@@ -374,7 +397,7 @@ describe('App', () => {
           status: 'active',
           version: 0,
           roleCode: 'satis',
-          isSelf: false,
+          isSelf: false, passwordReset: null,
         });
       renderWithAuth(<App />, {
         routes: { '/api/users/u-1': () => detail('u-1', 'Derya Akın'), '/api/users/u-2': () => second.promise },
