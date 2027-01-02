@@ -96,7 +96,7 @@ public static class AuthEndpoints
     private static bool HasCsrfHeader(HttpRequest request) =>
         string.Equals(request.Headers[CsrfHeader], CsrfValue, StringComparison.Ordinal);
 
-    private static IResult Unauthorized() =>
+    internal static IResult Unauthorized() =>
         Problem(StatusCodes.Status401Unauthorized, UnauthorizedType, "Oturum geçersiz ya da sona erdi.");
 
     private static CookieOptions RefreshCookieOptions() => new()

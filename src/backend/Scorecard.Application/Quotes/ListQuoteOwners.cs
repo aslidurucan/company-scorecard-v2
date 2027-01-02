@@ -26,5 +26,5 @@ public sealed class ListQuoteOwnersHandler(ICurrentPrincipal principal, IQuoteSt
     }
 
     private static IReadOnlyList<QuoteOwnerDto> Dto(IReadOnlyList<OrganizationMember> list) =>
-        [.. list.Select(member => new QuoteOwnerDto(member.Id, member.Name))];
+        [.. list.Select(member => new QuoteOwnerDto(member.Id, member.Label))];
 }

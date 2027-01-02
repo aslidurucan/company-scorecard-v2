@@ -339,7 +339,17 @@ describe('App', () => {
           '/api/scorecard': scorecard,
           '/api/users': () => json(200, [{ id: 'u-1', name: 'Derya Akın', email: 'satis@boreas.test', role: 'Satış', status: 'active' }]),
           '/api/users/u-1': () =>
-            json(200, { id: 'u-1', name: 'Derya Akın', email: 'satis@boreas.test', role: 'Satış', organizationName: 'Boreas Mühendislik' }),
+            json(200, {
+              id: 'u-1',
+              name: 'Derya Akın',
+              email: 'satis@boreas.test',
+              role: 'Satış',
+              organizationName: 'Boreas Mühendislik',
+              status: 'active',
+              version: 0,
+              roleCode: 'satis',
+              isSelf: false,
+            }),
         },
       });
       await screen.findByText('Karne — 2026 Q4');
@@ -355,7 +365,17 @@ describe('App', () => {
       window.history.replaceState(null, '', '/ayarlar/kullanicilar/u-1');
       const second = deferred<Response>();
       const detail = (id: string, name: string) =>
-        json(200, { id, name, email: 'x@boreas.test', role: 'Satış', organizationName: 'Boreas Mühendislik' });
+        json(200, {
+          id,
+          name,
+          email: 'x@boreas.test',
+          role: 'Satış',
+          organizationName: 'Boreas Mühendislik',
+          status: 'active',
+          version: 0,
+          roleCode: 'satis',
+          isSelf: false,
+        });
       renderWithAuth(<App />, {
         routes: { '/api/users/u-1': () => detail('u-1', 'Derya Akın'), '/api/users/u-2': () => second.promise },
       });

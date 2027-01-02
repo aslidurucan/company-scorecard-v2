@@ -30,7 +30,11 @@ public sealed class Invitation : ITenantOwned
 
     public DateTimeOffset ExpiresAt { get; private set; }
 
-    public static Invitation Create(Guid organizationId, string email, string displayName, Role role, string tokenHash, DateTimeOffset now) => new()
+    /// <summary>Who made the present link: the owner who created or last renewed it; null: the operator (spec 0009, Req 4).</summary>
+    public Guid? IssuedBy { get; private set; }
+
+    public static Invitation Create(
+        Guid organizationId, string email, string displayName, Role role, string tokenHash, Guid? issuedBy, DateTimeOffset now) => new()
     {
         Id = Guid.CreateVersion7(),
         OrganizationId = organizationId,
@@ -39,14 +43,16 @@ public sealed class Invitation : ITenantOwned
         Role = role,
         TokenHash = tokenHash,
         ExpiresAt = now + Lifetime,
+        IssuedBy = issuedBy,
     };
 
     /// <summary>True until the moment it ends: at <see cref="ExpiresAt"/> it is already invalid.</summary>
     public bool IsValid(DateTimeOffset now) => now < ExpiresAt;
 
     /// <summary>A new link and seven days from now; the old link stops working. An expired invitation can be renewed too.</summary>
-    public void Renew(string tokenHash, DateTimeOffset now)
+    public void Renew(string tokenHash, Guid? issuedBy, DateTimeOffset now)
     {
+        IssuedBy = issuedBy;
         TokenHash = tokenHash;
         ExpiresAt = now + Lifetime;
     }

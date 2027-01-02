@@ -1,4 +1,6 @@
+import { oneOf, send } from '../api';
 import type { AuthClient } from '../auth/authClient';
+import { ROLE_CODES, type RoleCode } from '../invitations/invitationsApi';
 
 /** GET /api/users (spec 0003, Req 6): the session's organization, already in role and name order. */
 export interface UserSummary {
@@ -8,8 +10,9 @@ export interface UserSummary {
   role: string;
 }
 
-/** active: a user; the others are pending invitations, whose id is the invitation's (spec 0008, Req 2). */
-export type UserStatus = 'active' | 'invited' | 'invite-expired';
+/** A user's access (spec 0009, Req 2); the other states are pending invitations, whose id is the invitation's (spec 0008, Req 2). */
+export type UserAccess = 'active' | 'disabled';
+export type UserStatus = UserAccess | 'invited' | 'invite-expired';
 
 export interface UserRow extends UserSummary {
   status: UserStatus;
@@ -17,6 +20,12 @@ export interface UserRow extends UserSummary {
 
 export interface UserDetail extends UserSummary {
   organizationName: string;
+  status: UserAccess;
+  /** Sent back with a change: an older one is refused (spec 0009, Req 5). */
+  version: number;
+  roleCode: RoleCode;
+  /** The session's own user. */
+  isSelf: boolean;
 }
 
 export type Answer<T> = { kind: 'ok'; data: T } | { kind: 'forbidden' } | { kind: 'not-found' };
@@ -32,11 +41,23 @@ function isSummary(value: unknown): value is UserSummary {
   return isText(row.id) && isText(row.name) && isText(row.email) && isText(row.role);
 }
 
-const STATUSES: unknown[] = ['active', 'invited', 'invite-expired'] satisfies UserStatus[];
+const STATUSES: unknown[] = ['active', 'disabled', 'invited', 'invite-expired'] satisfies UserStatus[];
 const isRow = (value: unknown): value is UserRow => isSummary(value) && STATUSES.includes((value as unknown as Record<string, unknown>).status);
 
-const isDetail = (value: unknown): value is UserDetail =>
-  isSummary(value) && isText((value as unknown as Record<string, unknown>).organizationName);
+const isAccess = oneOf<UserAccess>('active', 'disabled');
+const isRoleCode = oneOf<RoleCode>(...ROLE_CODES);
+
+function isDetail(value: unknown): value is UserDetail {
+  if (!isSummary(value)) return false;
+  const body = value as unknown as Record<string, unknown>;
+  return (
+    isText(body.organizationName) &&
+    isAccess(body.status) &&
+    typeof body.version === 'number' &&
+    isRoleCode(body.roleCode) &&
+    typeof body.isSelf === 'boolean'
+  );
+}
 
 /** 403 and 404 are answers, not errors; anything else unexpected throws (the error state). */
 async function get<T>(client: AuthClient, path: string, valid: (body: unknown) => body is T): Promise<Answer<T>> {
@@ -58,5 +79,14 @@ async function get<T>(client: AuthClient, path: string, valid: (body: unknown) =
 export const fetchUsers = (client: AuthClient) =>
   get(client, '/api/users', (body): body is UserRow[] => Array.isArray(body) && body.every(isRow));
 
-export const fetchUser = (client: AuthClient, id: string) =>
-  get(client, `/api/users/${encodeURIComponent(id)}`, isDetail);
+const pathOf = (id: string) => `/api/users/${encodeURIComponent(id)}`;
+
+export const fetchUser = (client: AuthClient, id: string) => get(client, pathOf(id), isDetail);
+
+/** The three changes (spec 0009) answer with the user as they are now. */
+export const changeRole = (client: AuthClient, { id, version }: UserDetail, role: RoleCode) =>
+  send(client, 'POST', `${pathOf(id)}/role`, { role, version }, isDetail);
+
+export const disableUser = (client: AuthClient, { id, version }: UserDetail) => send(client, 'POST', `${pathOf(id)}/disable`, { version }, isDetail);
+
+export const enableUser = (client: AuthClient, { id, version }: UserDetail) => send(client, 'POST', `${pathOf(id)}/enable`, { version }, isDetail);

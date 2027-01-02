@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Scorecard.Application.Common;
 using Scorecard.Application.Identity;
 using Scorecard.Domain.Identity;
 using Scorecard.Infrastructure.Persistence;
@@ -9,7 +10,7 @@ namespace Scorecard.Infrastructure.Identity;
 /// Pending invitations (spec 0008, ADR-0005). The link names its organization, so the anonymous side and the operator's
 /// command read across organizations and write inside the system scope — here, in Tenancy &amp; Identity, and nowhere else.
 /// </summary>
-public sealed class InvitationStore(ScorecardDbContext db, TenantSystemScope systemScope) : IInvitationStore
+public sealed class InvitationStore(ScorecardDbContext db, TenantSystemScope systemScope, ITenantContext tenant) : IInvitationStore
 {
     public InvitationLink NewLink()
     {
@@ -28,6 +29,12 @@ public sealed class InvitationStore(ScorecardDbContext db, TenantSystemScope sys
 
     public Task<bool> IsMemberAsync(string normalizedEmail, CancellationToken cancellationToken) =>
         db.Users.AnyAsync(user => user.Email == normalizedEmail, cancellationToken);
+
+    /// <summary>A renewal by another owner that commits meanwhile takes its invitation out of this list: the row is read again after the wait.</summary>
+    public async Task<IReadOnlyList<Invitation>> LockIssuedByAsync(Guid userId, CancellationToken cancellationToken) =>
+        await db.Invitations
+            .FromSql($"SELECT * FROM invitations WHERE organization_id = {tenant.OrganizationId} AND issued_by_user_id = {userId} ORDER BY id FOR UPDATE")
+            .ToListAsync(cancellationToken);
 
     public void Add(Invitation invitation) => db.Invitations.Add(invitation);
 

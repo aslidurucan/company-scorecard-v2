@@ -16,6 +16,11 @@ public enum BusinessEventType
 
     /// <summary>Accepting was refused: the e-mail already belongs to a user, here or in another organization.</summary>
     InvitationEmailRefused,
+
+    /// <summary>Spec 0009, Req 7: an owner changed another user's role, closed their access or opened it again.</summary>
+    UserRoleChanged,
+    UserDisabled,
+    UserEnabled,
 }
 
 /// <param name="UserId">Who did it; null when nobody was signed in: the operator or the invited person (spec 0008).</param>

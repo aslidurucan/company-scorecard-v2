@@ -144,6 +144,10 @@ public sealed class ScorecardDbContext(
             entity.Property(u => u.Role).HasColumnName("role").IsRequired()
                 .HasConversion(role => role.Code(), code => ParseRole(code));
             entity.Property(u => u.PasswordHash).HasColumnName("password_hash").IsRequired();
+            entity.Property(u => u.DisabledAt).HasColumnName("disabled_at");
+            entity.Property(u => u.Version).HasColumnName("version").IsConcurrencyToken();
+            entity.Ignore(u => u.IsActive);
+            entity.Ignore(u => u.IsActiveOwner);
             entity.HasOne<Organization>().WithMany().HasForeignKey(u => u.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -162,6 +166,9 @@ public sealed class ScorecardDbContext(
             entity.Property(i => i.ExpiresAt).HasColumnName("expires_at");
             entity.HasIndex(i => new { i.OrganizationId, i.Email }).IsUnique().HasDatabaseName(InvitationEmailIndex);
             entity.HasIndex(i => i.TokenHash).IsUnique().HasDatabaseName("ux_invitations_token_hash");
+            entity.Property(i => i.IssuedBy).HasColumnName("issued_by_user_id");
+            entity.HasIndex(i => i.IssuedBy).HasDatabaseName("ix_invitations_issued_by_user_id");
+            entity.HasOne<User>().WithMany().HasForeignKey(i => i.IssuedBy).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Organization>().WithMany().HasForeignKey(i => i.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         });
 

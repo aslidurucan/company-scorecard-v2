@@ -19,6 +19,27 @@ public interface IUserDirectory
     Task<User?> FindAsync(Guid userId, CancellationToken cancellationToken);
 }
 
+/// <param name="Actor">Null: not in the session's organization.</param>
+/// <param name="Target">Null: no such user in the session's organization, or none was asked for.</param>
+public sealed record LockedUsers(User? Actor, User? Target);
+
+/// <summary>
+/// Users read with their row held until the transaction ends (spec 0009, ADR-0006). Whoever opens a session or makes an
+/// invitation link holds the user's row shared; changing a role or access locks it, so the two never overlap. Lock order
+/// everywhere: users (by id), then sessions, then invitations.
+/// </summary>
+public interface IUserAccess
+{
+    /// <summary>Across organizations, for sign-in: the user as they are now, unchangeable until the commit.</summary>
+    Task<User?> HoldForSignInAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>The same for a user of the session's organization.</summary>
+    Task<User?> HoldAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Both users of the session's organization, locked for a change and tracked.</summary>
+    Task<LockedUsers> LockAsync(Guid actorId, Guid? targetId, CancellationToken cancellationToken);
+}
+
 /// <summary>
 /// Verifies a password against the user's one-way hash. With no user it verifies a dummy hash, so a
 /// registered and an unknown e-mail cost the same (spec 0002, Req 2).
@@ -89,7 +110,10 @@ public interface ISessionStore
     /// <summary>Stages a new session and its first refresh token in the current unit of work.</summary>
     OpenedSession Open(User user, DateTimeOffset now);
 
-    /// <summary>Marks the session active for request checks (until it can end at the latest).</summary>
+    /// <summary>
+    /// Marks the session active for request checks (until it can end at the latest). Called before the commit, while the
+    /// session's or its user's row is held: a change that ends the session then always removes the mark after it (ADR-0006).
+    /// </summary>
     Task ActivateAsync(Session session, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
@@ -105,6 +129,15 @@ public interface ISessionStore
 
     /// <summary>Removes the session's active mark: its access tokens stop working at once.</summary>
     Task DeactivateAsync(Guid sessionId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Inside a unit of work that locked the user: revokes every session of theirs. Returns all whose mark may still be in
+    /// Redis, for <see cref="DeactivateAllAsync"/>: also those revoked earlier, in case their mark could not be removed then.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> RevokeAllAsync(Guid userId, DateTimeOffset now, SessionRevokeReason reason, CancellationToken cancellationToken);
+
+    /// <summary>Removes the sessions' active marks; throws when Redis does not confirm it.</summary>
+    Task DeactivateAllAsync(IReadOnlyList<Guid> sessionIds, CancellationToken cancellationToken);
 
     Task<bool> IsActiveAsync(Guid sessionId, CancellationToken cancellationToken);
 }
@@ -136,6 +169,9 @@ public interface IInvitationStore
 
     /// <summary>A user of the session's organization has this e-mail. Says nothing about other organizations.</summary>
     Task<bool> IsMemberAsync(string normalizedEmail, CancellationToken cancellationToken);
+
+    /// <summary>Inside a unit of work: the organization's pending invitations whose present link this user made, locked (spec 0009, Req 4).</summary>
+    Task<IReadOnlyList<Invitation>> LockIssuedByAsync(Guid userId, CancellationToken cancellationToken);
 
     void Add(Invitation invitation);
 

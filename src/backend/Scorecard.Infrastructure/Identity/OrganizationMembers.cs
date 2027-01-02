@@ -10,6 +10,6 @@ public sealed class OrganizationMembers(ScorecardDbContext db) : IOrganizationMe
     public async Task<IReadOnlyList<OrganizationMember>> ListAsync(CancellationToken cancellationToken) =>
         await db.Users.AsNoTracking()
             .OrderBy(user => user.DisplayName)
-            .Select(user => new OrganizationMember(user.Id, user.DisplayName, user.Role))
+            .Select(user => new OrganizationMember(user.Id, user.DisplayName, user.Role, user.DisabledAt == null))
             .ToListAsync(cancellationToken);
 }

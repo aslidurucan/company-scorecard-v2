@@ -38,14 +38,28 @@ public class ListUsersHandlerTests
         var organization = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
         var store = new FakeInvitationStore();
-        store.Pending.Add(Invitation.Create(organization, "b@x.test", "Bora Ak", Role.Satis, "h1", now));
-        store.Pending.Add(Invitation.Create(organization, "d@x.test", "Deniz Su", Role.Satis, "h2", now - Invitation.Lifetime));
-        store.Pending.Add(Invitation.Create(organization, "c@x.test", "Cem Can", Role.Satis, "h3", now));
+        store.Pending.Add(Invitation.Create(organization, "b@x.test", "Bora Ak", Role.Satis, "h1", null, now));
+        store.Pending.Add(Invitation.Create(organization, "d@x.test", "Deniz Su", Role.Satis, "h2", null, now - Invitation.Lifetime));
+        store.Pending.Add(Invitation.Create(organization, "c@x.test", "Cem Can", Role.Satis, "h3", null, now));
         var directory = new Directory([User.Create(organization, "c@x.test", "Cem Can", Role.Satis, "hash"), User.Create(organization, "s@x.test", "Selim", Role.Sahip, "hash")]);
 
         var rows = await new ListUsersHandler(directory, store, new FakeTimeProvider(now)).Handle(new ListUsersQuery(), TestContext.Current.CancellationToken);
 
         rows.Select(row => (row.Name, row.Status)).ShouldBe([("Selim", "active"), ("Bora Ak", "invited"), ("Cem Can", "active"), ("Deniz Su", "invite-expired")]);
+    }
+
+    /// <summary>Spec 0009, Req 2: a disabled user stays in the list, in place, with the state.</summary>
+    [Fact]
+    public async Task DisabledUser_KeepsTheirPlace_AsDisabled()
+    {
+        var organization = Guid.NewGuid();
+        var gone = User.Create(organization, "b@x.test", "Bora Ak", Role.Satis, "hash");
+        gone.Disable(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
+        var directory = new Directory([User.Create(organization, "c@x.test", "Cem Can", Role.Satis, "hash"), gone]);
+
+        var rows = await new ListUsersHandler(directory, new FakeInvitationStore(), new FakeTimeProvider()).Handle(new ListUsersQuery(), TestContext.Current.CancellationToken);
+
+        rows.Select(row => (row.Name, row.Status)).ShouldBe([("Bora Ak", "disabled"), ("Cem Can", "active")]);
     }
 
     private sealed class Directory(IReadOnlyList<User> users) : IUserDirectory

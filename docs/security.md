@@ -76,7 +76,8 @@
   Sonuçlandırma da `quotes.write` ister. İşi açmak kazanmanın sonucudur, ayrı izni yoktur (spec 0006). `jobs.read` olan her rol
   kurumun bütün işlerini görür; işin sorumlu adı ve kaynak teklifi ise yalnız o teklifi görebilen oturuma döner (`IQuoteReferences`,
   kuralı `QuoteAccess`'ten alır). Satış'a başkasının işinde ikisi de boş gelir.
-  Rol değişikliği oturumun bir sonraki tazelenmesinde, en geç 15 dakikada etkili olur (spec 0003, Req 8).
+  Sahip rol değiştirince ya da erişimi kapatınca kişinin bütün oturumları o anda kapanır; oturum deposu yoksa 503, değişiklik yok
+  (spec 0009, ADR-0006). Devre dışı hesabın girişi hatalı parolayla aynı yanıtı alır. Kimse kendi rolünü ve erişimini değiştiremez.
 - **Public teklif bağlantısı (hassas alan):** en az 128-bit kriptografik rastgele token; veritabanında
   yalnız SHA-256 özeti saklanır. Token tek teklife bağlıdır ve süreyle sınırlıdır (varsayılan 21 gün).
   Görüntüleme ve onay, IP ve zaman damgasıyla EventLog'a yazılır. Onay, tutar ve revizyon özetini

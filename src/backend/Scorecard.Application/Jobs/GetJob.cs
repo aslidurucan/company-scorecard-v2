@@ -53,7 +53,7 @@ public sealed class GetJobHandler(IJobStore jobs, ICustomerCatalog customers, IO
         var titles = await customers.TitlesAsync([job.CustomerId], cancellationToken);
         var visible = await quotes.VisibleAsync([job.QuoteId], cancellationToken);
         var quote = visible.GetValueOrDefault(job.QuoteId);
-        var owner = quote is null ? null : (await members.ListAsync(cancellationToken)).Single(member => member.Id == job.OwnerId).Name;
+        var owner = quote is null ? null : (await members.ListAsync(cancellationToken)).Single(member => member.Id == job.OwnerId).Label;
 
         return new JobDetailDto(
             job.Id,

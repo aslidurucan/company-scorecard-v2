@@ -10,8 +10,10 @@ public class InvitationTests
     private static readonly DateTimeOffset Now = new(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan Instant = TimeSpan.FromTicks(1);
 
+    private static readonly Guid Issuer = Guid.NewGuid();
+
     private static Invitation Invite() =>
-        Invitation.Create(Guid.NewGuid(), "  Yeni.Kisi@Boreas.Test ", "Yeni Kişi", Role.Finans, "hash-1", Now);
+        Invitation.Create(Guid.NewGuid(), "  Yeni.Kisi@Boreas.Test ", "Yeni Kişi", Role.Finans, "hash-1", Issuer, Now);
 
     [Fact]
     public void Create_NormalizesTheEmail_AndLastsSevenDays()
@@ -21,6 +23,7 @@ public class InvitationTests
         invitation.Email.ShouldBe("yeni.kisi@boreas.test");
         invitation.Role.ShouldBe(Role.Finans);
         invitation.TokenHash.ShouldBe("hash-1");
+        invitation.IssuedBy.ShouldBe(Issuer);
         invitation.ExpiresAt.ShouldBe(Now + TimeSpan.FromDays(7));
     }
 
@@ -41,9 +44,12 @@ public class InvitationTests
         var invitation = Invite();
         var later = Now + TimeSpan.FromDays(9); // already expired
 
-        invitation.Renew("hash-2", later);
+        var renewer = Guid.NewGuid();
+
+        invitation.Renew("hash-2", renewer, later);
 
         invitation.TokenHash.ShouldBe("hash-2");
+        invitation.IssuedBy.ShouldBe(renewer); // spec 0009, Req 4: the link is the renewer's now
         invitation.ExpiresAt.ShouldBe(later + TimeSpan.FromDays(7));
         invitation.IsValid(later).ShouldBeTrue();
     }

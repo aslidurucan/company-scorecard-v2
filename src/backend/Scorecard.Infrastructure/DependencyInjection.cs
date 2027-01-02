@@ -63,6 +63,8 @@ public static class DependencyInjection
         services.AddSingleton(auth);
 
         services.AddScoped<IUserDirectory, UserDirectory>();
+        services.AddScoped<IUserAccess, UserAccess>();
+        services.AddScoped<UserAdministration>();
         services.AddScoped<IOrganizationDirectory, OrganizationDirectory>();
         services.AddScoped<ISessionStore, SessionStore>();
         services.AddScoped<ISecurityEventLog, SecurityEventLog>();

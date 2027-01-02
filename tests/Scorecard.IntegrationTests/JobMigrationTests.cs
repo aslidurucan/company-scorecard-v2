@@ -33,6 +33,9 @@ public class JobMigrationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         (await Should.ThrowAsync<Npgsql.PostgresException>(() => database.MigrateAsync(Before, ct))).MessageText.ShouldContain("closed quotes exist");
         (await factory.ScalarAsync<long>("SELECT count(*) FROM quotes WHERE closed_at IS NOT NULL")).ShouldBe(1);
         (await factory.ScalarAsync<bool>("SELECT to_regclass('jobs') IS NOT NULL")).ShouldBeTrue();
+
+        // The refusal came after newer releases had rolled back; sign-in reads their columns (plan 0009, A-1).
+        await database.MigrateAsync(ct);
     }
 
     /// <summary>BR-2 and BR-4 hold under the application too.</summary>

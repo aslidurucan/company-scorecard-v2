@@ -43,12 +43,18 @@ public sealed class CreateInvitationHandler(
     ICurrentPrincipal principal,
     TimeProvider clock,
     IUnitOfWork unitOfWork,
+    IUserAccess users,
     IInvitationStore invitations,
     IBusinessEventLog events) : ICommandHandler<CreateInvitationCommand, Result<InvitationReadyDto>>
 {
     public async ValueTask<Result<InvitationReadyDto>> Handle(CreateInvitationCommand command, CancellationToken cancellationToken) =>
         await unitOfWork.ExecuteWithRetryAsync<InvitationReadyDto>(async ct =>
         {
+            if (!await users.HoldsOwnerAsync(principal, ct))
+            {
+                return Error.SessionEnded;
+            }
+
             var errors = new FieldErrors();
             var name = PersonName.Read("name", command.Name, errors);
             var email = Email.Normalize(command.Email);
@@ -83,7 +89,7 @@ public sealed class CreateInvitationHandler(
 
             var now = clock.GetUtcNow();
             var link = invitations.NewLink();
-            var invitation = Invitation.Create(principal.OrganizationId, email, name!, role, link.TokenHash, now);
+            var invitation = Invitation.Create(principal.OrganizationId, email, name!, role, link.TokenHash, principal.UserId, now);
             invitations.Add(invitation);
             events.Add(InvitationEvents.ByUser(BusinessEventType.InvitationCreated, principal, invitation, now));
             return new InvitationReadyDto(invitation.Id, link.Token, invitation.ExpiresAt);
@@ -107,16 +113,22 @@ public sealed class RenewInvitationHandler(
     ICurrentPrincipal principal,
     TimeProvider clock,
     IUnitOfWork unitOfWork,
+    IUserAccess users,
     IInvitationStore invitations,
     IBusinessEventLog events) : ICommandHandler<RenewInvitationCommand, Result<InvitationReadyDto>>
 {
     public async ValueTask<Result<InvitationReadyDto>> Handle(RenewInvitationCommand command, CancellationToken cancellationToken) =>
         await unitOfWork.ExecuteWithRetryAsync<InvitationReadyDto>(async ct =>
         {
+            if (!await users.HoldsOwnerAsync(principal, ct))
+            {
+                return Error.SessionEnded;
+            }
+
             var invitation = await invitations.RequireAsync(command.Id, ct);
             var now = clock.GetUtcNow();
             var link = invitations.NewLink();
-            invitation.Renew(link.TokenHash, now);
+            invitation.Renew(link.TokenHash, principal.UserId, now);
             events.Add(InvitationEvents.ByUser(BusinessEventType.InvitationRenewed, principal, invitation, now));
             return new InvitationReadyDto(invitation.Id, link.Token, invitation.ExpiresAt);
         }, cancellationToken);
@@ -141,6 +153,13 @@ public sealed class CancelInvitationHandler(
 
 internal static class InvitationLookup
 {
+    /// <summary>
+    /// The session's user is still an active owner and stays one until the commit (spec 0009, Req 4): a link is made before
+    /// they stop being one, and is cancelled with that, or not at all.
+    /// </summary>
+    public static async Task<bool> HoldsOwnerAsync(this IUserAccess users, ICurrentPrincipal principal, CancellationToken cancellationToken) =>
+        await users.HoldAsync(principal.UserId, cancellationToken) is { IsActiveOwner: true };
+
     public static async Task<Invitation> RequireAsync(this IInvitationStore invitations, string id, CancellationToken cancellationToken) =>
         (Guid.TryParse(id, out var invitationId) ? await invitations.FindAsync(invitationId, cancellationToken) : null)
         ?? throw new NotFoundException("invitation", id);

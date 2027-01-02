@@ -9,11 +9,11 @@ namespace Scorecard.UnitTests;
 /// <summary>Spec 0004, AC-6: who sees what, and who may be named as owner.</summary>
 public class QuoteAccessTests
 {
-    private static readonly OrganizationMember Selim = new(Guid.NewGuid(), "Selim", Role.Sahip);
-    private static readonly OrganizationMember Derya = new(Guid.NewGuid(), "Derya", Role.Satis);
-    private static readonly OrganizationMember Mert = new(Guid.NewGuid(), "Mert", Role.Satis);
-    private static readonly OrganizationMember Emre = new(Guid.NewGuid(), "Emre", Role.Finans);
-    private static readonly OrganizationMember Gul = new(Guid.NewGuid(), "Gül", Role.Goruntuleyici);
+    private static readonly OrganizationMember Selim = new(Guid.NewGuid(), "Selim", Role.Sahip, true);
+    private static readonly OrganizationMember Derya = new(Guid.NewGuid(), "Derya", Role.Satis, true);
+    private static readonly OrganizationMember Mert = new(Guid.NewGuid(), "Mert", Role.Satis, true);
+    private static readonly OrganizationMember Emre = new(Guid.NewGuid(), "Emre", Role.Finans, true);
+    private static readonly OrganizationMember Gul = new(Guid.NewGuid(), "Gül", Role.Goruntuleyici, true);
     private static readonly OrganizationMember[] Everyone = [Selim, Derya, Mert, Emre, Gul];
 
     [Theory]
@@ -24,7 +24,7 @@ public class QuoteAccessTests
     [InlineData((Role)99, false, false)]
     public void Visibility_OnlySahipAndFinansSeeAll(Role role, bool seesAll, bool canWrite)
     {
-        var access = As(new OrganizationMember(Guid.NewGuid(), "x", role));
+        var access = As(new OrganizationMember(Guid.NewGuid(), "x", role, true));
 
         access.SeesAll.ShouldBe(seesAll);
         access.CanWrite.ShouldBe(canWrite);
@@ -48,6 +48,18 @@ public class QuoteAccessTests
         As(Selim).FilterOwners(Everyone, owners).ShouldBe([Derya, Emre]);
         As(Emre).FilterOwners(Everyone, owners).ShouldBe([Derya, Emre]);
         As(Derya).FilterOwners(Everyone, owners).ShouldBeEmpty();
+    }
+
+    /// <summary>Spec 0009, AC-3: a disabled user can be given no quote, but the filter still finds theirs, marked.</summary>
+    [Fact]
+    public void DisabledUser_IsNotSelectable_ButStaysInTheFilter()
+    {
+        var gone = Mert with { IsActive = false };
+
+        As(Selim).SelectableOwners([Selim, Derya, gone]).ShouldBe([Selim, Derya]);
+        As(gone).SelectableOwners([gone]).ShouldBeEmpty();
+        As(Selim).FilterOwners([Selim, Derya, gone], [gone.Id]).ShouldBe([gone]);
+        (gone.Label, Derya.Label).ShouldBe(("Mert (devre dışı)", "Derya"));
     }
 
     private static QuoteAccess As(OrganizationMember member) => QuoteAccess.For(new Principal(member.Id, member.Role));

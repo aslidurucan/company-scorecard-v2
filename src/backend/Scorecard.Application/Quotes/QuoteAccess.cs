@@ -26,11 +26,11 @@ public sealed class QuoteAccess
 
     public static QuoteAccess For(ICurrentPrincipal principal) => new(principal.UserId, principal.Role);
 
-    /// <summary>The users this session may give a quote to: Sahip any Sahip or Satış, Satış itself, others no one.</summary>
+    /// <summary>The active users this session may give a quote to: Sahip any Sahip or Satış, Satış itself, others no one.</summary>
     public IReadOnlyList<OrganizationMember> SelectableOwners(IEnumerable<OrganizationMember> members) => role switch
     {
-        Role.Sahip => [.. members.Where(member => member.Role is Role.Sahip or Role.Satis)],
-        Role.Satis => [.. members.Where(member => member.Id == UserId)],
+        Role.Sahip => [.. members.Where(member => member.IsActive && member.Role is Role.Sahip or Role.Satis)],
+        Role.Satis => [.. members.Where(member => member.IsActive && member.Id == UserId)],
         _ => [],
     };
 

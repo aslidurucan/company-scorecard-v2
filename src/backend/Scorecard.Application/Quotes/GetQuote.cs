@@ -74,7 +74,7 @@ public sealed class GetQuoteHandler(
             quote.CustomerId,
             titles[quote.CustomerId],
             quote.OwnerId,
-            owner.Name,
+            owner.Label,
             quote.Status.Code(),
             QuoteDays.Age(quote, today),
             QuoteDays.Expired(quote, current, today),

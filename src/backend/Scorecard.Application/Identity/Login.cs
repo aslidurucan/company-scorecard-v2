@@ -29,12 +29,15 @@ public sealed record LoginResult(LoginStatus Status, SignedIn? Session = null);
 /// <summary>
 /// Order: IP limit → e-mail lock → password. An unknown e-mail goes through the same steps and verifies a
 /// dummy hash, so its answer and cost match a wrong password (Req 2). The failure that reaches the limit
-/// locks the e-mail and is already answered as locked.
+/// locks the e-mail and is already answered as locked. A disabled user (spec 0009, Req 2) fails after the password
+/// check, by the same steps as a wrong password; only the event says why. The user is read again with their row held
+/// while the session opens, so a role change or disabling at the same moment leaves no session of the old role (ADR-0006).
 /// </summary>
 public sealed class LoginHandler(
     TimeProvider clock,
     ILoginThrottle throttle,
     IUserDirectory users,
+    IUserAccess access,
     IPasswordVerifier passwords,
     ISessionStore sessions,
     ITokenIssuer tokens,
@@ -74,29 +77,35 @@ public sealed class LoginHandler(
 
         if (!passwords.Verify(user, command.Password ?? string.Empty))
         {
-            var lockedNow = await throttle.RegisterFailureAsync(email, attemptId, now, cancellationToken);
-            var failed = Failed(now, command.Ip, user, "invalid-credentials");
-            if (!lockedNow)
-            {
-                await RecordAsync([failed], cancellationToken);
-                return new LoginResult(LoginStatus.InvalidCredentials);
-            }
-
-            await RecordAsync([failed, new SecurityEvent(SecurityEventType.AccountLocked, now, command.Ip, user?.OrganizationId, user?.Id)], cancellationToken);
-            return new LoginResult(LoginStatus.Locked);
+            return await RefuseAsync(email, attemptId, now, command.Ip, user, "invalid-credentials", cancellationToken);
         }
 
-        var signedInUser = user!;
-        await throttle.ResetAsync(email, cancellationToken);
+        if (!user!.IsActive)
+        {
+            return await RefuseAsync(email, attemptId, now, command.Ip, user, "user-disabled", cancellationToken);
+        }
 
         OpenedSession? opened = null;
-        await unitOfWork.ExecuteInTransactionAsync(_ =>
+        User? signedInUser = null;
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            signedInUser = await access.HoldForSignInAsync(user.Id, ct);
+            if (signedInUser is not { IsActive: true })
+            {
+                return;
+            }
+
             opened = sessions.Open(signedInUser, now);
             events.Add(new SecurityEvent(SecurityEventType.LoginSucceeded, now, command.Ip, signedInUser.OrganizationId, signedInUser.Id));
-            return Task.CompletedTask;
+            await sessions.ActivateAsync(opened.Session, now, ct);
         }, cancellationToken);
-        await sessions.ActivateAsync(opened!.Session, now, cancellationToken);
+
+        if (opened is null || signedInUser is null)
+        {
+            return await RefuseAsync(email, attemptId, now, command.Ip, user, "user-disabled", cancellationToken);
+        }
+
+        await throttle.ResetAsync(email, cancellationToken);
 
         var accessToken = tokens.Issue(signedInUser.Id, signedInUser.OrganizationId, signedInUser.Role, opened.Session.Id, now);
         var organizationName = await organizations.GetNameAsync(signedInUser.OrganizationId, cancellationToken) ?? string.Empty;
@@ -105,6 +114,22 @@ public sealed class LoginHandler(
             opened.RefreshToken,
             opened.Session.EndsAt(lifetime),
             new SessionProfile(signedInUser.DisplayName, signedInUser.Role.DisplayName(), organizationName, RolePermissions.Codes(signedInUser.Role))));
+    }
+
+    /// <summary>The attempt counts towards the lock; the answer is the same whatever <paramref name="detail"/> says.</summary>
+    private async Task<LoginResult> RefuseAsync(
+        string email, string attemptId, DateTimeOffset now, string ip, User? user, string detail, CancellationToken cancellationToken)
+    {
+        var lockedNow = await throttle.RegisterFailureAsync(email, attemptId, now, cancellationToken);
+        var failed = Failed(now, ip, user, detail);
+        if (!lockedNow)
+        {
+            await RecordAsync([failed], cancellationToken);
+            return new LoginResult(LoginStatus.InvalidCredentials);
+        }
+
+        await RecordAsync([failed, new SecurityEvent(SecurityEventType.AccountLocked, now, ip, user?.OrganizationId, user?.Id)], cancellationToken);
+        return new LoginResult(LoginStatus.Locked);
     }
 
     private static SecurityEvent Failed(DateTimeOffset now, string ip, User? user, string detail) =>

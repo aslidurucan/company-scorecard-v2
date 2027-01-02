@@ -10,6 +10,12 @@ public enum SessionRevokeReason
 {
     Logout,
     RefreshTokenReused,
+
+    /// <summary>An owner changed the user's role (spec 0009, Req 1).</summary>
+    RoleChanged,
+
+    /// <summary>An owner disabled the user (spec 0009, Req 2).</summary>
+    UserDisabled,
 }
 
 /// <summary>
