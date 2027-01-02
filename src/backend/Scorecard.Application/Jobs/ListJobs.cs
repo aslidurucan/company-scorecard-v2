@@ -48,7 +48,7 @@ public sealed class ListJobsHandler(IJobStore jobs, ICustomerCatalog customers, 
         var shown = page.Take(PageSize).ToList();
         var titles = await customers.TitlesAsync([.. shown.Select(row => row.Job.CustomerId).Distinct()], cancellationToken);
         var visible = await quotes.VisibleAsync([.. shown.Select(row => row.Job.QuoteId)], cancellationToken);
-        var names = (await members.ListAsync(cancellationToken)).ToDictionary(member => member.Id, member => member.Name);
+        var names = (await members.ListAsync(cancellationToken)).ToDictionary(member => member.Id, member => member.Label);
 
         return new JobListDto(
             await jobs.CountAsync(cancellationToken),

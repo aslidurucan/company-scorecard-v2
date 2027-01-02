@@ -111,6 +111,49 @@ public class LoginHandlerTests
         fixture.Events.Staged.ShouldHaveSingleItem().Type.ShouldBe(SecurityEventType.LoginSucceeded);
     }
 
+    /// <summary>
+    /// Spec 0009, AC-2: a disabled user with the right password takes exactly the steps of a wrong password — one check,
+    /// one counted failure, one event — and only the event names the reason.
+    /// </summary>
+    [Theory]
+    [InlineData(false, LoginStatus.InvalidCredentials)]
+    [InlineData(true, LoginStatus.Locked)]
+    public async Task DisabledUser_RightPassword_TakesTheStepsOfAWrongOne(bool lockOnFailure, LoginStatus expected)
+    {
+        var disabled = new Fixture();
+        disabled.User.Disable(Now);
+        var wrong = new Fixture();
+        foreach (var fixture in new[] { disabled, wrong })
+        {
+            fixture.Throttle.LockOnFailure = lockOnFailure;
+            (await fixture.LoginAsync(fixture.User.Email, fixture == wrong ? "wrong" : Password)).ShouldBe(new LoginResult(expected));
+            fixture.Passwords.Calls.ShouldBe(1);
+            fixture.Throttle.FailedAttempts.ShouldBe(["attempt-1"]);
+            fixture.Throttle.Resets.ShouldBeEmpty();
+            fixture.Users.Holds.ShouldBe(0);
+            fixture.Sessions.Opened.ShouldBe(0);
+        }
+
+        disabled.Events.Staged.Select(e => e.Type).ShouldBe(wrong.Events.Staged.Select(e => e.Type));
+        disabled.Events.Staged[0].Detail.ShouldBe("user-disabled");
+        wrong.Events.Staged[0].Detail.ShouldBe("invalid-credentials");
+    }
+
+    /// <summary>Disabled between the first read and the session: the locked read decides.</summary>
+    [Fact]
+    public async Task DisabledWhileSigningIn_OpensNoSession_AndCountsAsAFailure()
+    {
+        var fixture = new Fixture();
+        fixture.Users.BeforeHold = user => user.Disable(Now);
+
+        var result = await fixture.LoginAsync(fixture.User.Email, Password);
+
+        result.Status.ShouldBe(LoginStatus.InvalidCredentials);
+        fixture.Sessions.Opened.ShouldBe(0);
+        fixture.Throttle.FailedAttempts.ShouldBe(["attempt-1"]);
+        fixture.Events.Staged.ShouldHaveSingleItem().Detail.ShouldBe("user-disabled");
+    }
+
     private sealed class Fixture
     {
         public Fixture()
@@ -132,13 +175,29 @@ public class LoginHandlerTests
         public FakeEvents Events { get; } = new();
 
         public Task<LoginResult> LoginAsync(string email, string password) => new LoginHandler(
-                new FakeTimeProvider(Now), Throttle, Users, Passwords, Sessions, new FakeTokens(), new FakeOrganizations(),
+                new FakeTimeProvider(Now), Throttle, Users, Users, Passwords, Sessions, new FakeTokens(), new FakeOrganizations(),
                 Events, new ImmediateUnitOfWork(), SessionLifetime.Default)
             .Handle(new LoginCommand(email, password, Ip), CancellationToken.None).AsTask();
     }
 
-    private sealed class FakeUsers(User user) : IUserDirectory
+    private sealed class FakeUsers(User user) : IUserDirectory, IUserAccess
     {
+        public int Holds { get; private set; }
+
+        /// <summary>What another request commits just before this one gets the row.</summary>
+        public Action<User>? BeforeHold { get; set; }
+
+        public Task<User?> HoldForSignInAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            Holds++;
+            BeforeHold?.Invoke(user);
+            return Task.FromResult(userId == user.Id ? user : null);
+        }
+
+        public Task<User?> HoldAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<LockedUsers> LockAsync(Guid actorId, Guid? targetId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<User?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken) =>
             Task.FromResult(normalizedEmail == user.Email ? user : null);
 
@@ -220,6 +279,10 @@ public class LoginHandlerTests
         public Task<Session?> RevokeAsync(Guid sessionId, DateTimeOffset now, SessionRevokeReason reason, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task DeactivateAsync(Guid sessionId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Guid>> RevokeAllAsync(Guid userId, DateTimeOffset now, SessionRevokeReason reason, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task DeactivateAllAsync(IReadOnlyList<Guid> sessionIds, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<bool> IsActiveAsync(Guid sessionId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }

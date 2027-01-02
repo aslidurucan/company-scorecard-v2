@@ -18,7 +18,7 @@ public class AcceptInvitationHandlerTests
     private readonly Doubles doubles = new();
     private readonly FakeInvitationStore store = new();
     private readonly FakeWork work = new();
-    private readonly Invitation invitation = Invitation.Create(Guid.NewGuid(), "ada@x.test", "Ada", Role.Finans, FakeInvitationStore.HashOf("link"), Now);
+    private readonly Invitation invitation = Invitation.Create(Guid.NewGuid(), "ada@x.test", "Ada", Role.Finans, FakeInvitationStore.HashOf("link"), null, Now);
 
     public AcceptInvitationHandlerTests() => store.Pending.Add(invitation);
 

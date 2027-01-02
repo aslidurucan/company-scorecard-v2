@@ -101,9 +101,9 @@ public class QuoteHandlerTests
 
         public Role Role { get; set; } = Role.Sahip;
 
-        public OrganizationMember Other { get; } = new(Guid.NewGuid(), "Derya", Role.Satis);
+        public OrganizationMember Other { get; } = new(Guid.NewGuid(), "Derya", Role.Satis, true);
 
-        public OrganizationMember Accountant { get; } = new(Guid.NewGuid(), "Emre", Role.Finans);
+        public OrganizationMember Accountant { get; } = new(Guid.NewGuid(), "Emre", Role.Finans, true);
 
         public List<Quote> Quotes { get; } = [];
 
@@ -196,7 +196,7 @@ public class QuoteHandlerTests
         Task<IReadOnlyList<CustomerRef>> ICustomerCatalog.SearchAsync(string text, int limit, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         Task<IReadOnlyList<OrganizationMember>> IOrganizationMembers.ListAsync(CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<OrganizationMember>>([new(UserId, "Selim", Role), Other, Accountant]);
+            Task.FromResult<IReadOnlyList<OrganizationMember>>([new(UserId, "Selim", Role, true), Other, Accountant]);
 
         void IBusinessEventLog.Add(BusinessEvent businessEvent) => Events.Add(businessEvent);
     }

@@ -100,7 +100,7 @@ public sealed class ListQuotesHandler(
             access, OrganizationCalendar.StartOf(quarters[0]), OrganizationCalendar.EndOf(quarters[0]), cancellationToken);
         var hasAny = total.Count > 0 || shown.Count > 0 || await quotes.AnyAsync(access, cancellationToken);
         var titles = await customers.TitlesAsync([.. shown.Select(row => row.Quote.CustomerId).Distinct()], cancellationToken);
-        var names = (await members.ListAsync(cancellationToken)).ToDictionary(member => member.Id, member => member.Name);
+        var names = (await members.ListAsync(cancellationToken)).ToDictionary(member => member.Id, member => member.Label);
         var won = shown.Where(row => row.Quote.Status == QuoteStatus.Kazanildi).Select(row => row.Quote.Id).ToList();
         var opened = won.Count == 0 ? new Dictionary<Guid, JobRef>() : await jobs.OfQuotesAsync(won, cancellationToken);
         var today = calendar.Today;

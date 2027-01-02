@@ -72,6 +72,10 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<Guid?>("IssuedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issued_by_user_id");
+
                     b.Property<Guid>("OrganizationId")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid")
@@ -89,6 +93,9 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasColumnName("token_hash");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("IssuedBy")
+                        .HasDatabaseName("ix_invitations_issued_by_user_id");
 
                     b.HasIndex("TokenHash")
                         .IsUnique()
@@ -163,6 +170,10 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("DisabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("disabled_at");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasColumnType("text")
@@ -187,6 +198,11 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("role");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
 
                     b.HasKey("Id");
 
@@ -536,6 +552,11 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Scorecard.Domain.Identity.Invitation", b =>
                 {
+                    b.HasOne("Scorecard.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("IssuedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Scorecard.Domain.Identity.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")

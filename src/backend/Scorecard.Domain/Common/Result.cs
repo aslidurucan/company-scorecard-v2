@@ -10,6 +10,9 @@ public enum ErrorKind
 
     /// <summary>The record changed since the caller read it.</summary>
     Conflict,
+
+    /// <summary>The caller is no longer an active owner: another owner's change closed the session meanwhile (spec 0009, Req 3).</summary>
+    SessionEnded,
 }
 
 /// <summary>An expected business failure (docs/conventions.md, Error handling): never thrown.</summary>
@@ -19,6 +22,8 @@ public sealed record Error(ErrorKind Kind, IReadOnlyDictionary<string, string> F
     public static Error InvalidState { get; } = new(ErrorKind.InvalidState, new Dictionary<string, string>());
 
     public static Error Conflict { get; } = new(ErrorKind.Conflict, new Dictionary<string, string>());
+
+    public static Error SessionEnded { get; } = new(ErrorKind.SessionEnded, new Dictionary<string, string>());
 }
 
 /// <summary>Why a field was refused; the client turns the code into text.</summary>

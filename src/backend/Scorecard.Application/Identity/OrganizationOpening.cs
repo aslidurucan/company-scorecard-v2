@@ -56,7 +56,7 @@ public sealed class OrganizationOpening(
             var nameTaken = await invitations.OrganizationNameExistsAsync(organizationName!, ct);
             var link = invitations.NewLink();
             var organization = Organization.Create(organizationName!);
-            var invitation = Invitation.Create(organization.Id, email, displayName!, Role.Sahip, link.TokenHash, now);
+            var invitation = Invitation.Create(organization.Id, email, displayName!, Role.Sahip, link.TokenHash, issuedBy: null, now);
             events.Add(InvitationEvents.ByOperator(BusinessEventType.OrganizationOpened, invitation, now));
             events.Add(InvitationEvents.ByOperator(BusinessEventType.InvitationCreated, invitation, now));
             await invitations.OpenAsync(organization, invitation, ct);
@@ -77,7 +77,7 @@ public sealed class OrganizationOpening(
 
             var now = clock.GetUtcNow();
             var link = invitations.NewLink();
-            invitation.Renew(link.TokenHash, now);
+            invitation.Renew(link.TokenHash, issuedBy: null, now);
             events.Add(InvitationEvents.ByOperator(BusinessEventType.InvitationRenewed, invitation, now));
             await invitations.SaveFirstAsync(invitation, ct);
             return new FirstInvitation(link.Token, invitation.ExpiresAt);

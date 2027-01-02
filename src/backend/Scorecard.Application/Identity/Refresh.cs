@@ -63,6 +63,13 @@ public sealed class RefreshHandler(
             return Refused;
         }
 
+        if (!user.IsActive)
+        {
+            // Disabling revokes every session, so this is the second line: the mark the rotation set again goes (spec 0009, Req 2).
+            await sessions.DeactivateAsync(session.Id, cancellationToken);
+            return Refused;
+        }
+
         var organizationName = await organizations.GetNameAsync(user.OrganizationId, cancellationToken) ?? string.Empty;
         return new RefreshResult(new SignedIn(
             tokens.Issue(user.Id, user.OrganizationId, user.Role, session.Id, now),

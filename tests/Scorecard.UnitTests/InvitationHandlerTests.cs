@@ -16,6 +16,10 @@ public class InvitationHandlerTests
     private readonly FakeInvitationStore store = new();
     private readonly FakeWork work = new();
     private readonly Owner owner = new();
+    private readonly FakeUserAccess access;
+
+    public InvitationHandlerTests() =>
+        access = new FakeUserAccess(User.Create(owner.OrganizationId, "sahip@x.test", "Selim", Role.Sahip, "hash")) { ActorId = owner.UserId };
 
     [Fact]
     public async Task Create_EveryFieldWrong_NamesThemAll()
@@ -35,6 +39,7 @@ public class InvitationHandlerTests
         var invitation = store.Pending.ShouldHaveSingleItem();
         (invitation.OrganizationId, invitation.Email, invitation.Role).ShouldBe((owner.OrganizationId, "ada@ornek.test", Role.Finans));
         invitation.TokenHash.ShouldNotContain(ready.Token);
+        invitation.IssuedBy.ShouldBe(owner.UserId); // spec 0009, Req 4
         work.Events.ShouldHaveSingleItem().ShouldBe(new BusinessEvent(
             BusinessEventType.InvitationCreated, Now, owner.OrganizationId, owner.UserId, $"invitation={invitation.Id} actor=user"));
     }
@@ -43,7 +48,7 @@ public class InvitationHandlerTests
     [Fact]
     public async Task Create_LooksForTheInvitation_BeforeTheUser()
     {
-        store.Pending.Add(Invitation.Create(owner.OrganizationId, "a@x.test", "Ada", Role.Satis, "h", Now));
+        store.Pending.Add(Invitation.Create(owner.OrganizationId, "a@x.test", "Ada", Role.Satis, "h", null, Now));
         store.Members.Add("a@x.test");
         store.Members.Add("b@x.test");
 
@@ -57,7 +62,7 @@ public class InvitationHandlerTests
     [InlineData("11111111-1111-1111-1111-111111111111")]
     public async Task RenewAndCancel_UnknownOrMalformedId_AreTheSameNotFound(string id)
     {
-        var renew = new RenewInvitationHandler(owner, new FakeTimeProvider(Now), work, store, work);
+        var renew = new RenewInvitationHandler(owner, new FakeTimeProvider(Now), work, access, store, work);
         var cancel = new CancelInvitationHandler(owner, new FakeTimeProvider(Now), work, store, work);
 
         (await Should.ThrowAsync<NotFoundException>(async () => await renew.Handle(new RenewInvitationCommand(id), TestContext.Current.CancellationToken))).RecordType.ShouldBe("invitation");
@@ -65,8 +70,34 @@ public class InvitationHandlerTests
         work.Events.ShouldBeEmpty();
     }
 
+    /// <summary>Spec 0009, Req 4: whoever stopped being an active owner meanwhile makes no link, new or renewed.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreateAndRenew_NoLongerAnActiveOwner_AreRefused_AndChangeNothing(bool disabled)
+    {
+        var pending = Invitation.Create(owner.OrganizationId, "a@x.test", "Ada", Role.Satis, "h", null, Now);
+        store.Pending.Add(pending);
+        if (disabled)
+        {
+            access.Actor.Disable(Now);
+        }
+        else
+        {
+            access.Actor.ChangeRole(Role.Finans);
+        }
+
+        var renewed = await new RenewInvitationHandler(owner, new FakeTimeProvider(Now), work, access, store, work)
+            .Handle(new RenewInvitationCommand(pending.Id.ToString()), TestContext.Current.CancellationToken);
+
+        (await CreateAsync("Bora", "b@x.test", "satis")).Error.ShouldBe(Error.SessionEnded);
+        renewed.Error.ShouldBe(Error.SessionEnded);
+        store.Pending.ShouldHaveSingleItem().TokenHash.ShouldBe("h");
+        work.Events.ShouldBeEmpty();
+    }
+
     private Task<Result<InvitationReadyDto>> CreateAsync(string? name, string? email, string? role) =>
-        new CreateInvitationHandler(owner, new FakeTimeProvider(Now), work, store, work)
+        new CreateInvitationHandler(owner, new FakeTimeProvider(Now), work, access, store, work)
             .Handle(new CreateInvitationCommand(name, email, role), TestContext.Current.CancellationToken).AsTask();
 
     private sealed class Owner : ICurrentPrincipal
@@ -115,6 +146,22 @@ internal sealed class FakeWork : IUnitOfWork, IBusinessEventLog
     public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
+/// <summary>The acting owner and, for a change, one other user; nothing is really locked.</summary>
+internal sealed class FakeUserAccess(User actor, User? target = null) : IUserAccess
+{
+    public User Actor { get; } = actor;
+
+    /// <summary>The session's user id where it is not the actor's own.</summary>
+    public Guid ActorId { get; init; } = actor.Id;
+
+    public Task<User?> HoldForSignInAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<User?> HoldAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(userId == ActorId ? Actor : null);
+
+    public Task<LockedUsers> LockAsync(Guid actorId, Guid? targetId, CancellationToken cancellationToken) =>
+        Task.FromResult(new LockedUsers(actorId == ActorId ? Actor : null, targetId == ActorId ? Actor : targetId == target?.Id ? target : null));
+}
+
 /// <summary>Pending invitations in memory; a link's hash is its text reversed.</summary>
 internal sealed class FakeInvitationStore : IInvitationStore
 {
@@ -141,6 +188,9 @@ internal sealed class FakeInvitationStore : IInvitationStore
         Task.FromResult(Pending.Any(invitation => invitation.Email == normalizedEmail));
 
     public Task<bool> IsMemberAsync(string normalizedEmail, CancellationToken cancellationToken) => Task.FromResult(Members.Contains(normalizedEmail));
+
+    public Task<IReadOnlyList<Invitation>> LockIssuedByAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Invitation>>([.. Pending.Where(invitation => invitation.IssuedBy == userId)]);
 
     public void Add(Invitation invitation) => Pending.Add(invitation);
 
