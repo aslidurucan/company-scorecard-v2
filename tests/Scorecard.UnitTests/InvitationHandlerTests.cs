@@ -160,6 +160,10 @@ internal sealed class FakeUserAccess(User actor, User? target = null) : IUserAcc
 
     public Task<LockedUsers> LockAsync(Guid actorId, Guid? targetId, CancellationToken cancellationToken) =>
         Task.FromResult(new LockedUsers(actorId == ActorId ? Actor : null, targetId == ActorId ? Actor : targetId == target?.Id ? target : null));
+
+    public Task<User?> LockAcrossAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<IReadOnlyList<User>> LockOwnersAcrossAsync(Guid organizationId, CancellationToken cancellationToken) => throw new NotSupportedException();
 }
 
 /// <summary>Pending invitations in memory; a link's hash is its text reversed.</summary>

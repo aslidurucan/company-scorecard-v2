@@ -18,6 +18,7 @@ public class UserAdministrationHandlerTests
     private readonly User owner = User.Create(Organization, "sahip@x.test", "Selim", Role.Sahip, "hash");
     private readonly User derya = User.Create(Organization, "derya@x.test", "Derya", Role.Satis, "hash");
     private readonly FakeInvitationStore invitations = new();
+    private readonly FakePasswordResetStore resets = new();
     private readonly FakeWork work = new();
     private readonly FakeSessions sessions = new();
 
@@ -26,7 +27,7 @@ public class UserAdministrationHandlerTests
     {
         var saved = (await RoleAsync(derya, "finans")).Value;
 
-        saved.ShouldBe(new UserDetailDto(derya.Id, "Derya", "derya@x.test", "Finans", "Boreas", "active", 1, "finans", IsSelf: false));
+        saved.ShouldBe(new UserDetailDto(derya.Id, "Derya", "derya@x.test", "Finans", "Boreas", "active", 1, "finans", IsSelf: false, PasswordReset: null));
         sessions.Log.ShouldBe([$"revoke {derya.Id} RoleChanged", "deactivate 1"]);
         work.Events.ShouldHaveSingleItem().ShouldBe(
             new BusinessEvent(BusinessEventType.UserRoleChanged, Now, Organization, owner.Id, $"user={derya.Id} from=satis to=finans"));
@@ -122,6 +123,55 @@ public class UserAdministrationHandlerTests
         work.Events[1].ShouldBe(new BusinessEvent(BusinessEventType.InvitationCancelled, Now, Organization, owner.Id, $"invitation={hers.Id} actor=user"));
     }
 
+    /// <summary>Spec 0011, Req 3: the person's own link ends with their role or access; an expired one goes without an event.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task Change_CancelsTheUsersOwnPasswordLink(bool disable, bool expired)
+    {
+        resets.Pending.Add(PasswordReset.Create(derya, "h", issuedBy: null, expired ? Now - PasswordReset.Lifetime : Now));
+
+        var changed = (disable ? await DisableAsync(derya) : await RoleAsync(derya, "finans")).Value;
+
+        changed.PasswordReset.ShouldBeNull();
+        resets.Pending.ShouldBeEmpty();
+        work.Events.Skip(1).ShouldBe(expired
+            ? []
+            : [new BusinessEvent(BusinessEventType.PasswordResetLinkCancelled, Now, Organization, owner.Id, $"user={derya.Id} actor=user")]);
+    }
+
+    [Fact]
+    public async Task SameRole_KeepsThePasswordLink_AndStillShowsIt()
+    {
+        var link = PasswordReset.Create(derya, "h", owner.Id, Now);
+        resets.Pending.Add(link);
+
+        (await RoleAsync(derya, "satis")).Value.PasswordReset.ShouldBe(new PendingPasswordResetDto(link.Id, link.ExpiresAt));
+
+        resets.Pending.ShouldBe([link]);
+    }
+
+    /// <summary>Spec 0011, Req 3: the links a leaving owner made for others end; another owner's and the operator's stay.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LeavingOwner_LosesThePasswordLinksTheyMade(bool disable)
+    {
+        var ece = User.Create(Organization, "ece@x.test", "Ece", Role.Sahip, "hash");
+        User[] people = [.. "abc".Select(name => User.Create(Organization, $"{name}@x.test", $"{name}", Role.Satis, "hash"))];
+        resets.Pending.AddRange(
+        [
+            PasswordReset.Create(people[0], "h1", ece.Id, Now), PasswordReset.Create(people[1], "h2", owner.Id, Now), PasswordReset.Create(people[2], "h3", null, Now),
+        ]);
+
+        (disable ? await DisableAsync(ece) : await RoleAsync(ece, "satis")).IsSuccess.ShouldBeTrue();
+
+        resets.Pending.Select(link => link.UserId).ShouldBe([people[1].Id, people[2].Id]);
+        work.Events[1].ShouldBe(new BusinessEvent(
+            BusinessEventType.PasswordResetLinkCancelled, Now, Organization, owner.Id, $"user={people[0].Id} actor=user"));
+    }
+
     private Invitation Invite(string email, Guid? issuedBy)
     {
         var invitation = Invitation.Create(Organization, email, "Kişi", Role.Satis, email, issuedBy, Now);
@@ -133,7 +183,7 @@ public class UserAdministrationHandlerTests
     {
         var principal = new Principal(owner.Id);
         return new UserAdministration(
-            principal, new FakeTimeProvider(Now), work, new FakeUserAccess(owner, target), sessions, invitations, new Organizations(), work);
+            principal, new FakeTimeProvider(Now), work, new FakeUserAccess(owner, target), sessions, invitations, resets, new Organizations(), work);
     }
 
     private Task<Result<UserDetailDto>> RoleAsync(User user, string role) => RoleAsync(user, role, user.Version);

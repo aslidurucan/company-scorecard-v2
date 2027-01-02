@@ -32,5 +32,10 @@ public static class CacheKeys
 
     public static string InvitationIpEvent(string ip, long window) => $"auth:invite-ip:event:{ip}:{window}";
 
+    /// <summary>Attempts to open or use a password link, apart from both others (spec 0011, Req 4).</summary>
+    public static string PasswordResetIpAttempts(string ip) => $"auth:reset-ip:{ip}";
+
+    public static string PasswordResetIpEvent(string ip, long window) => $"auth:reset-ip:event:{ip}:{window}";
+
     private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }

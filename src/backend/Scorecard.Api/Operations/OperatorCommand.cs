@@ -10,7 +10,7 @@ using Scorecard.Infrastructure.Identity;
 namespace Scorecard.Api.Operations;
 
 /// <summary>
-/// The operator's commands on the server (spec 0008, Req 1; ADR-0005): no web server, no migration, the same in every
+/// The operator's commands on the server (spec 0008, Req 1; ADR-0005; spec 0011, Req 2; ADR-0007): no web server, no migration, the same in every
 /// environment. Results go to stdout; warnings, errors and logs to stderr. Exit code: 0 done, 1 refused or could not
 /// run, 2 wrong usage.
 /// </summary>
@@ -18,15 +18,19 @@ public static class OperatorCommand
 {
     public const string Open = "open-organization";
     public const string RenewFirst = "renew-first-invitation";
+    public const string ResetOwnerPassword = "reset-owner-password";
 
     private const int Done = 0;
     private const int Refused = 1;
     private const int WrongUsage = 2;
 
+    private const string FirstOwnerLink = "İlk sahibin davet bağlantısı";
+
     private const string Usage =
         "Kullanım:\n"
         + "  " + Open + " --name <kurum adı> --owner-name <ad soyad> --owner-email <e-posta>\n"
-        + "  " + RenewFirst + " --organization <kurum kimliği>";
+        + "  " + RenewFirst + " --organization <kurum kimliği>\n"
+        + "  " + ResetOwnerPassword + " --owner-email <e-posta>";
 
     /// <summary>
     /// A first argument that is no option is meant as a command, a misspelled one too: it must never start the web server.
@@ -47,6 +51,7 @@ public static class OperatorCommand
         {
             Open => ["--name", "--owner-name", "--owner-email"],
             RenewFirst => ["--organization"],
+            ResetOwnerPassword => ["--owner-email"],
             _ => null,
         };
         if (names is null || ReadOptions(args, names) is not { } options)
@@ -65,10 +70,13 @@ public static class OperatorCommand
         {
             await using var services = Services(configuration, clock);
             await using var scope = services.CreateAsyncScope();
-            var opening = scope.ServiceProvider.GetRequiredService<OrganizationOpening>();
-            return args[0] == Open
-                ? await OpenAsync(opening, options, address, output, error, cancellationToken)
-                : await RenewAsync(opening, options, address, output, error, cancellationToken);
+            var provider = scope.ServiceProvider;
+            return args[0] switch
+            {
+                Open => await OpenAsync(provider.GetRequiredService<OrganizationOpening>(), options, address, output, error, cancellationToken),
+                RenewFirst => await RenewAsync(provider.GetRequiredService<OrganizationOpening>(), options, address, output, error, cancellationToken),
+                _ => await ResetOwnerPasswordAsync(provider.GetRequiredService<OwnerPasswordReset>(), options, address, output, error, cancellationToken),
+            };
         }
         catch (Exception exception)
         {
@@ -92,6 +100,7 @@ public static class OperatorCommand
         services.AddInfrastructure(configuration);
         services.Replace(ServiceDescriptor.Scoped<ITenantContext, NoTenantContext>());
         services.AddScoped<OrganizationOpening>();
+        services.AddScoped<OwnerPasswordReset>();
         return services.BuildServiceProvider();
     }
 
@@ -114,7 +123,7 @@ public static class OperatorCommand
         }
 
         await output.WriteLineAsync($"Kurum açıldı. Kurum kimliği (saklayın): {opened.OrganizationId}");
-        await WriteLinkAsync(output, address, opened.Token, opened.ExpiresAt);
+        await WriteLinkAsync(output, FirstOwnerLink, address, "/davet", opened.Token, opened.ExpiresAt);
         return Done;
     }
 
@@ -137,14 +146,37 @@ public static class OperatorCommand
         }
 
         await output.WriteLineAsync("Davet yenilendi; eski bağlantı artık geçersiz.");
-        await WriteLinkAsync(output, address, result.Value.Token, result.Value.ExpiresAt);
+        await WriteLinkAsync(output, FirstOwnerLink, address, "/davet", result.Value.Token, result.Value.ExpiresAt);
+        return Done;
+    }
+
+    private static async Task<int> ResetOwnerPasswordAsync(
+        OwnerPasswordReset resets, Dictionary<string, string> options, Uri address, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        var result = await resets.CreateAsync(options["--owner-email"], cancellationToken);
+        if (result.Error is not null || result.Value is not { Token: { } token, ExpiresAt: { } expiresAt })
+        {
+            await error.WriteLineAsync("Hata: bağlantı üretilmedi. " + (result.Error is not null
+                ? "Kayıt bu arada değişti; yeniden deneyin."
+                : result.Value.Answer switch
+                {
+                    OwnerPasswordResetAnswer.UnknownEmail => "Bu e-postayla bir kullanıcı yok.",
+                    OwnerPasswordResetAnswer.NotAnOwner => "Bu kullanıcı kurumunun sahibi değil; bağlantıyı kurumun sahibi üretir.",
+                    OwnerPasswordResetAnswer.Disabled => "Bu kullanıcı devre dışı.",
+                    _ => "Kurumun başka bir etkin sahibi var; bağlantıyı o üretir.",
+                }));
+            return Refused;
+        }
+
+        await output.WriteLineAsync("Parola yenileme bağlantısı üretildi; önceki bağlantı varsa artık geçersiz.");
+        await WriteLinkAsync(output, "Parola yenileme bağlantısı", address, "/parola-yenile", token, expiresAt);
         return Done;
     }
 
     /// <summary>The link follows the #: the browser never sends that part, so no server log can hold it (ADR-0005).</summary>
-    private static async Task WriteLinkAsync(TextWriter output, Uri address, string token, DateTimeOffset expiresAt)
+    private static async Task WriteLinkAsync(TextWriter output, string label, Uri address, string path, string token, DateTimeOffset expiresAt)
     {
-        await output.WriteLineAsync($"İlk sahibin davet bağlantısı (bir daha gösterilmez): {new Uri(address, "/davet")}#{token}");
+        await output.WriteLineAsync($"{label} (bir daha gösterilmez): {new Uri(address, path)}#{token}");
         var local = TimeZoneInfo.ConvertTime(expiresAt, OrganizationCalendar.Zone);
         await output.WriteLineAsync($"Son geçerlilik: {local.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)}");
     }
@@ -167,7 +199,7 @@ public static class OperatorCommand
         return options.Count == names.Length ? options : null;
     }
 
-    /// <summary>The site's address: https, or http on this machine only. A link over plain http would carry the invitation in clear.</summary>
+    /// <summary>The site's address: https, or http on this machine only. A link over plain http would carry the secret in clear.</summary>
     private static Uri? PublicAddress(string? value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var address)
         && (address.Scheme == Uri.UriSchemeHttps || (address.Scheme == Uri.UriSchemeHttp && address.IsLoopback))

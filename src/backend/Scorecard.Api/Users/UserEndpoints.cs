@@ -5,7 +5,7 @@ using Scorecard.Application.Identity;
 namespace Scorecard.Api.Users;
 
 /// <summary>
-/// Ayarlar → Kullanıcılar (spec 0003, Req 6; spec 0009). Need a session (fallback policy); the role check is the pipeline's.
+/// Ayarlar → Kullanıcılar (spec 0003, Req 6; spec 0009; spec 0011, Req 1). Need a session (fallback policy); the role check is the pipeline's.
 /// The id has no route constraint: a malformed id reaches the handler after the role check and gets the same 404.
 /// </summary>
 public static class UserEndpoints
@@ -25,6 +25,8 @@ public static class UserEndpoints
             (await mediator.Send(new DisableUserCommand(id, body.Version), cancellationToken)).ToResponse(Results.Ok, StaleType, InvalidStateType));
         app.MapPost("/api/users/{id}/enable", async (string id, VersionRequest body, IMediator mediator, CancellationToken cancellationToken) =>
             (await mediator.Send(new EnableUserCommand(id, body.Version), cancellationToken)).ToResponse(Results.Ok, StaleType, InvalidStateType));
+        app.MapPost("/api/users/{id}/password-reset", async (string id, PasswordResetRequest body, IMediator mediator, CancellationToken cancellationToken) =>
+            (await mediator.Send(new CreatePasswordResetLinkCommand(id, body.Version, body.PendingId), cancellationToken)).ToResponse(Results.Ok, StaleType, InvalidStateType));
         return app;
     }
 
@@ -32,4 +34,7 @@ public static class UserEndpoints
     public sealed record RoleRequest(string? Role, int? Version);
 
     public sealed record VersionRequest(int? Version);
+
+    /// <param name="PendingId">The pending link the screen showed; null: none.</param>
+    public sealed record PasswordResetRequest(int? Version, Guid? PendingId);
 }

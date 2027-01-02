@@ -10,7 +10,7 @@ namespace Scorecard.Infrastructure.Identity;
 /// they happened (microseconds); <see cref="LoginThrottlePolicy"/> decides from those times. Redis TTLs only
 /// clean up. If Redis is unreachable this throws and sign-in answers 503: never unchecked sign-in.
 /// </summary>
-public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrottlePolicy policy) : ILoginThrottle, IInvitationThrottle
+public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrottlePolicy policy) : ILoginThrottle, IInvitationThrottle, IPasswordResetThrottle
 {
     private static readonly TimeSpan CleanupSlack = TimeSpan.FromMinutes(1);
 
@@ -19,6 +19,9 @@ public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrott
 
     public Task<IpAttempt> RegisterInvitationAttemptAsync(string ip, DateTimeOffset now, CancellationToken cancellationToken) =>
         RegisterIpAsync(CacheKeys.InvitationIpAttempts(ip), window => CacheKeys.InvitationIpEvent(ip, window), now);
+
+    public Task<IpAttempt> RegisterPasswordResetAttemptAsync(string ip, DateTimeOffset now, CancellationToken cancellationToken) =>
+        RegisterIpAsync(CacheKeys.PasswordResetIpAttempts(ip), window => CacheKeys.PasswordResetIpEvent(ip, window), now);
 
     private async Task<IpAttempt> RegisterIpAsync(string attemptsKey, Func<long, string> eventKey, DateTimeOffset now)
     {
@@ -81,6 +84,12 @@ public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, LoginThrott
 
     public Task ResetAsync(string normalizedEmail, CancellationToken cancellationToken) =>
         redis.GetDatabase().KeyDeleteAsync([(RedisKey)CacheKeys.Failures(normalizedEmail), (RedisKey)CacheKeys.Attempts(normalizedEmail)]);
+
+    public Task UnlockAsync(string normalizedEmail, CancellationToken cancellationToken) =>
+        redis.GetDatabase().KeyDeleteAsync(
+        [
+            (RedisKey)CacheKeys.Lock(normalizedEmail), (RedisKey)CacheKeys.Failures(normalizedEmail), (RedisKey)CacheKeys.Attempts(normalizedEmail),
+        ]);
 
     private async Task<IReadOnlyList<DateTimeOffset>> AddAndReadAsync(string key, string member, DateTimeOffset now, TimeSpan window)
     {

@@ -78,7 +78,7 @@ public sealed record UserChange(Action<User, DateTimeOffset> Apply, BusinessEven
 /// <summary>
 /// The one way a user's role or access changes (spec 0009; ADR-0006). One transaction in a fixed order: both users' rows
 /// are locked, the acting one must still be an active owner, then record (404), version (409), state and own record
-/// (409), fields (400). The change, its revoked sessions, cancelled invitations and events are written; the sessions'
+/// (409), fields (400). The change, its revoked sessions, cancelled invitations, password links and events are written; the sessions'
 /// Redis marks go last, before the commit: if that fails, nothing is committed and the caller gets 503.
 /// </summary>
 public sealed class UserAdministration(
@@ -88,6 +88,7 @@ public sealed class UserAdministration(
     IUserAccess users,
     ISessionStore sessions,
     IInvitationStore invitations,
+    IPasswordResetStore resets,
     IOrganizationDirectory organizations,
     IBusinessEventLog events)
 {
@@ -130,7 +131,8 @@ public sealed class UserAdministration(
                 await WriteAsync(target, change, ct);
             }
 
-            return UserDetailDto.Of(target, organizationName, principal.UserId);
+            var reset = await resets.FindAsync(target.Id, ct);
+            return UserDetailDto.Of(target, organizationName, principal.UserId, PendingPasswordResetDto.Of(reset, clock.GetUtcNow()));
         }, cancellationToken);
 
     private async Task WriteAsync(User target, UserChange change, CancellationToken cancellationToken)
@@ -150,6 +152,16 @@ public sealed class UserAdministration(
             {
                 invitations.Remove(invitation);
                 events.Add(InvitationEvents.ByUser(BusinessEventType.InvitationCancelled, principal, invitation, now));
+            }
+        }
+
+        // Spec 0011, Req 3: the person's own password link ends with the change, and with ownership those they made for others.
+        foreach (var reset in await resets.LockOfAsync(target.Id, issuedToo: !target.IsActiveOwner, cancellationToken))
+        {
+            resets.Remove(reset);
+            if (reset.IsValid(now))
+            {
+                events.Add(PasswordResetEvents.ByUser(BusinessEventType.PasswordResetLinkCancelled, principal, reset, now));
             }
         }
 

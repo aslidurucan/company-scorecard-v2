@@ -31,7 +31,8 @@ public sealed record LoginResult(LoginStatus Status, SignedIn? Session = null);
 /// dummy hash, so its answer and cost match a wrong password (Req 2). The failure that reaches the limit
 /// locks the e-mail and is already answered as locked. A disabled user (spec 0009, Req 2) fails after the password
 /// check, by the same steps as a wrong password; only the event says why. The user is read again with their row held
-/// while the session opens, so a role change or disabling at the same moment leaves no session of the old role (ADR-0006).
+/// while the session opens, so a role change or disabling at the same moment leaves no session of the old role (ADR-0006),
+/// and a password changed since the check opens none at all: it fails as a wrong password does (spec 0011, ADR-0007).
 /// </summary>
 public sealed class LoginHandler(
     TimeProvider clock,
@@ -85,6 +86,8 @@ public sealed class LoginHandler(
             return await RefuseAsync(email, attemptId, now, command.Ip, user, "user-disabled", cancellationToken);
         }
 
+        var checkedHash = user.PasswordHash;
+        var refusal = "user-disabled";
         OpenedSession? opened = null;
         User? signedInUser = null;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
@@ -95,6 +98,12 @@ public sealed class LoginHandler(
                 return;
             }
 
+            if (!string.Equals(signedInUser.PasswordHash, checkedHash, StringComparison.Ordinal))
+            {
+                refusal = "password-changed";
+                return;
+            }
+
             opened = sessions.Open(signedInUser, now);
             events.Add(new SecurityEvent(SecurityEventType.LoginSucceeded, now, command.Ip, signedInUser.OrganizationId, signedInUser.Id));
             await sessions.ActivateAsync(opened.Session, now, ct);
@@ -102,7 +111,7 @@ public sealed class LoginHandler(
 
         if (opened is null || signedInUser is null)
         {
-            return await RefuseAsync(email, attemptId, now, command.Ip, user, "user-disabled", cancellationToken);
+            return await RefuseAsync(email, attemptId, now, command.Ip, user, refusal, cancellationToken);
         }
 
         await throttle.ResetAsync(email, cancellationToken);

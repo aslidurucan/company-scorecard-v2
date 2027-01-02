@@ -35,12 +35,15 @@ public sealed class ScorecardDbContext(
     private const string JobQuoteIndex = "ux_jobs_quote_id";
     private const string InvitationEmailIndex = "ux_invitations_organization_id_email";
     private const string UserEmailIndex = "ux_users_email";
+    private const string PasswordResetUserIndex = "ux_password_resets_user_id";
 
     public DbSet<Organization> Organizations => Set<Organization>();
 
     public DbSet<User> Users => Set<User>();
 
     public DbSet<Invitation> Invitations => Set<Invitation>();
+
+    public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
 
     public DbSet<Session> Sessions => Set<Session>();
 
@@ -107,7 +110,7 @@ public sealed class ScorecardDbContext(
                 ChangeTracker.Clear();
                 return Error.Conflict;
             }
-            catch (DbUpdateException exception) when (ViolatedIndex(exception) is RevisionNumberIndex or JobQuoteIndex)
+            catch (DbUpdateException exception) when (ViolatedIndex(exception) is RevisionNumberIndex or JobQuoteIndex or PasswordResetUserIndex)
             {
                 ChangeTracker.Clear();
                 return Error.Conflict;
@@ -170,6 +173,24 @@ public sealed class ScorecardDbContext(
             entity.HasIndex(i => i.IssuedBy).HasDatabaseName("ix_invitations_issued_by_user_id");
             entity.HasOne<User>().WithMany().HasForeignKey(i => i.IssuedBy).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Organization>().WithMany().HasForeignKey(i => i.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PasswordReset>(entity =>
+        {
+            entity.ToTable("password_resets");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(r => r.OrganizationId).HasColumnName("organization_id");
+            entity.Property(r => r.UserId).HasColumnName("user_id");
+            entity.Property(r => r.TokenHash).HasColumnName("token_hash").IsRequired();
+            entity.Property(r => r.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(r => r.IssuedBy).HasColumnName("issued_by_user_id");
+            entity.HasIndex(r => r.UserId).IsUnique().HasDatabaseName(PasswordResetUserIndex); // one link per person (spec 0011, Req 3)
+            entity.HasIndex(r => r.TokenHash).IsUnique().HasDatabaseName("ux_password_resets_token_hash");
+            entity.HasIndex(r => r.IssuedBy).HasDatabaseName("ix_password_resets_issued_by_user_id");
+            entity.HasOne<User>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(r => r.IssuedBy).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(r => r.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Session>(entity =>

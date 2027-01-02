@@ -16,6 +16,9 @@ public enum SessionRevokeReason
 
     /// <summary>An owner disabled the user (spec 0009, Req 2).</summary>
     UserDisabled,
+
+    /// <summary>The user set a new password with a link (spec 0011, Req 4).</summary>
+    PasswordReset,
 }
 
 /// <summary>
