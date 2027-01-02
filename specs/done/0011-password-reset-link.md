@@ -1,6 +1,6 @@
 # Spec 0011 — Parola yenileme bağlantısı
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0011-plan.md`
 - Self-critique: done
@@ -68,48 +68,48 @@ Bilinçli olarak yapılmayanlar: e-posta gönderimi, kişinin kendi başına par
 - Kapsam dışı: bekleyen bağlantı için ayrı iptal düğmesi (yenisini üretmek eskisini geçersiz kılar), kullanıcı listesinde bekleyen bağlantı bilgisi, kişiye parolasının yenilendiğinin bildirilmesi, e-posta gönderimi, oturum açıkken parola değiştirme, ikinci doğrulama adımı.
 
 ## Acceptance criteria
-- [ ] AC-1 — Uçtan uca: Sahip bağlantı üretir; kişi bağlantıyla parolasını yeniler ve yeni parolasıyla, aynı rol ve kayıtlarla girer. Başka bir Sahip için de çalışır.
-- [ ] AC-2 — Üretme kuralları:
+- [x] AC-1 — Uçtan uca: Sahip bağlantı üretir; kişi bağlantıyla parolasını yeniler ve yeni parolasıyla, aynı rol ve kayıtlarla girer. Başka bir Sahip için de çalışır.
+- [x] AC-2 — Üretme kuralları:
   - Sahip kendisi ve devre dışı kullanıcı için üretemez; istek elle gönderilse de reddedilir.
   - Üretimden sonra, yeni parola kaydedilene kadar eski parola ve açık oturumlar çalışır.
   - Eski bilgiyle yapılan üretim uygulanmaz; iki Sahip aynı anda üretirse tek geçerli bağlantı kalır.
-- [ ] AC-3 — İşletmeci komutu:
+- [x] AC-3 — İşletmeci komutu:
   - Tek etkin Sahip için geliştirme ortamı dışında da bağlantı üretir; bağlantı çalışır ve öncekini geçersiz kılar. Kabul edilmemiş ikinci Sahip daveti sonucu değiştirmez.
   - Bilinmeyen e-posta, Sahip olmayan kullanıcı, devre dışı Sahip ve başka etkin Sahip'i olan kurumda nedenini yazar, başarısız biter ve hiçbir şey değişmez.
-- [ ] AC-4 — Parola yenilenince:
+- [x] AC-4 — Parola yenilenince:
   - İki ayrı tarayıcıdaki oturum bir sonraki istekte kapanmıştır ve tazelenemez; eski parola reddedilir.
   - Kilitlenmiş hesap, yeni parolayla hemen girer.
   - Aynı anda eski parolayla gelen giriş ya da tazeleme açık oturum bırakmaz.
   - Oturum deposuna ulaşılamazsa parola değişmez; depo dönünce aynı bağlantı çalışır.
-- [ ] AC-5 — Geçersiz bağlantı:
+- [x] AC-5 — Geçersiz bağlantı:
   - Süresi dolmuş, kullanılmış, yenilenmiş, iptal edilmiş ve hiç var olmamış bağlantıların yanıtı aynıdır.
   - Sahte saatle, 24 saatin bir an öncesi kabul edilir, tam 24. saatin sonu reddedilir.
   - Aynı IP'den bir dakikadaki 11. deneme "Çok fazla deneme" alır; davet ekranının sınırı bundan etkilenmez.
   - Aynı anda gelen iki kayıttan yalnız biri başarılı olur.
-- [ ] AC-6 — İptal:
+- [x] AC-6 — İptal:
   - Kişinin rolü değişince ya da kişi devre dışı kalınca bağlantısı geçersizdir; yeniden etkinleşince geri gelmez. Aynı anda gelen kayıt ve devre dışı bırakmadan sonra bağlantı geçerli değildir ve açık oturum yoktur.
   - Sahip'liği biten kişinin ürettiği bağlantılar geçersizdir, aynı anda ürettiği de; başka Sahip'in ve işletmecinin ürettikleri geçerli kalır.
-- [ ] AC-7 — Parola sınırları: 12 ve 128 karakter kabul edilir; 11 ve 129 karakter ile eşleşmeyen tekrar reddedilir ve bağlantı tükenmez.
-- [ ] AC-8 — Yetki ve kurum sınırı:
+- [x] AC-7 — Parola sınırları: 12 ve 128 karakter kabul edilir; 11 ve 129 karakter ile eşleşmeyen tekrar reddedilir ve bağlantı tükenmez.
+- [x] AC-8 — Yetki ve kurum sınırı:
   - Satış, Finans ve Görüntüleyici 403 alır; oturumsuz üretme isteği 401 alır.
   - Başka kurumun kullanıcısı için istek, var olmayan ve bozuk kimlikle aynı 404'ü alır; o kullanıcının parolası, oturumu ve bekleyen bağlantısı değişmez.
-- [ ] AC-9 — Olay kaydı ve gizlilik: Requirement 6'daki her olay bir kez yazılır, kayıt yazılamazsa işlem de gerçekleşmez. Olay kaydında ad, e-posta, parola ve bağlantı; veritabanında ve uygulama loglarında düz metin parola ve bağlantı bulunmaz.
-- [ ] AC-10 — Ekranlar: User experience'taki her durum ve metin görünür; çift tıklama tek bağlantı üretir. İşlemler yalnız klavyeyle tamamlanır; odak, etiket, duyuru ve 390 px kuralları sağlanır.
-- [ ] AC-11 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir; önceki spec'lerin testleri zayıflatılmadan geçer.
+- [x] AC-9 — Olay kaydı ve gizlilik: Requirement 6'daki her olay bir kez yazılır, kayıt yazılamazsa işlem de gerçekleşmez. Olay kaydında ad, e-posta, parola ve bağlantı; veritabanında ve uygulama loglarında düz metin parola ve bağlantı bulunmaz.
+- [x] AC-10 — Ekranlar: User experience'taki her durum ve metin görünür; çift tıklama tek bağlantı üretir. İşlemler yalnız klavyeyle tamamlanır; odak, etiket, duyuru ve 390 px kuralları sağlanır.
+- [x] AC-11 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir; önceki spec'lerin testleri zayıflatılmadan geçer.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
-| Weighted token cost (`./scripts/tokens NNNN`) | |
+| Spec revisions | 0 (onaydan sonra) |
+| Fix rounds | 1 |
+| Review findings: real / noise / deferred | 4 / 0 / 0 (review 1–2; VERIFY: 2 noise) |
+| Regressions introduced | 0 bilinen |
+| Bugs escaped to production | ship anında bilinmiyor (üretim yok) |
+| Weighted token cost (`./scripts/tokens NNNN`) | 5.005.851 (ship anında; birleştirme sonrası ve hiçbir spec'e bağlanamayan kullanım hariç) |
