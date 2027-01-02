@@ -54,6 +54,7 @@ public class UserAccessMigrationTests(ApiFactory factory) : IClassFixture<ApiFac
 
         (await client.DisableAsync(owner, ece.Id, 0).StatusAsync()).ShouldBe(HttpStatusCode.OK);
         (await Should.ThrowAsync<Npgsql.PostgresException>(() => database.MigrateAsync(Before, ct))).MessageText.ShouldContain("disabled users exist");
+        await database.MigrateAsync(ct); // the migrations after this one were rolled back before the refusal (plan 0011, A-1)
         (await client.UserAsync(owner, ece.Id)).Status.ShouldBe("disabled");
     }
 

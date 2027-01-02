@@ -15,7 +15,7 @@ public interface IUnitOfWork
     /// Runs <paramref name="work"/> in one transaction. A failed result rolls everything back. Another request taking
     /// the same quote number, job number, customer title or e-mail first makes the whole work run again from a clean start, at most 20
     /// times (then it throws: 503); so the work must read everything it needs itself. A record changed or deleted meanwhile
-    /// is never retried, nor a second job for one quote: the result is <see cref="Error.Conflict"/>.
+    /// is never retried, nor a second job for one quote or a second password link for one user: the result is <see cref="Error.Conflict"/>.
     /// </summary>
     Task<Result<T>> ExecuteWithRetryAsync<T>(Func<CancellationToken, Task<Result<T>>> work, CancellationToken cancellationToken);
 
