@@ -75,6 +75,9 @@ namespace Scorecard.Infrastructure.Persistence.Migrations
                 $$;
                 """);
 
+            // That release cannot read the two new reasons: a refresh of such a session would fail instead of answering 401.
+            migrationBuilder.Sql("UPDATE sessions SET revoke_reason = 'Logout' WHERE revoke_reason IN ('RoleChanged', 'UserDisabled');");
+
             migrationBuilder.DropForeignKey(
                 name: "FK_invitations_users_issued_by_user_id",
                 table: "invitations");

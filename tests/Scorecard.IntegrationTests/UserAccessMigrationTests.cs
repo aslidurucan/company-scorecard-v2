@@ -33,6 +33,14 @@ public class UserAccessMigrationTests(ApiFactory factory) : IClassFixture<ApiFac
         await OperatorCommandTests.RunAsync(factory, "open-organization", "--name", "İnci", "--owner-name", "Ayşe Şahin", "--owner-email", "d@inci.test");
         var expected = $"a@boreas.test={ece.Id};b@boreas.test={ownerId};c@boreas.test={ece.Id};d@inci.test=";
         (await factory.ScalarAsync<string>(Issuers)).ShouldBe(expected);
+        // One session ended by each reason the release before does not know.
+        var derya = await factory.NewUserAsync();
+        await client.TokenAsync(derya.Email);
+        (await client.ChangeRoleAsync(owner, derya.Id, "finans", 0).StatusAsync()).ShouldBe(HttpStatusCode.OK);
+        await client.TokenAsync(derya.Email);
+        (await client.DisableAsync(owner, derya.Id, 1).StatusAsync()).ShouldBe(HttpStatusCode.OK);
+        (await client.EnableAsync(owner, derya.Id, 2).StatusAsync()).ShouldBe(HttpStatusCode.OK);
+        (await ReasonsAsync(derya.Id)).ShouldBe("RoleChanged,UserDisabled");
         await using var scope = factory.CreateScopeAs(null);
         var database = scope.ServiceProvider.GetRequiredService<ScorecardDbContext>().Database;
 
@@ -40,6 +48,7 @@ public class UserAccessMigrationTests(ApiFactory factory) : IClassFixture<ApiFac
         (await factory.ScalarAsync<long>(
             "SELECT count(*) FROM information_schema.columns WHERE column_name IN ('disabled_at', 'issued_by_user_id') OR (table_name = 'users' AND column_name = 'version')"))
             .ShouldBe(0);
+        (await ReasonsAsync(derya.Id)).ShouldBe("Logout,Logout"); // or its refresh would fail instead of answering 401
         await database.MigrateAsync(ct);
         (await factory.ScalarAsync<string>(Issuers)).ShouldBe(expected);
 
@@ -47,4 +56,7 @@ public class UserAccessMigrationTests(ApiFactory factory) : IClassFixture<ApiFac
         (await Should.ThrowAsync<Npgsql.PostgresException>(() => database.MigrateAsync(Before, ct))).MessageText.ShouldContain("disabled users exist");
         (await client.UserAsync(owner, ece.Id)).Status.ShouldBe("disabled");
     }
+
+    private Task<string> ReasonsAsync(Guid userId) => factory.ScalarAsync<string>(
+        "SELECT string_agg(revoke_reason, ',' ORDER BY revoke_reason) FROM sessions WHERE user_id = @u", ("u", userId));
 }
