@@ -29,8 +29,8 @@ kurdurabilir ve kapatılmış oturumu 15 dakika açık bırakabilirdi.
 - İşaret kurulup girişin commit'i başarısız olursa işaret boşa kalır: kimseye o oturumun token'ı verilmemiştir.
 - Kilit, parola doğrulanırken değil yalnız oturum açılırken tutulur. Redis yavaşsa o kullanıcının satırı en çok Redis
   zaman aşımı kadar bekler; başka kullanıcılar etkilenmez.
-- Bu sırayı bozan yeni bir kod (kilitsiz işaret kurma, oturumdan sonra kullanıcı kilitleme) derleyiciden geçer; onu
-  `UserConcurrencyTests` yakalar.
+- Bu sırayı bozan yeni bir kod derleyiciden geçer. Kilitleri `UserConcurrencyTests`, işaretin commit'ten önce kurulup
+  silinmesini `UserRedisDownTests` sınar.
 
 ## Alternatives considered
 - **Her istekte rol ve durumu veritabanından okumak:** yarış kalmazdı, ama her isteğe bir sorgu ekler ve ADR-0003'ü bozar.
