@@ -6,7 +6,7 @@ import { UserDetailPage } from './UserDetailPage';
 
 const ID = '22222222-2222-2222-2222-222222222222';
 const PATH = `/api/users/${ID}`;
-const DETAIL = { id: ID, name: 'Derya Akın', email: 'satis@boreas.test', role: 'Satış', organizationName: 'Boreas Mühendislik' };
+const DETAIL = { id: ID, name: 'Derya Akın', email: 'satis@boreas.test', role: 'Satış', organizationName: 'Boreas Mühendislik', status: 'active', version: 0, roleCode: 'satis', isSelf: false };
 
 const render = (answer: () => Response | Promise<Response>, id = ID) =>
   renderWithAuth(<UserDetailPage id={id} />, { routes: { [`/api/users/${encodeURIComponent(id)}`]: answer } });
@@ -14,14 +14,14 @@ const render = (answer: () => Response | Promise<Response>, id = ID) =>
 describe('UserDetailPage (spec 0003)', () => {
   beforeEach(() => window.history.replaceState(null, '', `/ayarlar/kullanicilar/${ID}`));
 
-  it('ayrıntı: ad başlıkta; e-posta, rol, kurum (AC-2)', async () => {
+  it('ayrıntı: ad başlıkta; e-posta, rol, kurum, durum (AC-2)', async () => {
     render(() => json(200, DETAIL));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Derya Akın' })).toBeInTheDocument();
     const terms = screen.getAllByRole('term').map((term) => term.textContent);
     const values = screen.getAllByRole('definition').map((value) => value.textContent);
-    expect(terms).toEqual(['E-posta', 'Rol', 'Kurum']);
-    expect(values).toEqual(['satis@boreas.test', 'Satış', 'Boreas Mühendislik']);
+    expect(terms).toEqual(['E-posta', 'Rol', 'Kurum', 'Durum']);
+    expect(values).toEqual(['satis@boreas.test', 'Satış', 'Boreas Mühendislik', 'Etkin']);
   });
 
   it('bulunamadı: h1 ve açıklama (AC-3, AC-11)', async () => {

@@ -101,7 +101,7 @@ export function UsersPage() {
                 ? state.users.map((user) => (
                     <tr key={user.id}>
                       <td>
-                        <AppLink className="row-link" to={user.status === 'active' ? `${USERS_PATH}/${encodeURIComponent(user.id)}` : invitationPath(user.id)}>
+                        <AppLink className="row-link" to={user.status === 'active' || user.status === 'disabled' ? `${USERS_PATH}/${encodeURIComponent(user.id)}` : invitationPath(user.id)}>
                           {user.name}
                         </AppLink>
                       </td>

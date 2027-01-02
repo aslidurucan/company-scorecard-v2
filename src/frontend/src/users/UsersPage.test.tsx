@@ -102,6 +102,14 @@ describe('UsersPage (spec 0003)', () => {
     expect(table.parentElement).toHaveClass('table-box'); // .table-box { overflow-x: auto } (styles.css)
   });
 
+  it('devre dışı kullanıcı: durum yazıyla; satırı kullanıcı sayfasına gider (spec 0009, AC-9)', async () => {
+    render(() => json(200, [USERS[0], { ...USERS[1]!, status: 'disabled' }]));
+
+    const table = await screen.findByRole('table', { name: '2 kullanıcı' });
+    expect(within(table).getByText('Devre dışı')).toHaveClass('user-status-disabled');
+    expect(within(table).getByRole('link', { name: 'Derya Akın' })).toHaveAttribute('href', `/ayarlar/kullanicilar/${USERS[1]!.id}`);
+  });
+
   describe('davetler (spec 0008, AC-10)', () => {
     const INVITED = { id: 'i-1', name: 'Murat Kaya', email: 'murat@boreas.test', role: 'Satış', status: 'invited' };
     const EXPIRED = { id: 'i-2', name: 'Seda Demir', email: 'seda@boreas.test', role: 'Finans', status: 'invite-expired' };

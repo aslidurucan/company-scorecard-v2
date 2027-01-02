@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppLink } from '../AppLink';
-import { USERS_PATH } from '../navigation';
+import { focusIfLost, USERS_PATH } from '../navigation';
 import { useAuth } from '../auth/AuthProvider';
+import { can, PERMISSIONS } from '../auth/permissions';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
 import { t } from '../strings.tr';
+import { UserActions } from './UserActions';
 import { fetchUser, type UserDetail } from './usersApi';
 
 type State =
   | { kind: 'loading' }
-  | { kind: 'ready'; user: UserDetail }
+  /** saved: what the last change did; conflict: the user changed while this page was open (spec 0009, Req 5). */
+  | { kind: 'ready'; user: UserDetail; saved?: string; conflict?: boolean }
   | { kind: 'not-found' }
   | { kind: 'forbidden' }
   | { kind: 'error' };
@@ -24,34 +27,46 @@ function BackLink() {
 
 /**
  * One user (spec 0003, Req 6). Another organization's, a missing and a malformed id all come back as the same
- * 404: "Kullanıcı bulunamadı" (Req 2).
+ * 404: "Kullanıcı bulunamadı" (Req 2). Role and access change here too (spec 0009).
  */
 export function UserDetailPage({ id }: { id: string }) {
-  const { client } = useAuth();
+  const { client, session } = useAuth();
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const actedRef = useRef(false);
 
-  const fetchIntoState = useCallback(() => {
-    let active = true;
-    fetchUser(client, id).then(
-      (answer) => active && setState(answer.kind === 'ok' ? { kind: 'ready', user: answer.data } : answer),
-      () => active && setState({ kind: 'error' }),
-    );
-    return () => {
-      active = false;
-    };
-  }, [client, id]);
+  const fetchIntoState = useCallback(
+    (conflict: boolean) => {
+      let active = true;
+      fetchUser(client, id).then(
+        (answer) => active && setState(answer.kind === 'ok' ? { kind: 'ready', user: answer.data, conflict } : answer),
+        () => active && setState({ kind: 'error' }),
+      );
+      return () => {
+        active = false;
+      };
+    },
+    [client, id],
+  );
 
-  useEffect(() => fetchIntoState(), [fetchIntoState]);
+  useEffect(() => fetchIntoState(false), [fetchIntoState]);
 
-  const retry = () => {
+  // The button that made the change is gone with its answer: the focus goes to what the answer says. On page open it stays.
+  useEffect(() => {
+    if (actedRef.current && state.kind !== 'loading') focusIfLost(noticeRef.current ?? headingRef.current);
+  }, [state]);
+
+  const reload = (conflict: boolean) => {
+    actedRef.current = true;
     setState({ kind: 'loading' });
-    fetchIntoState();
+    fetchIntoState(conflict);
   };
 
   if (state.kind === 'forbidden') {
     return (
       <AppShell title={t.users.pageTitle}>
-        <ForbiddenNotice />
+        <ForbiddenNotice headingRef={headingRef} />
       </AppShell>
     );
   }
@@ -73,20 +88,34 @@ export function UserDetailPage({ id }: { id: string }) {
         <div role="alert" className="error-box">
           <p className="error-title">{t.users.detailErrorTitle}</p>
           <p className="muted">{t.users.errorBody}</p>
-          <button type="button" className="primary-button" onClick={retry}>
+          <button type="button" className="primary-button" onClick={() => reload(false)}>
             {t.users.retry}
           </button>
         </div>
       )}
       {state.kind === 'not-found' && (
         <section className="notice-box">
-          <h1>{t.users.notFoundTitle}</h1>
+          <h1 ref={headingRef} tabIndex={-1}>
+            {t.users.notFoundTitle}
+          </h1>
           <p className="notice-body">{t.users.notFoundBody}</p>
         </section>
       )}
       {state.kind === 'ready' && (
         <section className="detail-box">
-          <h1>{state.user.name}</h1>
+          <h1 ref={headingRef} tabIndex={-1}>
+            {state.user.name}
+          </h1>
+          {state.saved && (
+            <p ref={noticeRef} tabIndex={-1} role="status" className="form-done">
+              {state.saved}
+            </p>
+          )}
+          {state.conflict && (
+            <p ref={noticeRef} tabIndex={-1} role="alert" className="form-alert form-alert-limited">
+              <strong>{t.users.actions.conflictTitle}</strong> {t.users.actions.conflictBody}
+            </p>
+          )}
           <dl className="detail-list">
             <dt>{t.users.fields.email}</dt>
             <dd>{state.user.email}</dd>
@@ -94,7 +123,24 @@ export function UserDetailPage({ id }: { id: string }) {
             <dd>{state.user.role}</dd>
             <dt>{t.users.fields.organization}</dt>
             <dd>{state.user.organizationName}</dd>
+            <dt>{t.users.fields.status}</dt>
+            <dd>{t.users.statuses[state.user.status]}</dd>
           </dl>
+          {can(session?.profile, PERMISSIONS.usersWrite) && (
+            <UserActions
+              key={`${state.user.id} ${state.user.version}`}
+              user={state.user}
+              onSaved={(user, saved) => {
+                actedRef.current = true;
+                setState({ kind: 'ready', user, saved });
+              }}
+              onRefused={(answer) => {
+                actedRef.current = true;
+                if (answer.kind === 'forbidden' || answer.kind === 'not-found') setState(answer);
+                else reload(true);
+              }}
+            />
+          )}
         </section>
       )}
     </AppShell>
