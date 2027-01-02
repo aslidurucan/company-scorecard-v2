@@ -2,6 +2,7 @@
 
 - Status: Accepted (aslidurucan, 2026-12-20)
 - Date: 2026-12-20
+- Revised: 2027-01-02 — girişte ve rol/erişim değişikliğinde işaretin sırası ADR-0006'dadır (yalnız bağlantı)
 
 ## Context
 Spec 0002 şunları istiyor: 15 dakikalık erişim, fark edilmeden tazeleme, sayfa yenilense de süren oturum,
