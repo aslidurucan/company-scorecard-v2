@@ -15,11 +15,12 @@ const DERYA = {
   version: 3,
   roleCode: 'satis',
   isSelf: false,
+  passwordReset: null,
 };
 const FINANS = { ...DERYA, role: 'Finans', roleCode: 'finans', version: 4 };
 const DISABLED = { ...DERYA, status: 'disabled', version: 4 };
 const OWNER = { ...DERYA, role: 'Sahip', roleCode: 'sahip' };
-const CANCELS = 'Oluşturduğu bekleyen davetler iptal edilecek.';
+const CANCELS = 'Oluşturduğu bekleyen davetler ve parola yenileme bağlantıları iptal edilecek.';
 const down = () => problem(503, 'urn:scorecard:unavailable');
 
 function render(detail: object = DERYA, routes: Record<string, Route> = {}) {
@@ -131,7 +132,7 @@ describe('UserActions (spec 0009)', () => {
     render({ ...OWNER, isSelf: true });
 
     expect(
-      await screen.findByText('Kendi rolünüzü değiştiremez, kendinizi devre dışı bırakamazsınız. Bunu kurumunuzdaki başka bir sahip yapabilir.'),
+      await screen.findByText('Kendi rolünüzü değiştiremez, kendinizi devre dışı bırakamaz, kendinize parola yenileme bağlantısı üretemezsiniz. Bunları kurumunuzdaki başka bir sahip yapabilir.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Rolü değiştir|Devre dışı bırak|Yeniden etkinleştir/ })).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();

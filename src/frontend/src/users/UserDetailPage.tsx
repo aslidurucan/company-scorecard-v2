@@ -6,13 +6,17 @@ import { can, PERMISSIONS } from '../auth/permissions';
 import { AppShell } from '../shell/AppShell';
 import { ForbiddenNotice } from '../shell/ForbiddenPage';
 import { t } from '../strings.tr';
+import { formatMoment } from '../invitations/invitationsApi';
+import { PasswordResetReady } from './PasswordResetAction';
 import { UserActions } from './UserActions';
-import { fetchUser, type UserDetail } from './usersApi';
+import { fetchUser, type PasswordResetReadyData, type UserDetail } from './usersApi';
 
 type State =
   | { kind: 'loading' }
   /** saved: what the last change did; conflict: the user changed while this page was open (spec 0009, Req 5). */
   | { kind: 'ready'; user: UserDetail; saved?: string; conflict?: boolean }
+  /** The link that was just made, shown this once (spec 0011, Req 1). */
+  | { kind: 'link-ready'; name: string; ready: PasswordResetReadyData }
   | { kind: 'not-found' }
   | { kind: 'forbidden' }
   /** conflict: what the reload after a conflict was to say; trying again still says it. */
@@ -28,7 +32,8 @@ function BackLink() {
 
 /**
  * One user (spec 0003, Req 6). Another organization's, a missing and a malformed id all come back as the same
- * 404: "Kullanıcı bulunamadı" (Req 2). Role and access change here too (spec 0009).
+ * 404: "Kullanıcı bulunamadı" (Req 2). Role and access change here too (spec 0009), and a
+ * password reset link is made here (spec 0011).
  */
 export function UserDetailPage({ id }: { id: string }) {
   const { client, session } = useAuth();
@@ -68,6 +73,14 @@ export function UserDetailPage({ id }: { id: string }) {
     return (
       <AppShell title={t.users.pageTitle}>
         <ForbiddenNotice headingRef={headingRef} />
+      </AppShell>
+    );
+  }
+
+  if (state.kind === 'link-ready') {
+    return (
+      <AppShell title={t.users.pageTitle}>
+        <PasswordResetReady name={state.name} ready={state.ready} onBack={() => reload(false)} />
       </AppShell>
     );
   }
@@ -128,15 +141,23 @@ export function UserDetailPage({ id }: { id: string }) {
             <dd>{state.user.organizationName}</dd>
             <dt>{t.users.fields.status}</dt>
             <dd>{t.users.statuses[state.user.status]}</dd>
+            {state.user.passwordReset && (
+              <>
+                <dt>{t.users.fields.passwordReset}</dt>
+                <dd>{t.users.passwordReset.pending(formatMoment(state.user.passwordReset.expiresAt))}</dd>
+              </>
+            )}
           </dl>
           {can(session?.profile, PERMISSIONS.usersWrite) && (
             <UserActions
-              key={`${state.user.id} ${state.user.version}`}
+              // Another link does not change the version, but a question asked about the old one is over.
+              key={`${state.user.id} ${state.user.version} ${state.user.passwordReset?.id}`}
               user={state.user}
               onSaved={(user, saved) => {
                 actedRef.current = true;
                 setState({ kind: 'ready', user, saved });
               }}
+              onLinkReady={(ready) => setState({ kind: 'link-ready', name: state.user.name, ready })}
               onRefused={(answer) => {
                 actedRef.current = true;
                 if (answer.kind === 'forbidden' || answer.kind === 'not-found') setState(answer);

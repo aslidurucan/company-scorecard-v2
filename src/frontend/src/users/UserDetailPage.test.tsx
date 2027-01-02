@@ -6,7 +6,7 @@ import { UserDetailPage } from './UserDetailPage';
 
 const ID = '22222222-2222-2222-2222-222222222222';
 const PATH = `/api/users/${ID}`;
-const DETAIL = { id: ID, name: 'Derya Akın', email: 'satis@boreas.test', role: 'Satış', organizationName: 'Boreas Mühendislik', status: 'active', version: 0, roleCode: 'satis', isSelf: false };
+const DETAIL = { id: ID, name: 'Derya Akın', email: 'satis@boreas.test', role: 'Satış', organizationName: 'Boreas Mühendislik', status: 'active', version: 0, roleCode: 'satis', isSelf: false, passwordReset: null };
 
 const render = (answer: () => Response | Promise<Response>, id = ID) =>
   renderWithAuth(<UserDetailPage id={id} />, { routes: { [`/api/users/${encodeURIComponent(id)}`]: answer } });
