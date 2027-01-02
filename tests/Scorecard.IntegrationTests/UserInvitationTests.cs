@@ -58,10 +58,14 @@ public class UserInvitationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         (await factory.ScalarAsync<long>("SELECT count(*) FROM invitations WHERE organization_id = @o AND issued_by_user_id IS NULL", ("o", run.OrganizationId))).ShouldBe(1);
         var owner = await client.TokenAsync("sahip@boreas.test");
         var ece = await factory.NewUserAsync(Role.Sahip, "Ece Su");
+        // The same in the leaving owner's own organization: a link without an issuer.
+        var beside = await client.InvitedAsync(owner, "isletmecinin@boreas.test");
+        await factory.ExecuteAsync("UPDATE invitations SET issued_by_user_id = NULL WHERE id = @id", ("id", beside.Id));
 
         (await client.DisableAsync(owner, ece.Id, 0).StatusAsync()).ShouldBe(HttpStatusCode.OK);
 
         (await client.PreviewAsync(run.Token).StatusAsync()).ShouldBe(HttpStatusCode.OK);
+        (await client.PreviewAsync(beside.Token).StatusAsync()).ShouldBe(HttpStatusCode.OK);
     }
 
     /// <summary>Another owner stays one: a role change that keeps nothing of ownership is the only trigger.</summary>
