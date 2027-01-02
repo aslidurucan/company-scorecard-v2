@@ -1,6 +1,6 @@
 # Spec 0012 — Oturumsuz parola yenileme istekleri (mini)
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0012-plan.md`
 - Self-critique: done
@@ -15,15 +15,15 @@ Bugün oturumsuz yalnız giriş, oturum tazeleme, çıkış ve iki davet isteği
 Liste hassas olduğu için değişiklik özellikten önce ve ayrı onayla girer.
 
 ## Changed behavior
-- [ ] CB-1 — Oturumsuz çalışabilecek istekler adıyla sınırlı bir izin listesidir:
+- [x] CB-1 — Oturumsuz çalışabilecek istekler adıyla sınırlı bir izin listesidir:
   - Bugünkü beş istek (`LoginCommand`, `RefreshCommand`, `LogoutCommand`, `PreviewInvitationQuery`, `AcceptInvitationCommand`) zorunludur; biri eksilirse test kırmızıya düşer.
   - Bunlara yalnız `PreviewPasswordResetQuery` ve `CompletePasswordResetCommand` eklenebilir; ikisinin yokluğu testi düşürmez. Başka bir istek oturumsuz yapılırsa test kırmızıya düşer.
-- [ ] CB-2 — `docs/security.md`, iki isteği ve oturumsuz uçlarını (`POST /api/password-resets/preview`, `POST /api/password-resets/complete`) adıyla yazar ve spec 0011 ile geleceklerini belirtir.
+- [x] CB-2 — `docs/security.md`, iki isteği ve oturumsuz uçlarını (`POST /api/password-resets/preview`, `POST /api/password-resets/complete`) adıyla yazar ve spec 0011 ile geleceklerini belirtir.
 
 ## Preserved behavior
-- [ ] PB-1 — Uygulamanın davranışı değişmez: yeni istek, uç ya da izin eklenmez; yetki matrisi aynı kalır ve var olan her uç dört role bugünkü yanıtı verir.
-- [ ] PB-2 — Bugün oturum isteyen her uç oturumsuz istekte yine 401 döner. Erişim kuralı tanımlanmamış istek yine reddedilir.
-- [ ] PB-3 — `./scripts/check --fast`, `./scripts/check` ve CI yeşildir. Değişen tek test beklentisi CB-1'deki listedir.
+- [x] PB-1 — Uygulamanın davranışı değişmez: yeni istek, uç ya da izin eklenmez; yetki matrisi aynı kalır ve var olan her uç dört role bugünkü yanıtı verir.
+- [x] PB-2 — Bugün oturum isteyen her uç oturumsuz istekte yine 401 döner. Erişim kuralı tanımlanmamış istek yine reddedilir.
+- [x] PB-3 — `./scripts/check --fast`, `./scripts/check` ve CI yeşildir. Değişen tek test beklentisi CB-1'deki listedir.
 
 ## Out of scope
 - İki parola yenileme isteğinin, uçlarının, ekranlarının ve sınırlarının kendisi (spec 0011). Bu iş tek başına kullanıcıya yeni bir işlev açmaz.
@@ -31,12 +31,14 @@ Liste hassas olduğu için değişiklik özellikten önce ve ayrı onayla girer.
 - Bağlantı üretme ucu: oturum ve `users.write` ister, oturumsuz listeye girmez.
 
 ## Definition of Done
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Criterion ↔ evidence table complete for CB-* **and** PB-* (UI: before/after screenshots, agent-captured, judged at SHIP)
-- [ ] Spec moved to `specs/done/` (immutable there)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Criterion ↔ evidence table complete for CB-* **and** PB-* (UI: before/after screenshots, agent-captured, judged at SHIP)
+- [x] Spec moved to `specs/done/` (immutable there)
 
 ## Scorecard (fill at ship)
 | Metric | Value |
 |---|---|
-| Weighted token cost (`./scripts/tokens NNNN`) | |
+| Fix rounds | 0 |
+| Review findings: real / noise / deferred | 0 / 1 / 0 (review 1; VERIFY 1 bulgusuz) |
+| Weighted token cost (`./scripts/tokens NNNN`) | 982.366 (ship anında; birleştirme sonrası ve hiçbir spec'e bağlanamayan kullanım hariç) |
