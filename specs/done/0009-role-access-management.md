@@ -1,6 +1,6 @@
 # Spec 0009 — Rol ve erişim yönetimi
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0009-plan.md`
 - Self-critique: done
@@ -63,39 +63,39 @@ Bilinçli olarak yapılmayanlar: kullanıcı silme, tekliflerin toplu devri, par
 - Kapsam dışı: kullanıcı silme ve KVKK silme talebi (B-4), teklif ve işlerin toplu devri, parola yenileme (B-22), kullanıcının kendi bilgilerini değiştirmesi.
 
 ## Acceptance criteria
-- [ ] AC-1 — Rol değiştirme:
+- [x] AC-1 — Rol değiştirme:
   - Kullanıcının iki ayrı tarayıcıdaki oturumu da bir sonraki istekte kapanmıştır, tazelenemez; yeniden girince yeni rolün yetkileri geçerlidir.
   - Aynı anda gelen giriş ya da tazeleme, eski rolle açık oturum bırakmaz.
   - Aynı rol seçilince oturum açık kalır ve olay yazılmaz.
   - Oturum deposuna ulaşılamazsa "kaydedildi" denmez, rol ve durum değişmez; depo dönünce yeniden deneme işlemi tamamlar.
-- [ ] AC-2 — Devre dışı bırakma:
+- [x] AC-2 — Devre dışı bırakma:
   - Açık oturumlar bir sonraki istekte kapanmıştır; tazeleme reddedilir. Aynı anda gelen giriş ya da tazeleme açık oturum bırakmaz.
   - Doğru parolayla giriş, hatalı parolayla aynı yanıtı alır, aynı adımlardan geçer ve aynı sayıda denemede hesap kilitlenir; neden olay kaydında görünür.
   - Devre dışı kullanıcının rolü, istek elle gönderilse de değişmez. E-postası yeniden davet edilemez.
   - Yeniden etkinleşen kişi eski parolası ve rolüyle girer; eski oturumu çalışmaz.
-- [ ] AC-3 — Kişinin kayıtları:
+- [x] AC-3 — Kişinin kayıtları:
   - Devre dışı kişinin adı teklif ve iş listelerinde, ayrıntılarında ve sorumlu filtresinde "(devre dışı)" ekiyle görünür; yeni teklifte sorumlu olarak listelenmez ve elle gönderilse de reddedilir.
   - Sahip onun teklifini gönderebilir ve taslağını sorumlusunu değiştirmeden düzenleyebilir; rolü Finans ya da Görüntüleyici olan kişinin taslağında da böyledir.
-- [ ] AC-4 — Son sahip:
+- [x] AC-4 — Son sahip:
   - Sahip kendi rolünü değiştiremez, kendini devre dışı bırakamaz; istek elle gönderilse de reddedilir.
   - İki sahip aynı anda birbirini düşürdüğünde kurumda tam bir etkin Sahip kalır; kaybedenin işlemi uygulanmaz ve bir sonraki isteği giriş ister.
-- [ ] AC-5 — Ayrılan Sahip'in davetleri:
+- [x] AC-5 — Ayrılan Sahip'in davetleri:
   - Rolü düşen ya da devre dışı kalan Sahip'in oluşturduğu ve yenilediği davetler listeden çıkar, bağlantıları geçersizdir; aynı anda oluşturduğu davet de geçerli kalmaz.
   - Başka Sahip'in oluşturduğu ya da sonradan yenilediği davet geçerli kalır. Yeniden etkinleştirme iptal edilen daveti geri getirmez.
-- [ ] AC-6 — Eş zamanlı değişiklik: eski bilgiyle yapılan değişiklik uygulanmaz; ekran güncel durumu ve yeniden deneme isteğini gösterir.
-- [ ] AC-7 — Yetki ve kurum sınırı:
+- [x] AC-6 — Eş zamanlı değişiklik: eski bilgiyle yapılan değişiklik uygulanmaz; ekran güncel durumu ve yeniden deneme isteğini gösterir.
+- [x] AC-7 — Yetki ve kurum sınırı:
   - Satış, Finans ve Görüntüleyici her işlevde 403 alır; oturumsuz istek 401 alır.
   - Başka kurumun kullanıcısı üzerinde her işlev, var olmayan ve bozuk kimlikle aynı 404'ü alır; kullanıcı ve davetleri değişmez.
-- [ ] AC-8 — Olay kaydı: Requirement 7'deki her olay bir kez yazılır; ad ve e-posta içermez. Kayıt yazılamazsa işlem de gerçekleşmez.
-- [ ] AC-9 — Ekran durumları ve erişilebilirlik: User experience'taki her durum ve metin görünür; aynı rol seçilince onay açılmaz; işlemler yalnız klavyeyle tamamlanır; 390 px genişlikte sayfa yatay kaymaz.
-- [ ] AC-10 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir; önceki spec'lerin testleri zayıflatılmadan geçer.
+- [x] AC-8 — Olay kaydı: Requirement 7'deki her olay bir kez yazılır; ad ve e-posta içermez. Kayıt yazılamazsa işlem de gerçekleşmez.
+- [x] AC-9 — Ekran durumları ve erişilebilirlik: User experience'taki her durum ve metin görünür; aynı rol seçilince onay açılmaz; işlemler yalnız klavyeyle tamamlanır; 390 px genişlikte sayfa yatay kaymaz.
+- [x] AC-10 — `./scripts/check` (fast + full) bu makinede ve CI'da yeşildir; önceki spec'lerin testleri zayıflatılmadan geçer.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
