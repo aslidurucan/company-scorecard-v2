@@ -24,6 +24,10 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
         ["GET /api/scorecard"] = new[] { 200, 200, 200, 200 },          // Karne: okuma, all roles
         ["GET /api/users"] = new[] { 200, 403, 403, 403 },               // Ayarlar / Kullanıcılar: Sahip okuma
         ["GET /api/users/{id}"] = new[] { 200, 403, 403, 403 },
+        // Spec 0009, AC-7: only the owner changes roles and access.
+        ["POST /api/users/{id}/role"] = new[] { 200, 403, 403, 403 },
+        ["POST /api/users/{id}/disable"] = new[] { 200, 403, 403, 403 },
+        ["POST /api/users/{id}/enable"] = new[] { 200, 403, 403, 403 },
         // Spec 0004, AC-6: Teklif. Sahip and Satış read and write, Finans reads, Görüntüleyici has nothing.
         ["GET /api/quotes"] = new[] { 200, 200, 200, 403 },
         ["GET /api/quotes/owners"] = new[] { 200, 200, 200, 403 },
@@ -81,6 +85,7 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
             {
                 using var response = endpoint.Contains("/api/quotes", StringComparison.Ordinal) ? await SendQuoteRequestAsync(client, endpoint, token, satis)
                     : endpoint.Contains("/api/invitations", StringComparison.Ordinal) ? await SendInvitationRequestAsync(client, endpoint, token, sahip)
+                    : endpoint.StartsWith("POST /api/users", StringComparison.Ordinal) ? await SendUserRequestAsync(client, endpoint, token, sahip)
                     : await client.GetAsync(endpoint.Split(' ')[1].Replace("{id}", (endpoint.Contains("/api/jobs", StringComparison.Ordinal) ? job : ownUser).ToString(), StringComparison.Ordinal), token);
                 actual.Add($"{role} {endpoint} → {(int)response.StatusCode}");
                 expected.Add($"{role} {endpoint} → {((int[])Expected[endpoint])[index]}");
@@ -147,6 +152,19 @@ public class PermissionMatrixTests(ApiFactory factory) : IClassFixture<ApiFactor
 
         var ready = await client.InvitedAsync(sahip, $"{Guid.NewGuid():N}@boreas.test");
         return await client.SendJsonAsync(method, path.Replace("{id}", ready.Id.ToString(), StringComparison.Ordinal), null, token);
+    }
+
+    /// <summary>A fresh user for every request, in the state the endpoint starts from and with the version it has (spec 0009).</summary>
+    private async Task<HttpResponseMessage> SendUserRequestAsync(HttpClient client, string endpoint, string token, string sahip)
+    {
+        var user = await factory.NewUserAsync();
+        if (endpoint.EndsWith("/enable", StringComparison.Ordinal))
+        {
+            user = await client.DisableAsync(sahip, user.Id, user.Version).ReadAsync<UsersApi.Detail>();
+        }
+
+        var path = endpoint.Split(' ')[1].Replace("{id}", user.Id.ToString(), StringComparison.Ordinal);
+        return await client.SendJsonAsync(HttpMethod.Post, path, new { role = "finans", version = user.Version }, token);
     }
 
     private List<string> Endpoints()
