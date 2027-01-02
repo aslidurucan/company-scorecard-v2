@@ -100,9 +100,9 @@ Bilinçli olarak yapılmayanlar: kullanıcı silme, tekliflerin toplu devri, par
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
-| Weighted token cost (`./scripts/tokens NNNN`) | |
+| Spec revisions | 0 (onaydan sonra) |
+| Fix rounds | 1 |
+| Review findings: real / noise / deferred | 7 / 1 / 0 (review 1–2; VERIFY: 1 noise; davet ekranındaki eş kusur B-29) |
+| Regressions introduced | 0 bilinen |
+| Bugs escaped to production | ship anında bilinmiyor (üretim yok) |
+| Weighted token cost (`./scripts/tokens NNNN`) | 4.518.665 (ship anında; birleştirme sonrası ve hiçbir spec'e bağlanamayan kullanım hariç) |
