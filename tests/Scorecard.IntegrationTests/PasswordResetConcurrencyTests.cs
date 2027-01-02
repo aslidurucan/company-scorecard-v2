@@ -96,7 +96,10 @@ public class PasswordResetConcurrencyTests(ApiFactory factory) : IClassFixture<A
         (await OpenSessionsAsync(derya.Id)).ShouldBe(0);
     }
 
-    /// <summary>AC-5 and AC-6: a link that ended meanwhile sets no password; one used first leaves neither link nor session.</summary>
+    /// <summary>
+    /// AC-5 and AC-6: a link that ended meanwhile sets no password; whichever came first, the open session ends. Only
+    /// another link, made first, leaves it open.
+    /// </summary>
     [Theory]
     [InlineData("disable", true)]
     [InlineData("disable", false)]
@@ -109,6 +112,8 @@ public class PasswordResetConcurrencyTests(ApiFactory factory) : IClassFixture<A
         using var client = factory.CreateApiClient();
         var (derya, link, owner) = await LinkedUserAsync(client);
         var pending = (await client.UserAsync(owner, derya.Id)).PasswordReset!.Id;
+        await client.TokenAsync(derya.Email);
+        (await OpenSessionsAsync(derya.Id)).ShouldBe(1);
         Func<Task<HttpResponseMessage>> complete = () => client.CompleteResetAsync(link.Token);
         Func<Task<HttpResponseMessage>> change = what switch
         {
@@ -125,7 +130,7 @@ public class PasswordResetConcurrencyTests(ApiFactory factory) : IClassFixture<A
         changed.StatusCode.ShouldBe(completeFirst ? HttpStatusCode.Conflict : HttpStatusCode.OK); // the new password raised the version
         ((await HashAsync(derya.Id)) == oldHash).ShouldBe(!completeFirst);
         (await client.WorksAsync(link)).ShouldBeFalse();
-        (await OpenSessionsAsync(derya.Id)).ShouldBe(0);
+        (await OpenSessionsAsync(derya.Id)).ShouldBe(what == "replace" && !completeFirst ? 1 : 0);
     }
 
     /// <summary>AC-6: whoever stops being an owner leaves no link behind, also not one made at the same moment.</summary>
