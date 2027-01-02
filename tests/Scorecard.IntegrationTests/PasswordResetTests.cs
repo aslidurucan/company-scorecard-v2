@@ -115,20 +115,26 @@ public class PasswordResetTests(ApiFactory factory) : IClassFixture<ApiFactory>,
         (await client.GetUsersAsync(owner)).StatusCode.ShouldBe(HttpStatusCode.OK); // no one else's
     }
 
-    /// <summary>AC-4: the lock goes, and the failures before it do not count on.</summary>
-    [Fact]
-    public async Task LockedAccount_SignsInAtOnceWithTheNewPassword()
+    /// <summary>AC-4: the lock goes, and so do failures that have not locked the account yet (the lock clears them itself).</summary>
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(4, false)]
+    public async Task FailuresBefore_DoNotCountAgainstTheNewPassword(int failures, bool locked)
     {
         using var client = factory.CreateApiClient();
         using var guesser = factory.CreateApiClient("198.51.100.40");
         var owner = await client.TokenAsync("sahip@boreas.test");
         var derya = await factory.NewUserAsync();
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < failures; i++)
         {
             (await guesser.LoginAsync(derya.Email, "yanlis-parola-1")).Dispose();
         }
 
-        (await client.LoginAsync(derya.Email, ApiFactory.SeedPassword)).StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        if (locked) // signing in would clear the failures
+        {
+            (await client.LoginAsync(derya.Email, ApiFactory.SeedPassword)).StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        }
+
         var link = await client.LinkedAsync(owner, derya.Id);
 
         (await client.CompleteResetAsync(link.Token).StatusAsync()).ShouldBe(HttpStatusCode.NoContent);
