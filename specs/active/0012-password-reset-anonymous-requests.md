@@ -1,6 +1,6 @@
 # Spec 0012 — Oturumsuz parola yenileme istekleri (mini)
 
-- Status: Approved
+- Status: In progress
 - Mode: lite
 - Plan: `specs/plans/0012-plan.md`
 - Self-critique: done

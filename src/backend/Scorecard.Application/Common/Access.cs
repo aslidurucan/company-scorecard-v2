@@ -14,7 +14,8 @@ public sealed class RequiresPermissionAttribute(Permission permission) : Attribu
 
 /// <summary>
 /// Needs no session: sign-in, refresh and logout (spec 0002; they authenticate themselves), previewing and accepting an
-/// invitation (spec 0008, allowed by name in spec 0010; the link authenticates them). Nothing else.
+/// invitation (spec 0008, allowed by name in spec 0010; the link authenticates them). Spec 0011 adds previewing and
+/// completing a password reset (allowed by name in spec 0012; their link authenticates them). Nothing else.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class AnonymousRequestAttribute : Attribute;
