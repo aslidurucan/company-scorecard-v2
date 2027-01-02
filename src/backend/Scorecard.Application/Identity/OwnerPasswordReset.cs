@@ -32,7 +32,10 @@ public sealed class OwnerPasswordReset(
     IPasswordResetStore resets,
     IBusinessEventLog events)
 {
-    /// <summary>Every active owner's row is held meanwhile, so none of them stops being one and the answer stays true.</summary>
+    /// <summary>
+    /// Every owner's row is held meanwhile, so none of them stops being one. Someone who becomes an owner at that moment is
+    /// not seen: the outcome is as if the command had run just before (plan 0011, Risks 6).
+    /// </summary>
     public Task<Result<OwnerPasswordResetResult>> CreateAsync(string? email, CancellationToken cancellationToken) =>
         unitOfWork.ExecuteWithRetryAsync<OwnerPasswordResetResult>(async ct =>
         {

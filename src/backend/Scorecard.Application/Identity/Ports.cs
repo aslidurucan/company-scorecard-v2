@@ -26,7 +26,8 @@ public sealed record LockedUsers(User? Actor, User? Target);
 /// <summary>
 /// Users read with their row held until the transaction ends (spec 0009, ADR-0006). Whoever opens a session or makes an
 /// invitation link holds the user's row shared; changing a role or access locks it, so the two never overlap. Lock order
-/// everywhere: users (by id), then sessions, then invitations, then password links (ADR-0007).
+/// everywhere: users (by id), then sessions, then invitations, then password links. One exception: using a password link
+/// locks it before the sessions, which is safe only because the same user's row is held first (ADR-0007).
 /// </summary>
 public interface IUserAccess
 {
