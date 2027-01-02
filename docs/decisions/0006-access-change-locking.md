@@ -1,6 +1,6 @@
 # ADR 0006 — Rol ve erişim değişikliği satır kilitleriyle sıralanır; oturum işareti commit'ten önce kurulur ve silinir
 
-- Status: Proposed
+- Status: Accepted (aslidurucan, 2027-01-02)
 - Date: 2027-01-02
 
 ## Context
